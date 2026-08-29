@@ -127,6 +127,18 @@
     }
 
     .node-wrap { position: relative; display: grid; place-items: start center; padding-top: 20px; }
+    .node-wrap::after {
+      content: "👉";
+      position: absolute;
+      z-index: 3;
+      top: 23px;
+      right: -2px;
+      font-size: 1rem;
+      line-height: 1;
+      filter: drop-shadow(0 2px 3px rgba(35,31,32,.16));
+      animation: point-right 1.4s ease-in-out infinite;
+    }
+    @keyframes point-right { 0%,100% { transform: translateX(-4px); } 50% { transform: translateX(2px); } }
     .node {
       position: relative;
       display: grid;
@@ -154,7 +166,9 @@
     @keyframes node-pulse { 70%,100% { opacity: 0; transform: scale(1.5); } }
 
     .station-card {
+      position: relative;
       padding: 16px;
+      padding-bottom: 48px;
       border: 1px solid var(--line);
       border-radius: 16px;
       background: rgba(255,253,249,.72);
@@ -168,8 +182,28 @@
     .status.demo { background: #f6e0d7; color: #8e2c10; }
     .station-title { display: block; margin-top: 7px; font-size: 1.48rem; line-height: 1; }
     .station-summary { display: block; margin-top: 7px; color: var(--muted); font-size: .78rem; line-height: 1.4; }
-    .station-arrow { position: absolute; right: 15px; bottom: 15px; opacity: 0; color: var(--orange-dark); transform: translateX(-6px); transition: .25s ease; }
-    .station.is-active .station-arrow { opacity: 1; transform: translateX(0); }
+    .station-arrow {
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 28px;
+      padding: 5px 9px;
+      border: 1px solid rgba(179,53,17,.2);
+      border-radius: 999px;
+      background: #f6e0d7;
+      color: var(--orange-dark);
+      font-size: .56rem;
+      font-weight: 900;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      animation: tap-nudge 1.5s ease-in-out infinite;
+      transition: .25s ease;
+    }
+    .station.is-active .station-arrow { border-color: var(--orange); background: var(--orange); color: var(--ink); }
+    @keyframes tap-nudge { 0%,100% { transform: translateX(0); } 50% { transform: translateX(-5px); } }
 
     .detail-panel {
       margin: 24px 20px 0;
@@ -260,33 +294,33 @@
 
     <section class="map-shell" id="mapa">
       <div class="map-head">
-        <div><h2>Mapa de valor</h2><p>Toca para explorar el recorrido.</p></div>
+        <div><h2>Mapa de valor</h2><p>☝ Pulsa una tarjeta para abrir cada paso.</p></div>
         <span class="map-counter" id="map-counter">01 / 06</span>
       </div>
       <div class="route" id="route" style="--progress:0">
         <button class="station is-active" type="button" data-step="1" aria-pressed="true">
           <span class="node-wrap"><span class="node">01</span></span>
-          <span class="station-card"><span class="station-top"><span class="station-kicker">Punto de partida</span><span class="status">Real</span></span><strong class="station-title">Anuncio actual</strong><span class="station-summary">La referencia 6520, sus datos y sus fotografías.</span><span class="station-arrow">→</span></span>
+          <span class="station-card"><span class="station-top"><span class="station-kicker">Punto de partida</span><span class="status">Real</span></span><strong class="station-title">Anuncio actual</strong><span class="station-summary">La referencia 6520, sus datos y sus fotografías.</span><span class="station-arrow">☝ Toca</span></span>
         </button>
         <button class="station" type="button" data-step="2" aria-pressed="false">
           <span class="node-wrap"><span class="node">02</span></span>
-          <span class="station-card"><span class="station-top"><span class="station-kicker">Preparar</span><span class="status demo">Prototipo</span></span><strong class="station-title">Quality Studio</strong><span class="station-summary">Revisión editorial con control humano antes de publicar.</span><span class="station-arrow">→</span></span>
+          <span class="station-card"><span class="station-top"><span class="station-kicker">Preparar</span><span class="status demo">Prototipo</span></span><strong class="station-title">Quality Studio</strong><span class="station-summary">Revisión editorial con control humano antes de publicar.</span><span class="station-arrow">☝ Toca</span></span>
         </button>
         <button class="station" type="button" data-step="3" aria-pressed="false">
           <span class="node-wrap"><span class="node">03</span></span>
-          <span class="station-card"><span class="station-top"><span class="station-kicker">Presentar</span><span class="status demo">Propuesta</span></span><strong class="station-title">Next Web</strong><span class="station-summary">La misma propiedad, mejor explicada y más fácil de recorrer.</span><span class="station-arrow">→</span></span>
+          <span class="station-card"><span class="station-top"><span class="station-kicker">Presentar</span><span class="status demo">Propuesta</span></span><strong class="station-title">Next Web</strong><span class="station-summary">La misma propiedad, mejor explicada y más fácil de recorrer.</span><span class="station-arrow">☝ Toca</span></span>
         </button>
         <button class="station" type="button" data-step="4" aria-pressed="false">
           <span class="node-wrap"><span class="node">04</span></span>
-          <span class="station-card"><span class="station-top"><span class="station-kicker">Activar</span><span class="status demo">Cartera demo</span></span><strong class="station-title">Pulse Assistant</strong><span class="station-summary">Cruza criterios y prepara una oportunidad explicable.</span><span class="station-arrow">→</span></span>
+          <span class="station-card"><span class="station-top"><span class="station-kicker">Activar</span><span class="status demo">Cartera demo</span></span><strong class="station-title">Pulse Assistant</strong><span class="station-summary">Cruza criterios y prepara una oportunidad explicable.</span><span class="station-arrow">☝ Toca</span></span>
         </button>
         <button class="station" type="button" data-step="5" aria-pressed="false">
           <span class="node-wrap"><span class="node">05</span></span>
-          <span class="station-card"><span class="station-top"><span class="station-kicker">Coordinar</span><span class="status demo">Panel demo</span></span><strong class="station-title">Command Center</strong><span class="station-summary">Sincronización, borradores, tareas, usuarios y decisiones.</span><span class="station-arrow">→</span></span>
+          <span class="station-card"><span class="station-top"><span class="station-kicker">Coordinar</span><span class="status demo">Panel demo</span></span><strong class="station-title">Command Center</strong><span class="station-summary">Sincronización, borradores, tareas, usuarios y decisiones.</span><span class="station-arrow">☝ Toca</span></span>
         </button>
         <button class="station" type="button" data-step="6" aria-pressed="false">
           <span class="node-wrap"><span class="node">06</span></span>
-          <span class="station-card"><span class="station-top"><span class="station-kicker">Decidir</span><span class="status">Visión</span></span><strong class="station-title">La operación completa</strong><span class="station-summary">Un único recorrido alrededor de Mobilia y del equipo.</span><span class="station-arrow">→</span></span>
+          <span class="station-card"><span class="station-top"><span class="station-kicker">Decidir</span><span class="status">Visión</span></span><strong class="station-title">La operación completa</strong><span class="station-summary">Un único recorrido alrededor de Mobilia y del equipo.</span><span class="station-arrow">☝ Toca</span></span>
         </button>
       </div>
     </section>
