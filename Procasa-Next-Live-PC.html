@@ -562,13 +562,17 @@
     .mode-phone .journey-step b { margin-bottom: 1px; font-size: .56rem; }
     .mode-phone .journey-step span { font-size: .64rem; }
     .mode-phone .stage { height: calc(100svh - 170px); min-height: 0; overflow: hidden; }
-    .mode-phone .stage-head { height: 112px; display: block; padding: 13px 20px 8px; }
+    .mode-phone .stage-head { position: relative; z-index: 2; height: 112px; display: block; padding: 13px 20px 8px; overflow: hidden; background: var(--paper); }
     .mode-phone .stage-head .eyebrow { margin-bottom: 6px; font-size: .59rem; }
     .mode-phone .stage-head h2 { font-size: clamp(2rem, 9.2vw, 2.35rem); line-height: .88; }
+    .mode-phone [data-stage="5"] .stage-head,
+    .mode-phone [data-stage="6"] .stage-head { height: 132px; }
     .mode-phone [data-stage="5"] .stage-head h2,
-    .mode-phone [data-stage="6"] .stage-head h2 { font-size: clamp(1.85rem, 8.6vw, 2.25rem); }
+    .mode-phone [data-stage="6"] .stage-head h2 { font-size: clamp(1.7rem, 7.4vw, 1.95rem); line-height: .92; }
     .mode-phone .stage-head p:last-child { display: none; }
     .mode-phone .stage-body { height: calc(100% - 112px); padding: 0 14px 8px; }
+    .mode-phone [data-stage="5"] .stage-body,
+    .mode-phone [data-stage="6"] .stage-body { height: calc(100% - 132px); }
     .mode-phone .panel { height: 100%; border-radius: 17px; }
     .mode-phone .current-grid { position: relative; display: block; min-height: 0; height: 100%; }
     .mode-phone .current-visual { position: absolute; inset: 0; min-height: 0; }
