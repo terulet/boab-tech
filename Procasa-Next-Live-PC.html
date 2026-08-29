@@ -195,7 +195,7 @@
     .message-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
     .command { background: radial-gradient(circle at 18% 0,rgba(239,87,46,.12),transparent 34%),linear-gradient(135deg,#eee7df,#ded5cb); }
-    .command-shell { border: 1px solid rgba(0,0,0,.6); border-radius: 28px; background: #1f1b1c; color: white; box-shadow: 0 32px 90px rgba(35,31,32,.28),0 2px 0 rgba(255,255,255,.08) inset; overflow: hidden; }
+    .command-shell { position: relative; border: 1px solid rgba(0,0,0,.6); border-radius: 28px; background: #1f1b1c; color: white; box-shadow: 0 32px 90px rgba(35,31,32,.28),0 2px 0 rgba(255,255,255,.08) inset; overflow: hidden; }
     .command-top { display: flex; justify-content: space-between; gap: 20px; padding: 24px clamp(22px,4vw,44px); border-bottom: 1px solid rgba(255,255,255,.12); }
     .command-top strong { font-size: 1rem; }
     .command-top span { color: #c6bdb8; font-size: .7rem; }
@@ -260,6 +260,66 @@
     .alert-card strong { display: block; margin-bottom: 3px; font-size: .73rem; }
     .alert-card p { margin: 0; color: #bfb6b2; font-size: .61rem; }
     .alert-severity { margin-left: 7px; color: #ff9c81; font-size: .56rem; font-weight: 900; }
+
+    .command-lock { position: absolute; z-index: 8; inset: 0; display: grid; place-items: center; padding: 28px; background: radial-gradient(circle at 50% 20%,rgba(239,87,46,.18),transparent 38%),rgba(31,27,28,.98); transition: opacity .35s,visibility .35s; }
+    .command-shell.is-unlocked .command-lock { opacity: 0; visibility: hidden; pointer-events: none; }
+    .command-login { width: min(460px,100%); padding: 30px; border: 1px solid rgba(255,255,255,.16); border-radius: 22px; background: #2a2526; box-shadow: 0 30px 80px rgba(0,0,0,.34); text-align: center; }
+    .lock-mark { width: 58px; height: 58px; display: grid; place-items: center; margin: 0 auto 18px; border-radius: 18px; background: var(--orange); color: var(--ink); font-size: 1.4rem; font-weight: 900; }
+    .command-login h3 { margin: 0 0 8px; font-family: Georgia,serif; font-size: 2rem; }
+    .command-login p { margin: 0 auto 18px; color: #c7bfbb; font-size: .73rem; line-height: 1.5; }
+    .login-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .login-preview span { min-height: 42px; display: flex; align-items: center; padding: 0 12px; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; color: #ded6d2; font-size: .67rem; text-align: left; }
+    .command-login .button { width: 100%; }
+    .login-security { display: block; margin-top: 12px; color: #9f9692; font-size: .58rem; }
+    .admin-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 27px; padding: 0 10px; border: 1px solid rgba(255,255,255,.16); border-radius: 99px; color: #ddd5d1; font-size: .6rem; font-weight: 850; }
+    .admin-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .session-kpis--six { grid-template-columns: repeat(6,1fr); }
+    .sync-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 9px; }
+    .sync-card { padding: 14px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: rgba(255,255,255,.045); }
+    .sync-card span { display: block; color: #aaa19d; font-size: .58rem; text-transform: uppercase; letter-spacing: .08em; }
+    .sync-card strong { display: block; margin: 8px 0 4px; color: white; font-size: 1rem; }
+    .sync-card small { color: #c8bfbb; font-size: .58rem; }
+    .sync-card.is-good strong { color: #86d4b7; }
+    .sync-control { display: grid; grid-template-columns: 1fr auto auto; gap: 9px; align-items: center; margin-top: 10px; padding: 12px; border-radius: 14px; background: #332e2f; }
+    .sync-control p { margin: 0; color: #d1c8c4; font-size: .65rem; line-height: 1.35; }
+    .command-select { min-height: 36px; padding: 0 30px 0 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 9px; background: #211d1e; color: white; font-size: .62rem; font-weight: 750; }
+    .sync-log { display: grid; gap: 5px; margin-top: 10px; }
+    .sync-log-row { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.09); color: #c8bfbb; font-size: .59rem; }
+    .sync-log-row b { color: white; }
+    .sync-log-row em { color: #86d4b7; font-style: normal; font-weight: 850; }
+    .sync-progress { height: 3px; margin-top: 8px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+    .sync-progress span { display: block; width: 0; height: 100%; background: var(--orange); transition: width 1.1s ease; }
+    .sync-progress.is-running span { width: 100%; }
+    .draft-workspace { display: grid; grid-template-columns: 250px minmax(0,1fr); gap: 10px; }
+    .draft-inbox, .draft-editor { min-width: 0; border: 1px solid rgba(255,255,255,.13); border-radius: 14px; background: rgba(255,255,255,.035); }
+    .draft-inbox { padding: 8px; }
+    .draft-item { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 5px; padding: 11px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: white; text-align: left; }
+    .draft-item:hover, .draft-item:focus-visible, .draft-item.is-active { border-color: rgba(239,87,46,.6); background: #332e2f; outline: none; }
+    .draft-item strong { font-size: .67rem; }
+    .draft-item span { grid-column: 1 / -1; color: #bcb3af; font-size: .55rem; }
+    .draft-item em { color: #ff9c81; font-size: .52rem; font-style: normal; font-weight: 850; }
+    .draft-editor { padding: 12px; }
+    .draft-editor-top { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .draft-editor-top strong { font-size: .72rem; }
+    .channel-tabs, .draft-language-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+    .mini-tab { min-height: 29px; padding: 0 9px; border: 1px solid rgba(255,255,255,.2); border-radius: 99px; background: transparent; color: white; font-size: .55rem; font-weight: 850; }
+    .mini-tab:hover, .mini-tab:focus-visible, .mini-tab.is-active { border-color: var(--orange); background: var(--orange); color: var(--ink); outline: none; }
+    .draft-language-tabs { margin: 8px 0 6px; }
+    .boss-draft { width: 100%; min-height: 112px; resize: none; padding: 10px; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; background: #211d1e; color: #f5f0ed; font: inherit; font-size: .64rem; line-height: 1.45; }
+    .approval-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; align-items: center; margin-top: 8px; }
+    .approval-check { min-height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid rgba(255,255,255,.13); border-radius: 9px; color: #d8cfcb; font-size: .58rem; font-weight: 750; }
+    .approval-check input { width: 16px; height: 16px; accent-color: var(--orange); }
+    .command-action:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+    .user-toolbar { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 9px; }
+    .user-list { display: grid; gap: 6px; }
+    .user-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; gap: 10px; align-items: center; padding: 9px 11px; border: 1px solid rgba(255,255,255,.13); border-radius: 11px; background: rgba(255,255,255,.035); }
+    .user-row strong { display: block; font-size: .68rem; }
+    .user-row p { margin: 2px 0 0; color: #bdb4b0; font-size: .55rem; }
+    .user-state { color: #86d4b7; font-size: .54rem; font-weight: 850; }
+    .user-row.is-disabled { opacity: .45; }
+    .user-form { display: none; grid-template-columns: 1fr 1fr 1fr auto; gap: 7px; margin: 8px 0; }
+    .user-form.is-visible { display: grid; }
+    .command-input { min-width: 0; min-height: 36px; padding: 0 9px; border: 1px solid rgba(255,255,255,.18); border-radius: 9px; background: #211d1e; color: white; font-size: .6rem; }
 
     .decision-board { padding: clamp(28px,5vw,64px); background: var(--ink); color: white; }
     .flow { display: grid; grid-template-columns: repeat(5,1fr); margin: 35px 0; }
@@ -442,6 +502,8 @@
     .mode-pc .command-main { padding: 14px 20px; overflow: hidden; }
     .mode-pc .command-view-head { margin-bottom: 9px; }
     .mode-pc .command-view-head h3 { font-size: 1rem; }
+    .mode-pc .command-login { padding: 23px; }
+    .mode-pc .command-login h3 { font-size: 1.7rem; }
     .mode-pc .session-kpi { padding: 9px 13px; }
     .mode-pc .session-kpi b { font-size: 1.25rem; }
     .mode-pc .task-board { margin-top: 10px; }
@@ -456,6 +518,12 @@
     .mode-pc .team-card { padding: 11px; }
     .mode-pc .team-next { margin-top: 7px; padding-top: 7px; }
     .mode-pc .alert-card { padding: 10px 12px; }
+    .mode-pc .sync-card { padding: 11px 13px; }
+    .mode-pc .sync-control { padding: 9px 11px; }
+    .mode-pc .sync-log-row { padding: 6px 9px; }
+    .mode-pc .draft-workspace { grid-template-columns: 220px minmax(0,1fr); }
+    .mode-pc .boss-draft { min-height: 94px; }
+    .mode-pc .user-row { padding: 7px 10px; }
     .mode-pc .decision-board { height: 100%; padding: 18px 28px; }
     .mode-pc .flow { margin: 15px 0 10px; }
     .mode-pc .flow-node { min-height: 78px; padding: 10px 12px; }
@@ -584,11 +652,11 @@
     .mode-phone .command-shell { height: 100%; }
     .mode-phone .command-top { height: 44px; padding: 10px 13px; }
     .mode-phone .command-top strong { font-size: .75rem; }
-    .mode-phone .command-grid { width: 100%; min-width: 0; height: calc(100% - 44px); min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 74px minmax(0,1fr); }
+    .mode-phone .command-grid { width: 100%; min-width: 0; height: calc(100% - 44px); min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 78px minmax(0,1fr); }
     .mode-phone .command-side { width: 100%; min-width: 0; padding: 6px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.12); overflow: hidden; }
-    .mode-phone .command-menu { width: 100%; min-width: 0; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; }
+    .mode-phone .command-menu { width: 100%; min-width: 0; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
     .mode-phone .command-menu button { min-height: 31px; padding: 0 5px; font-size: .58rem; text-align: center; }
-    .mode-phone .privacy-note { margin-top: 4px; padding: 4px 7px; font-size: .52rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mode-phone .privacy-note { display: none; }
     .mode-phone .privacy-note br { display: none; }
     .mode-phone .command-main { width: 100%; min-width: 0; padding: 9px 11px; overflow: hidden; }
     .mode-phone .command-view { height: 100%; overflow: hidden; }
@@ -597,6 +665,7 @@
     .mode-phone .command-view-head p { display: none; }
     .mode-phone .command-view-head .tag, .mode-phone .live-chip { min-height: 22px; padding: 0 7px; font-size: .48rem; }
     .mode-phone .session-kpis { min-width: 0; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+    .mode-phone .session-kpis--six { grid-template-columns: repeat(3,minmax(0,1fr)); }
     .mode-phone .session-kpi { padding: 7px 5px; }
     .mode-phone .session-kpi b { font-size: 1rem; }
     .mode-phone .session-kpi span { font-size: .48rem; }
@@ -632,6 +701,44 @@
     .mode-phone .alert-card strong { font-size: .58rem; }
     .mode-phone .alert-card p { font-size: .48rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mode-phone .alert-severity { font-size: .45rem; }
+    .mode-phone .command-lock { padding: 13px; }
+    .mode-phone .command-login { padding: 17px 14px; border-radius: 16px; }
+    .mode-phone .lock-mark { width: 44px; height: 44px; margin-bottom: 9px; border-radius: 13px; font-size: 1rem; }
+    .mode-phone .command-login h3 { font-size: 1.35rem; }
+    .mode-phone .command-login p { margin-bottom: 10px; font-size: .6rem; }
+    .mode-phone .login-preview { gap: 5px; }
+    .mode-phone .login-preview span { min-height: 34px; padding: 0 8px; font-size: .53rem; }
+    .mode-phone .command-login .button { min-height: 39px; }
+    .mode-phone .sync-grid { gap: 4px; }
+    .mode-phone .sync-card { padding: 7px; }
+    .mode-phone .sync-card span, .mode-phone .sync-card small { font-size: .46rem; }
+    .mode-phone .sync-card strong { margin: 4px 0 2px; font-size: .67rem; }
+    .mode-phone .sync-control { grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; padding: 6px; }
+    .mode-phone .sync-control p { grid-column: 1 / -1; font-size: .49rem; }
+    .mode-phone .command-select, .mode-phone .sync-control .command-action { width: 100%; min-height: 29px; font-size: .49rem; }
+    .mode-phone .sync-log { gap: 2px; margin-top: 4px; }
+    .mode-phone .sync-log-row { grid-template-columns: 47px 1fr auto; gap: 5px; padding: 4px; font-size: .46rem; }
+    .mode-phone .draft-workspace { grid-template-columns: 1fr; gap: 5px; }
+    .mode-phone .draft-inbox { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; }
+    .mode-phone .draft-item { padding: 6px; }
+    .mode-phone .draft-item strong { font-size: .55rem; }
+    .mode-phone .draft-item span, .mode-phone .draft-item em { font-size: .45rem; }
+    .mode-phone .draft-editor { padding: 7px; }
+    .mode-phone .draft-editor-top strong { font-size: .57rem; }
+    .mode-phone .mini-tab { min-height: 24px; padding: 0 6px; font-size: .46rem; }
+    .mode-phone .draft-language-tabs { margin: 4px 0; }
+    .mode-phone .boss-draft { min-height: 76px; padding: 7px; font-size: .52rem; }
+    .mode-phone .approval-row { grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+    .mode-phone .approval-check { grid-column: 1 / -1; min-height: 27px; padding: 0 6px; font-size: .48rem; }
+    .mode-phone .user-toolbar { margin-bottom: 5px; }
+    .mode-phone .user-form { grid-template-columns: 1fr 1fr; gap: 4px; margin: 4px 0; }
+    .mode-phone .user-form .command-action { width: 100%; }
+    .mode-phone .command-input { min-height: 29px; font-size: .5rem; }
+    .mode-phone .user-list { gap: 4px; }
+    .mode-phone .user-row { grid-template-columns: auto minmax(0,1fr) auto; gap: 5px; padding: 5px 6px; }
+    .mode-phone .user-row .command-action:last-child { display: none; }
+    .mode-phone .user-row strong { font-size: .56rem; }
+    .mode-phone .user-row p, .mode-phone .user-state { font-size: .46rem; }
     .mode-phone .decision-board { height: 100%; padding: 12px; }
     .mode-phone .decision-board > .tag { min-height: 23px; font-size: .55rem; }
     .mode-phone .flow { grid-template-columns: repeat(5,1fr); margin: 8px 0; }
@@ -822,23 +929,53 @@
 
       <article class="stage command" data-stage="5">
         <header class="stage-head">
-          <div><p class="eyebrow">05 · Command Center</p><h2 class="serif">El jefe ve la operación. No vigila personas.</h2></div>
-          <p>Un centro de operaciones para saber qué entra, qué necesita decisión y qué avanza. Sin capturas de pantalla, geolocalización, pulsaciones ni medición invasiva del trabajador.</p>
+          <div><p class="eyebrow">05 · Command Center</p><h2 class="serif">Dirección controla la operación. El equipo conserva su autonomía.</h2></div>
+          <p>Panel privado para sincronizar Mobilia, ver excepciones, administrar accesos y aprobar comunicaciones. Control del trabajo y los resultados; nunca vigilancia personal.</p>
         </header>
         <div class="stage-body">
-          <div class="command-shell">
-            <div class="command-top"><strong>Command Center · sesión actual</strong><span id="command-time">Actualizado ahora</span></div>
+          <div class="command-shell" id="command-shell">
+            <div class="command-lock" id="command-lock">
+              <div class="command-login">
+                <div class="lock-mark" aria-hidden="true">⌧</div>
+                <span class="tag">Acceso privado · Dirección</span>
+                <h3>Tu centro de operaciones.</h3>
+                <p>En producción: usuario personal, contraseña segura, doble verificación y registro de accesos.</p>
+                <div class="login-preview" aria-label="Credenciales de demostración"><span>direccio@procasa.demo</span><span>••••••••••••</span></div>
+                <button class="button" type="button" data-command-login>Entrar como Dirección · Demo</button>
+                <small class="login-security">Demostración visual: no contiene una contraseña real ni datos de Mobilia.</small>
+              </div>
+            </div>
+            <div class="command-top"><strong>Command Center · Dirección</strong><span class="admin-chip">Sesión privada · demo</span><span id="command-time">Actualizado ahora</span></div>
             <div class="command-grid">
               <aside class="command-side">
-                <nav class="command-menu" role="tablist" aria-label="Vistas del centro de operaciones"><button class="is-active" type="button" role="tab" aria-selected="true" data-command="today">Hoy</button><button type="button" role="tab" aria-selected="false" data-command="pipeline">Pipeline</button><button type="button" role="tab" aria-selected="false" data-command="team">Equipo</button><button type="button" role="tab" aria-selected="false" data-command="alerts">Alertas <span id="alert-count">3</span></button></nav>
+                <nav class="command-menu" role="tablist" aria-label="Vistas del centro de operaciones"><button class="is-active" type="button" role="tab" aria-selected="true" data-command="today">Hoy</button><button type="button" role="tab" aria-selected="false" data-command="sync">Mobilia</button><button type="button" role="tab" aria-selected="false" data-command="drafts">Borradores <span id="draft-count">2</span></button><button type="button" role="tab" aria-selected="false" data-command="pipeline">Pipeline</button><button type="button" role="tab" aria-selected="false" data-command="users">Usuarios</button><button type="button" role="tab" aria-selected="false" data-command="alerts">Alertas <span id="alert-count">3</span></button></nav>
                 <div class="privacy-note"><strong>Diseño no invasivo.</strong><br>Se muestran estados de trabajo y resultados acordados, nunca actividad privada o vigilancia de pantalla.</div>
               </aside>
               <div class="command-main">
                 <section class="command-view is-visible" role="tabpanel" data-command-view="today">
-                  <div class="command-view-head"><div><h3>Resumen operativo</h3><p>Qué se ha movido y dónde hace falta decidir.</p></div><span class="live-chip">Sesión demo activa</span></div>
-                  <div class="session-kpis"><div class="session-kpi"><b>1</b><span>ficha preparada</span></div><div class="session-kpi"><b>1</b><span>afinidad demo</span></div><div class="session-kpi"><b>1</b><span>borrador listo</span></div><div class="session-kpi"><b id="open-task-count">1</b><span>decisión abierta</span></div></div>
+                  <div class="command-view-head"><div><h3>Resumen operativo</h3><p>Qué está actualizado, qué avanza y dónde hace falta decidir.</p></div><span class="tag">Escenario demo</span></div>
+                  <div class="session-kpis session-kpis--six"><div class="session-kpi"><b>286</b><span>fichas sincronizadas</span></div><div class="session-kpi"><b>14</b><span>cambios hoy</span></div><div class="session-kpi"><b>7</b><span>borradores</span></div><div class="session-kpi"><b id="open-task-count">3</b><span>por aprobar</span></div><div class="session-kpi"><b>5</b><span>visitas hoy</span></div><div class="session-kpi"><b>1</b><span>excepción</span></div></div>
                   <div class="task-board"><h3>Trabajo que pide una decisión</h3><div class="task-card is-new" id="decision-task"><span class="task-dot"></span><div><strong>Validar disponibilidad de la ref. 6520 y revisar el borrador en francés</strong><p>Origen: Next Web + Pulse Assistant · Cliente demo: Laurent Dubois</p><div class="task-tools"><button class="command-action command-action--primary" type="button" data-command-action="assign">Asignar a comercial</button><button class="command-action" type="button" data-command-action="review">Marcar revisado</button></div></div><div class="task-meta" id="task-status">Por asignar<br>Hoy · demo</div></div></div>
-                  <div class="mobilia-bar"><span><b>Mobilia</b> · API comunicada por Procasa</span><span>Mapeo de campos e integración productiva pendientes</span></div>
+                  <div class="mobilia-bar"><span><b>Mobilia</b> · última sincronización correcta hace 4 min</span><span>Próxima automática en 11 min · API real pendiente de validar</span></div>
+                </section>
+                <section class="command-view" role="tabpanel" data-command-view="sync">
+                  <div class="command-view-head"><div><h3>Sincronización con Mobilia</h3><p>Automática por intervalos y manual cuando Dirección necesita comprobarlo al momento.</p></div><span class="tag">Simulación · API pendiente</span></div>
+                  <div class="sync-grid"><article class="sync-card is-good"><span>Estado</span><strong id="sync-status">Todo actualizado</strong><small>286 fichas y 1.842 contactos demo</small></article><article class="sync-card"><span>Última actualización</span><strong id="last-sync-time">Hoy · 12:41</strong><small>14 cambios incorporados</small></article><article class="sync-card"><span>Próxima automática</span><strong id="next-sync-time">En 15 minutos</strong><small id="pending-sync">0 cambios pendientes</small></article></div>
+                  <div class="sync-control"><p><b>Frecuencia:</b> solo trae cambios nuevos o modificados; registra errores y nunca duplica sin revisión.</p><select class="command-select" id="sync-cadence" aria-label="Frecuencia de sincronización"><option value="15">Cada 15 min</option><option value="30">Cada 30 min</option><option value="60">Cada hora</option><option value="360">Cada 6 horas</option></select><button class="command-action command-action--primary" type="button" data-sync-now>Actualizar desde Mobilia</button></div>
+                  <div class="sync-progress" id="sync-progress" aria-hidden="true"><span></span></div>
+                  <div class="sync-log" id="sync-log"><div class="sync-log-row"><b>12:41</b><span>14 fichas actualizadas · 3 contactos revisados</span><em>Correcto</em></div><div class="sync-log-row"><b>12:26</b><span>Sin cambios nuevos · integridad verificada</span><em>Correcto</em></div><div class="sync-log-row"><b>12:11</b><span>1 teléfono pendiente de normalizar</span><em>Revisado</em></div></div>
+                </section>
+                <section class="command-view" role="tabpanel" data-command-view="drafts">
+                  <div class="command-view-head"><div><h3>Bandeja de aprobación</h3><p>Dirección ve, edita, traduce y valida el borrador antes de que el comercial pueda enviarlo.</p></div><span class="live-chip"><span id="draft-open-label">2 por revisar</span></span></div>
+                  <div class="draft-workspace">
+                    <aside class="draft-inbox"><button class="draft-item is-active" type="button" data-draft="laurent"><strong>Vendedor 1 · Ref. 6520</strong><em>POR REVISAR</em><span>Laurent · WhatsApp · FR</span></button><button class="draft-item" type="button" data-draft="anna"><strong>Vendedor 2 · Ref. 6488</strong><em>NUEVO</em><span>Anna · Email · DE</span></button></aside>
+                    <div class="draft-editor">
+                      <div class="draft-editor-top"><strong id="draft-title">Laurent · Ref. 6520 · borrador de Vendedor 1</strong><div class="channel-tabs" aria-label="Canal"><button class="mini-tab" type="button" data-draft-channel="email">Email</button><button class="mini-tab is-active" type="button" data-draft-channel="whatsapp">WhatsApp</button></div></div>
+                      <div class="draft-language-tabs" aria-label="Idioma del borrador"><button class="mini-tab" type="button" data-boss-language="ca">CA</button><button class="mini-tab" type="button" data-boss-language="es">ES</button><button class="mini-tab is-active" type="button" data-boss-language="fr">FR</button><button class="mini-tab" type="button" data-boss-language="en">EN</button><button class="mini-tab" type="button" data-boss-language="de">DE</button></div>
+                      <textarea class="boss-draft" id="boss-draft" aria-label="Borrador editable">Bonjour Laurent, nous avons identifié à Empuriabrava une villa neuve avec quatre chambres, piscine privée et amarrage de 12,5 m. Souhaitez-vous que nous vérifiions sa disponibilité et préparions une visite ?</textarea>
+                      <div class="approval-row"><label class="approval-check"><input type="checkbox" id="boss-approval"> Revisado por Dirección · válido para enviar</label><button class="command-action" type="button" data-boss-action="return">Devolver</button><button class="command-action command-action--primary" type="button" data-boss-action="approve" disabled>Aprobar borrador</button></div>
+                    </div>
+                  </div>
                 </section>
                 <section class="command-view" role="tabpanel" data-command-view="pipeline">
                   <div class="command-view-head"><div><h3>Pipeline de oportunidades</h3><p>Ejemplo visual; los estados definitivos se mapearán con Mobilia.</p></div><span class="tag">Datos demo</span></div>
@@ -849,14 +986,16 @@
                     <div class="pipeline-column"><div class="pipeline-column-head"><span>Decisión</span><b>1</b></div><article class="pipeline-card"><strong>Oferta en revisión</strong><span>Documentación pendiente</span><em>Responsable asignado</em></article></div>
                   </div>
                 </section>
-                <section class="command-view" role="tabpanel" data-command-view="team">
-                  <div class="command-view-head"><div><h3>Capacidad del equipo</h3><p>Carga, bloqueos y próximos pasos; nunca tiempo de pantalla.</p></div><span class="tag tag--green">No invasivo</span></div>
-                  <div class="team-grid">
-                    <article class="team-card"><div class="team-card-head"><span class="team-avatar">CA</span><div><h4>Comercial A</h4><p>Compradores internacionales</p></div></div><div class="load-track"><span style="width:68%"></span></div><div class="team-metrics"><span>5 activas</span><span>1 decisión</span></div><div class="team-next">Siguiente: validar la ref. 6520 y el borrador FR.</div></article>
-                    <article class="team-card"><div class="team-card-head"><span class="team-avatar">CB</span><div><h4>Comercial B</h4><p>Propietarios y valoraciones</p></div></div><div class="load-track"><span style="width:46%"></span></div><div class="team-metrics"><span>3 activas</span><span>0 bloqueos</span></div><div class="team-next">Siguiente: completar una valoración pendiente.</div></article>
-                    <article class="team-card"><div class="team-card-head"><span class="team-avatar">CO</span><div><h4>Construcción</h4><p>Obra nueva y posventa</p></div></div><div class="load-track"><span style="width:54%"></span></div><div class="team-metrics"><span>4 activas</span><span>1 dato</span></div><div class="team-next">Siguiente: confirmar documentación de entrega.</div></article>
+                <section class="command-view" role="tabpanel" data-command-view="users">
+                  <div class="command-view-head"><div><h3>Usuarios, permisos y equipo</h3><p>Dirección crea accesos, cambia funciones, envía avisos y desactiva cuentas conservando el historial.</p></div><span class="tag tag--green">Solo Dirección</span></div>
+                  <div class="user-toolbar"><span class="admin-chip">3 usuarios activos · escenario demo</span><button class="command-action command-action--primary" type="button" data-user-add>+ Nuevo usuario</button></div>
+                  <form class="user-form" id="user-form"><input class="command-input" name="name" placeholder="Nombre" aria-label="Nombre"><input class="command-input" name="email" type="email" placeholder="Email" aria-label="Email"><select class="command-select" name="role" aria-label="Rol"><option>Vendedor</option><option>Dirección</option><option>Construcción</option><option>Administración</option></select><button class="command-action command-action--primary" type="submit">Crear acceso</button></form>
+                  <div class="user-list" id="user-list">
+                    <article class="user-row" data-user-row><span class="team-avatar">V1</span><div><strong>Vendedor 1</strong><p>Compradores internacionales · 5 operaciones activas · 1 borrador pendiente</p></div><span class="user-state">ACTIVO</span><div><button class="command-action" type="button" data-user-action="message">Mensaje</button> <button class="command-action" type="button" data-user-action="edit">Editar</button> <button class="command-action" type="button" data-user-action="disable">Desactivar</button></div></article>
+                    <article class="user-row" data-user-row><span class="team-avatar">V2</span><div><strong>Vendedor 2</strong><p>Propietarios y valoraciones · 3 operaciones activas · sin bloqueos</p></div><span class="user-state">ACTIVO</span><div><button class="command-action" type="button" data-user-action="message">Mensaje</button> <button class="command-action" type="button" data-user-action="edit">Editar</button> <button class="command-action" type="button" data-user-action="disable">Desactivar</button></div></article>
+                    <article class="user-row" data-user-row><span class="team-avatar">CO</span><div><strong>Construcción</strong><p>Obra nueva y posventa · acceso limitado a sus proyectos</p></div><span class="user-state">ACTIVO</span><div><button class="command-action" type="button" data-user-action="message">Mensaje</button> <button class="command-action" type="button" data-user-action="edit">Editar</button> <button class="command-action" type="button" data-user-action="disable">Desactivar</button></div></article>
                   </div>
-                  <div class="mobilia-bar"><span><b>Lectura correcta:</b> capacidad y resultados acordados</span><span>Sin geolocalización, capturas ni pulsaciones</span></div>
+                  <div class="mobilia-bar"><span><b>Gobierno seguro:</b> roles, permisos, doble verificación y trazabilidad</span><span>Desactivar conserva el historial; borrar definitivamente requiere doble confirmación</span></div>
                 </section>
                 <section class="command-view" role="tabpanel" data-command-view="alerts">
                   <div class="command-view-head"><div><h3>Alertas que requieren acción</h3><p>Prioriza excepciones; no convierte todo en una notificación.</p></div><span class="live-chip"><span id="alerts-open-label">3 abiertas</span></span></div>
@@ -880,8 +1019,8 @@
         <div class="stage-body">
           <div class="panel decision-board">
             <span class="tag">Recorrido completado · ref. 6520</span>
-            <div class="flow"><div class="flow-node"><b>01 · REAL</b><strong>6520</strong><span>Material público actual</span></div><div class="flow-node"><b>02 · STUDIO</b><strong>Preparar</strong><span>Control editorial humano</span></div><div class="flow-node"><b>03 · WEB</b><strong>Presentar</strong><span>Nueva experiencia comercial</span></div><div class="flow-node"><b>04 · PULSE</b><strong>Activar</strong><span>Afinidad y borrador demo</span></div><div class="flow-node"><b>05 · CENTER</b><strong>Coordinar</strong><span>Tarea y decisión operativa</span></div></div>
-            <div class="truth-grid"><div class="truth-card"><span class="tag tag--green">Real y verificable</span><h3>La propiedad de origen</h3><p>Referencia, datos e imágenes proceden de la ficha pública 6520 de Procasa.</p></div><div class="truth-card"><span class="tag">Funcional en esta demo</span><h3>El recorrido conectado</h3><p>Auditoría, propuesta visual, afinidad, cuatro idiomas, borrador y tarea responden dentro de este archivo.</p></div><div class="truth-card"><span class="tag tag--dark">Para producción</span><h3>Lo que se valida juntos</h3><p>Credenciales y campos de Mobilia, backend, seguridad, reglas legales, roles y revisión humana.</p></div></div>
+            <div class="flow"><div class="flow-node"><b>01 · REAL</b><strong>6520</strong><span>Material público actual</span></div><div class="flow-node"><b>02 · STUDIO</b><strong>Preparar</strong><span>Control editorial humano</span></div><div class="flow-node"><b>03 · WEB</b><strong>Presentar</strong><span>Nueva experiencia comercial</span></div><div class="flow-node"><b>04 · PULSE</b><strong>Activar</strong><span>Afinidad y borrador demo</span></div><div class="flow-node"><b>05 · CENTER</b><strong>Gobernar</strong><span>Mobilia, aprobaciones y equipo</span></div></div>
+            <div class="truth-grid"><div class="truth-card"><span class="tag tag--green">Real y verificable</span><h3>La propiedad de origen</h3><p>Referencia, datos e imágenes proceden de la ficha pública 6520 de Procasa.</p></div><div class="truth-card"><span class="tag">Funcional en esta demo</span><h3>El recorrido conectado</h3><p>Auditoría, ficha, afinidad, idiomas, sincronización simulada, aprobaciones y usuarios responden en la demo.</p></div><div class="truth-card"><span class="tag tag--dark">Para producción</span><h3>Lo que se valida juntos</h3><p>API Mobilia, backend, seguridad, MFA, permisos, reglas legales, canales y revisión humana.</p></div></div>
             <div class="decision-close"><h3 class="serif">Lo que ya habíais abierto con Mobilia, convertido en una operación completa.</h3><button class="button" type="button" data-action="celebrate">Quiero ver esto con mis datos →</button></div>
           </div>
         </div>
@@ -920,6 +1059,11 @@
       let commandTaskAssigned = false;
       let commandTaskReviewed = false;
       let resolvedAlerts = 0;
+      let commandUnlocked = false;
+      let syncRunning = false;
+      let activeDraft = 'laurent';
+      let activeDraftLanguage = 'fr';
+      let approvedDrafts = 0;
 
       const showToast = (message) => {
         toast.textContent = message;
@@ -1009,6 +1153,132 @@
         setTimeout(() => { setCommandView('today'); goTo(5, false); }, 650);
       };
 
+      const bossDrafts = {
+        laurent: {
+          title: 'Laurent · Ref. 6520 · borrador de Vendedor 1', channel: 'whatsapp', language: 'fr', approved: false,
+          messages: {
+            ca: 'Hola Laurent, hem identificat a Empuriabrava una vila d\'obra nova amb quatre dormitoris, piscina privada i amarratge de 12,5 m. Vols que en comprovem la disponibilitat i preparem una visita?',
+            es: 'Hola Laurent, hemos identificado en Empuriabrava una villa de obra nueva con cuatro dormitorios, piscina privada y amarre de 12,5 m. ¿Quieres que comprobemos su disponibilidad y preparemos una visita?',
+            fr: 'Bonjour Laurent, nous avons identifié à Empuriabrava une villa neuve avec quatre chambres, piscine privée et amarrage de 12,5 m. Souhaitez-vous que nous vérifiions sa disponibilité et préparions une visite ?',
+            en: 'Hello Laurent, we have identified a newly built villa in Empuriabrava with four bedrooms, a private pool and a 12.5 m mooring. Would you like us to check its availability and arrange a viewing?',
+            de: 'Hallo Laurent, wir haben in Empuriabrava eine Neubauvilla mit vier Schlafzimmern, privatem Pool und 12,5-m-Liegeplatz gefunden. Sollen wir die Verfügbarkeit prüfen und einen Besichtigungstermin vorbereiten?'
+          }
+        },
+        anna: {
+          title: 'Anna · Ref. 6488 · borrador de Vendedor 2', channel: 'email', language: 'de', approved: false,
+          messages: {
+            ca: 'Hola Anna, hem preparat una selecció que encaixa amb la teva cerca a la badia de Roses. Si et va bé, en podem revisar junts els punts clau i preparar una videovisita.',
+            es: 'Hola Anna, hemos preparado una selección que encaja con tu búsqueda en la bahía de Roses. Si te parece, podemos revisar juntos los puntos clave y preparar una videovisita.',
+            fr: 'Bonjour Anna, nous avons préparé une sélection adaptée à votre recherche dans la baie de Roses. Nous pouvons en revoir les points clés et organiser une visite vidéo.',
+            en: 'Hello Anna, we have prepared a selection that matches your search around the Bay of Roses. We can review the key points together and arrange a video viewing.',
+            de: 'Hallo Anna, wir haben eine Auswahl vorbereitet, die zu Ihrer Suche in der Bucht von Roses passt. Gerne können wir die wichtigsten Punkte gemeinsam prüfen und eine Videobesichtigung vorbereiten.'
+          }
+        }
+      };
+
+      const unlockCommand = () => {
+        if (commandUnlocked) return;
+        commandUnlocked = true;
+        document.querySelector('#command-shell').classList.add('is-unlocked');
+        showToast('Acceso de demostración abierto. En producción se exigirá doble verificación.');
+      };
+
+      const syncMobilia = () => {
+        if (syncRunning) return;
+        syncRunning = true;
+        const button = document.querySelector('[data-sync-now]');
+        const progress = document.querySelector('#sync-progress');
+        button.disabled = true;
+        button.textContent = 'Sincronizando…';
+        document.querySelector('#sync-status').textContent = 'Comprobando cambios';
+        progress.classList.add('is-running');
+        setTimeout(() => {
+          const time = new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+          document.querySelector('#last-sync-time').textContent = `Hoy · ${time}`;
+          document.querySelector('#sync-status').textContent = 'Todo actualizado';
+          document.querySelector('#pending-sync').textContent = '0 cambios pendientes';
+          document.querySelector('#sync-log').insertAdjacentHTML('afterbegin', `<div class="sync-log-row"><b>${time}</b><span>Comprobación manual desde Dirección · sin cambios demo</span><em>Correcto</em></div>`);
+          progress.classList.remove('is-running');
+          button.disabled = false;
+          button.textContent = 'Actualizar desde Mobilia';
+          syncRunning = false;
+          showToast('Simulación completada. La demo no ha consultado datos reales de Mobilia.');
+        }, 1400);
+      };
+
+      const storeActiveDraft = () => {
+        const draft = bossDrafts[activeDraft];
+        draft.messages[activeDraftLanguage] = document.querySelector('#boss-draft').value;
+      };
+
+      const renderBossDraft = () => {
+        const draft = bossDrafts[activeDraft];
+        activeDraftLanguage = draft.language;
+        document.querySelector('#draft-title').textContent = draft.title;
+        document.querySelector('#boss-draft').value = draft.messages[activeDraftLanguage];
+        document.querySelectorAll('[data-draft]').forEach(button => button.classList.toggle('is-active',button.dataset.draft === activeDraft));
+        document.querySelectorAll('[data-draft-channel]').forEach(button => button.classList.toggle('is-active',button.dataset.draftChannel === draft.channel));
+        document.querySelectorAll('[data-boss-language]').forEach(button => button.classList.toggle('is-active',button.dataset.bossLanguage === activeDraftLanguage));
+        const approval = document.querySelector('#boss-approval');
+        approval.checked = draft.approved;
+        const approveButton = document.querySelector('[data-boss-action="approve"]');
+        approveButton.disabled = !draft.approved;
+        approveButton.textContent = draft.approved ? 'Aprobado ✓' : 'Aprobar borrador';
+      };
+
+      const selectBossDraft = id => {
+        storeActiveDraft();
+        activeDraft = id;
+        renderBossDraft();
+      };
+
+      const setBossLanguage = language => {
+        storeActiveDraft();
+        activeDraftLanguage = language;
+        bossDrafts[activeDraft].language = language;
+        document.querySelector('#boss-draft').value = bossDrafts[activeDraft].messages[language];
+        document.querySelectorAll('[data-boss-language]').forEach(button => button.classList.toggle('is-active',button.dataset.bossLanguage === language));
+        showToast(`Borrador traducido a ${language.toUpperCase()} para revisión humana.`);
+      };
+
+      const handleBossAction = action => {
+        const draft = bossDrafts[activeDraft];
+        const item = document.querySelector(`[data-draft="${activeDraft}"]`);
+        storeActiveDraft();
+        if (action === 'return') {
+          item.querySelector('em').textContent = 'DEVUELTO';
+          showToast('Borrador devuelto al vendedor con los cambios guardados.');
+        }
+        if (action === 'approve' && document.querySelector('#boss-approval').checked) {
+          if (!draft.approved) approvedDrafts += 1;
+          draft.approved = true;
+          item.querySelector('em').textContent = 'OK DIRECCIÓN';
+          document.querySelector('[data-boss-action="approve"]').textContent = 'Aprobado ✓';
+          const open = Math.max(0,2 - approvedDrafts);
+          document.querySelector('#draft-count').textContent = String(open);
+          document.querySelector('#draft-open-label').textContent = open === 1 ? '1 por revisar' : `${open} por revisar`;
+          showToast('Borrador validado para enviar. La demo no ha enviado ningún mensaje.');
+        }
+      };
+
+      const handleUserAction = button => {
+        const row = button.closest('[data-user-row]');
+        const name = row.querySelector('strong');
+        if (button.dataset.userAction === 'message') showToast(`Aviso interno preparado para ${name.textContent}.`);
+        if (button.dataset.userAction === 'edit') {
+          const editing = name.isContentEditable;
+          name.contentEditable = editing ? 'false' : 'true';
+          button.textContent = editing ? 'Editar' : 'Guardar';
+          if (!editing) name.focus(); else showToast('Cambios del usuario guardados en la sesión demo.');
+        }
+        if (button.dataset.userAction === 'disable') {
+          const disabled = row.classList.toggle('is-disabled');
+          row.querySelector('.user-state').textContent = disabled ? 'DESACTIVADO' : 'ACTIVO';
+          button.textContent = disabled ? 'Reactivar' : 'Desactivar';
+          showToast(disabled ? 'Acceso desactivado; el historial se conserva.' : 'Acceso reactivado.');
+        }
+      };
+
       const setCommandView = (name) => {
         document.querySelectorAll('[data-command]').forEach(item => {
           const active = item.dataset.command === name;
@@ -1032,7 +1302,7 @@
           card.classList.remove('is-new');
           status.innerHTML = 'Revisada<br>Lista para validar';
           document.querySelector('[data-command-action="review"]').textContent = 'Revisada ✓';
-          document.querySelector('#open-task-count').textContent = '0';
+          document.querySelector('#open-task-count').textContent = '2';
           showToast('Revisión registrada. La publicación sigue requiriendo validación humana.');
         }
       };
@@ -1075,7 +1345,7 @@
       const autoSequence = [
         [1, 6500, null], [2, 1000, runAudit], [2, 5200, null], [3, 8500, null],
         [4, 1000, runMatch], [4, 3800, prepareMessage], [4, 8000, createTask],
-        [5, 8500, null], [6, 13000, celebrate]
+        [5, 8500, unlockCommand], [6, 13000, celebrate]
       ];
       let autoIndex = 0;
       const startAuto = () => {
@@ -1131,6 +1401,66 @@
       document.querySelectorAll('[data-command]').forEach(tab => tab.addEventListener('click', () => setCommandView(tab.dataset.command)));
       document.querySelectorAll('[data-command-action]').forEach(button => button.addEventListener('click', () => handleCommandAction(button.dataset.commandAction)));
       document.querySelectorAll('[data-resolve-alert]').forEach(button => button.addEventListener('click', () => resolveAlert(button)));
+      document.querySelector('[data-command-login]').addEventListener('click', unlockCommand);
+      document.querySelector('[data-sync-now]').addEventListener('click', syncMobilia);
+      document.querySelector('#sync-cadence').addEventListener('change', event => {
+        const minutes = Number(event.target.value);
+        document.querySelector('#next-sync-time').textContent = minutes < 60 ? `En ${minutes} minutos` : minutes === 60 ? 'En 1 hora' : 'En 6 horas';
+        showToast('Frecuencia de sincronización actualizada en la sesión demo.');
+      });
+      document.querySelectorAll('[data-draft]').forEach(button => button.addEventListener('click', () => selectBossDraft(button.dataset.draft)));
+      document.querySelectorAll('[data-boss-language]').forEach(button => button.addEventListener('click', () => setBossLanguage(button.dataset.bossLanguage)));
+      document.querySelectorAll('[data-draft-channel]').forEach(button => button.addEventListener('click', () => {
+        bossDrafts[activeDraft].channel = button.dataset.draftChannel;
+        document.querySelectorAll('[data-draft-channel]').forEach(item => item.classList.toggle('is-active',item === button));
+        showToast(`Canal preparado: ${button.textContent}. No se ha enviado nada.`);
+      }));
+      document.querySelector('#boss-approval').addEventListener('change', event => {
+        document.querySelector('[data-boss-action="approve"]').disabled = !event.target.checked;
+      });
+      document.querySelectorAll('[data-boss-action]').forEach(button => button.addEventListener('click', () => handleBossAction(button.dataset.bossAction)));
+      document.querySelector('[data-user-add]').addEventListener('click', () => document.querySelector('#user-form').classList.toggle('is-visible'));
+      document.querySelector('#user-list').addEventListener('click', event => {
+        const button = event.target.closest('[data-user-action]');
+        if (button) handleUserAction(button);
+      });
+      document.querySelector('#user-form').addEventListener('submit', event => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const name = String(data.get('name') || '').trim();
+        const email = String(data.get('email') || '').trim();
+        const role = String(data.get('role') || 'Vendedor');
+        if (!name || !email) { showToast('Completa nombre y email para crear el acceso demo.'); return; }
+        const row = document.createElement('article');
+        row.className = 'user-row';
+        row.dataset.userRow = '';
+        const avatar = document.createElement('span');
+        avatar.className = 'team-avatar';
+        avatar.textContent = name.split(/\s+/).map(part => part[0]).join('').slice(0,2).toUpperCase();
+        const identity = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = name;
+        const detail = document.createElement('p');
+        detail.textContent = `${role} · ${email} · acceso recién creado`;
+        identity.append(strong,detail);
+        const state = document.createElement('span');
+        state.className = 'user-state';
+        state.textContent = 'ACTIVO';
+        const actions = document.createElement('div');
+        [['message','Mensaje'],['edit','Editar'],['disable','Desactivar']].forEach(([action,label]) => {
+          const button = document.createElement('button');
+          button.className = 'command-action';
+          button.type = 'button';
+          button.dataset.userAction = action;
+          button.textContent = label;
+          actions.append(button,' ');
+        });
+        row.append(avatar,identity,state,actions);
+        document.querySelector('#user-list').append(row);
+        event.currentTarget.reset();
+        event.currentTarget.classList.remove('is-visible');
+        showToast('Usuario creado en la sesión demo. En producción recibiría una invitación segura.');
+      });
 
       document.addEventListener('keydown', event => {
         if (!experience.classList.contains('is-live')) return;
@@ -1140,8 +1470,14 @@
         if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); goTo(stage - 1); }
       });
 
+      const deepLink = Number(location.hash.match(/^#paso-(\d)$/)?.[1] || 0);
+      if (deepLink >= 1 && deepLink <= 6) {
+        start(false);
+        goTo(deepLink, false);
+      }
+
       document.querySelector('#command-time').textContent = `Sesión demo · ${new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`;
-      window.__PROC_NEXT_LIVE__ = { goTo, runAudit, runMatch, prepareMessage, createTask, setCommandView, handleCommandAction, state: () => ({stage,auditComplete,matchComplete,messagePrepared,taskCreated,commandTaskAssigned,commandTaskReviewed,resolvedAlerts}) };
+      window.__PROC_NEXT_LIVE__ = { goTo, runAudit, runMatch, prepareMessage, createTask, unlockCommand, syncMobilia, setCommandView, handleCommandAction, state: () => ({stage,auditComplete,matchComplete,messagePrepared,taskCreated,commandUnlocked,commandTaskAssigned,commandTaskReviewed,resolvedAlerts,approvedDrafts}) };
     })();
   </script>
 </body>
