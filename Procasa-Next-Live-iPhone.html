@@ -72,6 +72,9 @@
     .button--ghost { border-color: rgba(255,255,255,.42); background: transparent; color: white; }
     .button--dark { background: var(--ink); color: white; }
     .button--outline { border-color: var(--ink); background: transparent; color: var(--ink); }
+    .is-guided-action { position: relative !important; z-index: 6; padding-right: 52px !important; box-shadow: 0 0 0 4px rgba(239,87,46,.2),0 14px 32px rgba(35,31,32,.18) !important; }
+    .is-guided-action::after { content: "👆"; position: absolute; right: 13px; top: 50%; font-size: 1.42rem; line-height: 1; pointer-events: none; transform: translateY(-50%); animation: guideTap 1.15s ease-in-out infinite; filter: drop-shadow(0 2px 3px rgba(35,31,32,.22)); }
+    @keyframes guideTap { 0%,100% { transform: translateY(-50%); } 50% { transform: translateY(-66%); } }
     .fineprint { margin: 20px 0 0; color: #bdb6b2; font-size: .7rem; line-height: 1.5; }
 
     .experience { display: none; min-height: 100svh; padding-top: 74px; }
@@ -1076,6 +1079,24 @@
         showToast.timer = setTimeout(() => toast.classList.remove('is-visible'), 3200);
       };
 
+      const refreshGuide = () => {
+        document.querySelectorAll('.is-guided-action').forEach(item => item.classList.remove('is-guided-action'));
+        let selector = '';
+        if (stage === 1) selector = '[data-action="audit"]';
+        if (stage === 2) selector = auditComplete ? '[data-action="build-next"]' : '[data-action="run-audit"]';
+        if (stage === 3) selector = '[data-action="find-demand"]';
+        if (stage === 4) {
+          if (!matchComplete) selector = '[data-action="run-match"]';
+          else if (!messagePrepared) selector = '[data-action="prepare-message"]';
+          else if (!taskCreated) selector = '[data-action="create-task"]';
+          else selector = '#next';
+        }
+        if (stage === 5) selector = commandUnlocked ? '#next' : '[data-command-login]';
+        if (stage === 6) selector = '[data-action="celebrate"]';
+        const target = selector ? document.querySelector(selector) : null;
+        if (target && !target.disabled) target.classList.add('is-guided-action');
+      };
+
       const goTo = (nextStage, userInitiated = true) => {
         stage = Math.max(1, Math.min(6, Number(nextStage)));
         stages.forEach(el => el.classList.toggle('is-active', Number(el.dataset.stage) === stage));
@@ -1092,6 +1113,7 @@
         progressShell.scrollTo({left: activeStep.offsetLeft - (progressShell.clientWidth - activeStep.offsetWidth) / 2, behavior:'smooth'});
         window.scrollTo({top: 0, behavior: 'auto'});
         if (userInitiated) stopAuto();
+        setTimeout(refreshGuide, 520);
       };
 
       const start = (automatic = false) => {
@@ -1119,6 +1141,7 @@
             auditComplete = true;
             control.classList.replace('is-scanning','is-complete');
             document.querySelector('#studio-result').classList.add('is-visible');
+            refreshGuide();
           }
         }, 450 + index * 430));
       };
@@ -1134,6 +1157,7 @@
           document.querySelector('.pulse-grid').classList.add('is-matched');
           button.textContent = 'Afinidad localizada ✓';
           matchComplete = true;
+          refreshGuide();
         }, 1500);
       };
 
@@ -1149,11 +1173,13 @@
         const button = document.querySelector('[data-action="prepare-message"]');
         button.textContent = 'Borrador preparado ✓';
         showToast('Borrador guardado en la sesión. No se ha enviado nada.');
+        refreshGuide();
       };
 
       const createTask = () => {
         taskCreated = true;
         showToast('Seguimiento creado en Command Center.');
+        refreshGuide();
         setTimeout(() => { setCommandView('today'); goTo(5, false); }, 650);
       };
 
@@ -1185,6 +1211,7 @@
         commandUnlocked = true;
         document.querySelector('#command-shell').classList.add('is-unlocked');
         showToast('Acceso de demostración abierto. En producción se exigirá doble verificación.');
+        refreshGuide();
       };
 
       const syncMobilia = () => {
