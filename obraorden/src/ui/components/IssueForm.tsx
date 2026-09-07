@@ -3,7 +3,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { suggestFromText } from '@/domain/ai/localRules';
 import type { IssueSuggestions } from '@/domain/ai/types';
-import { categoryOptions, priorityOptions, statusOptions } from '@/domain/catalogs';
+import {
+  CATEGORY_LABELS,
+  PRIORITY_LABELS,
+  categoryOptions,
+  priorityOptions,
+  statusOptions,
+} from '@/domain/catalogs';
 import { formatDateKey } from '@/domain/dates';
 import type { Issue, IssueCategory, IssuePriority, IssueStatus } from '@/domain/types';
 
@@ -108,6 +114,14 @@ function SuggestionRow({
     dueDate: 'Fecha límite',
   };
 
+  /** Muestra el texto en castellano en lugar del valor interno. */
+  const displayValue = (key: keyof IssueSuggestions, value: string): string => {
+    if (key === 'dueDate') return formatDateKey(value);
+    if (key === 'category') return CATEGORY_LABELS[value as IssueCategory] ?? value;
+    if (key === 'priority') return PRIORITY_LABELS[value as IssuePriority] ?? value;
+    return value;
+  };
+
   return (
     <View style={styles.suggestionBox}>
       <AppText variant="caption" muted style={styles.suggestionIntro}>
@@ -118,7 +132,7 @@ function SuggestionRow({
         {entries.map(([key, suggestion]) => (
           <Chip
             key={key}
-            label={`${labels[key] ?? key}: ${key === 'dueDate' ? formatDateKey(suggestion.value) : suggestion.value}`}
+            label={`${labels[key] ?? key}: ${displayValue(key, suggestion.value)}`}
             color={{ text: colors.action, background: colors.actionSoft }}
             onPress={() => onApply(key)}
           />

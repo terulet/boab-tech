@@ -1,0 +1,212 @@
+# Arquitectura y decisiones
+
+Documento breve sobre **por qué** ObraOrden está construida así. El README explica qué hace y
+cómo ejecutarla.
+
+---
+
+## 1. Punto de partida
+
+El objetivo del MVP es concreto: durante la visita hay poco tiempo y las manos ocupadas, y
+después hay que entregar un documento presentable. Todo lo demás es secundario. De ahí tres
+prioridades que ordenan las decisiones técnicas:
+
+1. **Capturar rápido** sin obligar a rellenar formularios.
+2. **No perder nada** aunque no haya cobertura ni se complete un campo.
+3. **Producir un PDF que parezca un informe**, no una captura de pantalla.
+
+---
+
+## 2. Stack
+
+| Decisión | Motivo |
+| --- | --- |
+| **Expo SDK 57 + React Native** | Cámara, fototeca, SQLite, impresión y compartir son módulos oficiales y bien mantenidos. Se puede probar en un iPhone real con Expo Go, sin cadena de firma. |
+| **TypeScript estricto** (`strict`, `noUncheckedIndexedAccess`) | El dominio tiene bastantes uniones (`priority`, `status`, `category`) y el compilador evita estados imposibles. |
+| **expo-router** | Rutas por archivos: cada pantalla es un archivo y las URL describen la jerarquía (proyecto → visita → incidencia). Facilita enlaces profundos futuros. |
+| **SQLite** | Los datos son relacionales (proyecto → visita → incidencia → foto) y las consultas de resumen (pendientes por proyecto) son triviales en SQL y penosas en memoria. |
+| **Componentes propios** | La interfaz es pequeña y muy específica. Una biblioteca visual grande habría añadido peso y una estética genérica que el producto no quiere. |
+| **Sin biblioteca de estado** | Un contexto con una revisión y un `useQuery` cubren todo el MVP. Añadir Redux/Zustand habría sido complejidad sin beneficio. |
+
+### Lo que se ha evitado deliberadamente
+
+- **`react-native-reanimated` y `react-native-gesture-handler`**: ninguna pantalla los necesita
+  y añaden configuración nativa y riesgo de incompatibilidades.
+- **Selector de fecha nativo**: `DateField` es un calendario propio de ~200 líneas que funciona
+  igual en iOS, Android y web, y evita una dependencia nativa más.
+- **Cámara integrada en la app** (`CameraView`): se usa la cámara del sistema a través de
+  `expo-image-picker`. Es la que el usuario ya conoce, gestiona permisos y orientación por
+  nosotros, y deja la pantalla de visita centrada en clasificar.
+
+---
+
+## 3. Capas
+
+```
+app/  (pantallas)
+  ↓ usa
+src/state/  (contexto de BD, useQuery, entrada de fotos)
+  ↓ usa
+src/data/  (repositorios → SqlDriver → SQLite)      src/files/  (fotos, miniaturas, PDF)
+  ↓ usa                                                   ↓ usa
+src/domain/  (lógica pura: sin React, sin Expo)
+```
+
+La regla es simple: **el dominio no importa nada de React ni de Expo**. Todo lo que decide algo
+—qué incidencias entran en un informe, en qué orden aparecen las fotos, si una fecha ha
+vencido, cómo se escapa el texto del usuario— vive ahí y se prueba en Node.
+
+### `src/domain`
+
+- `types.ts` — entidades y uniones del dominio.
+- `catalogs.ts` — etiquetas en castellano y pesos de orden.
+- `issues.ts` — filtrado, orden por urgencia, agrupación, recuentos, numeración estable.
+- `photos.ts` — orden cronológico, orden manual, bandeja «sin clasificar», reordenación.
+- `dates.ts` — formatos españoles, claves `YYYY-MM-DD` y vencimientos.
+- `text.ts` — normalización (acentos, mayúsculas) y escapado de HTML.
+- `report/` — `options` (qué pide el usuario), `model` (qué se incluye y en qué orden) y
+  `html` (cómo se ve). Separar modelo y HTML permite probar la selección sin generar un
+  documento.
+- `ai/` — la interfaz `SuggestionProvider` y su única implementación actual, por reglas.
+
+### `src/data`
+
+- `sql/driver.ts` define la superficie mínima que necesita la aplicación: `execAsync`,
+  `runAsync`, `getAllAsync`, `getFirstAsync`, `withTransactionAsync`, `closeAsync`.
+- `sql/expoDriver.ts` la implementa con `expo-sqlite` (iOS, Android y web).
+- `sql/testing/sqlJsDriver.ts` la implementa con `sql.js` **solo para las pruebas**.
+
+Esta indirección es la decisión con más retorno del proyecto: permite ejecutar las migraciones
+reales y el SQL real de los repositorios en Jest, sin simulador. Los 14 tests de
+`repositories.test.ts` cubren cascadas de borrado, orden incremental, `resolvedAt` y el
+vocabulario del proyecto contra un motor SQLite auténtico.
+
+- `migrations.ts` — lista ordenada de migraciones y `runMigrations`, que registra lo aplicado
+  en `schema_migrations`. Para cambiar el esquema se añade una migración al final; nunca se
+  borran datos.
+- `mappers.ts` — traduce filas `snake_case` a entidades del dominio y valida las uniones
+  (`oneOf`), de modo que un valor corrupto en la base de datos degrada a un valor por defecto
+  en lugar de romper la interfaz.
+- `repositories/` — una función por operación, todas reciben el driver como primer argumento.
+  Sin clases ni singletons: son fáciles de probar y de componer dentro de una transacción.
+
+### `src/state`
+
+`DatabaseProvider` abre la base de datos, aplica las migraciones y expone:
+
+- `mutate(fn)` — ejecuta una escritura y **sube una revisión**.
+- `useQuery(fn, deps)` — lee y vuelve a leer cuando cambia la revisión o las dependencias.
+
+Al refrescar no se vuelve a poner el estado en «cargando»: la pantalla sigue mostrando los
+datos anteriores mientras llegan los nuevos, así no parpadea al volver de un formulario.
+
+Es un modelo de invalidación deliberadamente grosero (cualquier escritura relee todo lo
+visible). Con los volúmenes de una visita —decenas de incidencias, cientos de fotos— es
+instantáneo, y evita toda una capa de caché y claves.
+
+### `src/files`
+
+- `mediaStore.ts` copia cada foto a `documentDirectory/obraorden/fotos/<proyecto>/`, genera una
+  miniatura reducida y ofrece una versión comprimida en `data:` URI para el PDF. Si la copia
+  falla lanza `MediaStoreError` y **no** se crea la fila: nunca queda una referencia rota.
+- `mediaStore.web.ts` ofrece la misma interfaz en navegador guardando `data:` URI.
+- `printer.ts` / `printer.web.ts` aíslan lo único que cambia al generar el PDF.
+- `reportService.ts` es común: resuelve imágenes, construye el HTML y guarda el archivo.
+
+---
+
+## 4. Decisiones de producto que afectan al código
+
+### La foto nunca queda suelta
+
+Toda foto pertenece a una visita desde el primer momento (`visit_id` es obligatorio,
+`issue_id` es anulable). La bandeja «Sin clasificar» no es un limbo: es una consulta,
+`issue_id IS NULL`. Por eso al **borrar una incidencia las fotos no se borran**: vuelven a la
+bandeja. Perder trabajo por una pulsación sería peor que dejar fotos sin clasificar.
+
+### Numeración estable en el informe
+
+Las incidencias se numeran sobre **todas** las de la visita, no sobre las que entran en el
+informe. Así el número de una incidencia no cambia al activar un filtro, y dos informes de la
+misma visita hablan de «la incidencia 3» refiriéndose a la misma.
+
+### Sugerir, no inventar
+
+`suggestFromText` devuelve `Suggestion<T>` con `value`, `confidence` y `reason` legible
+(«Detectado "planta 1" en el texto»). La interfaz muestra las propuestas como pastillas y
+**no rellena nada** hasta que el usuario toca una. El texto de la pantalla dice explícitamente
+que son reglas locales. La interfaz `SuggestionProvider` deja hueco a un proveedor real más
+adelante sin tocar el formulario.
+
+### Confirmar antes de destruir
+
+Borrar un proyecto, una visita, una incidencia o una foto pide confirmación y **enumera lo que
+se va a perder** («se eliminarán 2 visitas, sus incidencias y las fotografías guardadas por la
+aplicación»). También se aclara siempre que la fototeca del sistema no se toca.
+
+---
+
+## 5. El informe
+
+`renderReportHtml` es una función pura: recibe el modelo y un resolutor de imágenes, y devuelve
+una cadena. Todo el texto del usuario pasa por `escapeHtml`, con una prueba específica que
+comprueba que un `<script>` en el nombre del proyecto no llega al documento.
+
+Detalles de maquetación que importan en papel:
+
+- `page-break-inside: avoid` en cada incidencia, para que el título no quede al final de una
+  página y las fotos al principio de la siguiente.
+- `width: 100%; height: auto` en las imágenes: nunca se deforman.
+- Las fotos se reducen a 1400 px de ancho como máximo **y nunca se amplían**, para que el PDF
+  no crezca sin control ni pierda nitidez.
+- Pie de foto identificativo («Incidencia 3 · foto 1 de 2»), que hace el documento citable.
+
+Lo que **no** se ha podido hacer: numerar las páginas. `expo-print` delega en el motor del
+sistema y los contadores de página de CSS no funcionan en WebKit. Está anotado como limitación
+en lugar de simularlo.
+
+---
+
+## 6. Imágenes de demostración
+
+Los datos de ejemplo necesitan fotos y no se ha querido incluir imágenes de terceros. En su
+lugar, `src/demo/pngFactory.ts` **escribe PNG por código**: cabecera, paleta de cuatro colores
+y bloques deflate «stored» (sin comprimir), con CRC32 y Adler32 propios. Son unas 150 líneas,
+no añaden ninguna dependencia, y el resultado es material propio sin ninguna duda de licencia.
+La prueba correspondiente descomprime el `IDAT` generado con el `zlib` de Node para verificar
+que el flujo es válido.
+
+---
+
+## 7. Pruebas
+
+105 pruebas en 11 archivos, repartidas en tres niveles:
+
+1. **Dominio** (Node puro, milisegundos): filtros, orden, recuentos, agrupación, fechas,
+   escapado, reglas de sugerencia, selección y HTML del informe.
+2. **Repositorios** (SQLite real vía `sql.js`): migraciones, cascadas, orden incremental,
+   transiciones de estado, vocabulario del proyecto.
+3. **Componentes** (`@testing-library/react-native`): el formulario de incidencia (incluida la
+   confirmación de sugerencias), el listado de pendientes (filtros, agrupación, resolver) y el
+   selector de fecha.
+
+Además, durante el desarrollo se ha ejercitado el recorrido completo en Chromium sobre la
+versión web: cargar el ejemplo, crear proyecto y visita, crear incidencias, recargar para
+comprobar la persistencia, resolver pendientes y generar la vista previa del informe con las
+fotografías incrustadas.
+
+Lo que **no** cubren las pruebas automáticas y solo se puede verificar en un dispositivo:
+cámara, fototeca, permisos del sistema, la conversión real a PDF de `expo-print` y el menú
+nativo para compartir.
+
+---
+
+## 8. Preparado para lo siguiente
+
+- **Sincronización**: los repositorios ya reciben el driver como argumento; una capa remota
+  encajaría detrás de la misma interfaz, y las entidades tienen `createdAt`/`updatedAt` para
+  resolver conflictos.
+- **IA**: `SuggestionProvider` es asíncrona y declara `usesNetwork`, precisamente para que la
+  interfaz pueda pedir consentimiento explícito antes de usar un proveedor remoto.
+- **Esquema**: cualquier campo nuevo entra como migración; los mapeadores toleran filas
+  antiguas.

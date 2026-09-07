@@ -174,7 +174,7 @@ export function PendingList({
       ) : (
         groups.map((group) => (
           <View key={group.key} style={styles.group}>
-            <SectionHeader title={group.label} subtitle={`${group.items.length} incidencias`} />
+            <SectionHeader title={group.label} subtitle={`${group.items.length} ${group.items.length === 1 ? 'incidencia' : 'incidencias'}`} />
             <View style={styles.list}>
               {group.items.map((issue) => (
                 <IssueCard

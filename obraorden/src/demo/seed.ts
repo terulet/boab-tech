@@ -5,8 +5,6 @@
  * proyectos reales: el proyecto de ejemplo queda marcado con `is_demo = 1`.
  */
 
-import { File } from 'expo-file-system';
-
 import { createIssue } from '@/data/repositories/issues';
 import { createPhoto } from '@/data/repositories/photos';
 import {
@@ -20,7 +18,7 @@ import type { SqlDriver } from '@/data/sql/driver';
 import { toDateKey } from '@/domain/dates';
 import { createId } from '@/domain/ids';
 import type { IssueCategory, IssuePriority, IssueStatus } from '@/domain/types';
-import { mediaDirectory, removeStoredImage } from '@/files/mediaStore';
+import { removeStoredImage, storeGeneratedImage } from '@/files/mediaStore';
 
 import { createDemoPhoto } from './pngFactory';
 
@@ -130,13 +128,9 @@ function offsetDate(base: Date, days: number, hours = 0): Date {
 }
 
 /** Escribe una imagen de muestra en el almacén administrado. */
-function writeDemoPhoto(projectId: string, seed: number): string {
+async function writeDemoPhoto(projectId: string, seed: number): Promise<string> {
   const id = createId();
-  const file = new File(mediaDirectory(projectId), `${id}.png`);
-  if (file.exists) file.delete();
-  file.create();
-  file.write(createDemoPhoto(seed));
-  return file.uri;
+  return storeGeneratedImage(createDemoPhoto(seed), { projectId, id });
 }
 
 export async function hasDemoData(driver: SqlDriver): Promise<boolean> {
@@ -162,6 +156,20 @@ export async function loadDemoData(driver: SqlDriver, today = new Date()): Promi
     isDemo: true,
   });
 
+  try {
+    return await seedProjectContent(driver, project.id, today);
+  } catch (error) {
+    // Si algo falla a mitad, no se deja un proyecto de ejemplo incompleto.
+    await deleteProject(driver, project.id).catch(() => undefined);
+    throw error;
+  }
+}
+
+async function seedProjectContent(
+  driver: SqlDriver,
+  projectId: string,
+  today: Date
+): Promise<DemoSeedResult> {
   let seed = 1;
   let photoCount = 0;
   let issueCount = 0;
@@ -179,7 +187,7 @@ export async function loadDemoData(driver: SqlDriver, today = new Date()): Promi
 
   for (const spec of visits) {
     const visit = await createVisit(driver, {
-      projectId: project.id,
+      projectId,
       name: spec.name,
       visitedAt: spec.date.toISOString(),
       attendees:
@@ -195,7 +203,7 @@ export async function loadDemoData(driver: SqlDriver, today = new Date()): Promi
 
     for (const issueSpec of spec.issues) {
       const issue = await createIssue(driver, {
-        projectId: project.id,
+        projectId,
         visitId: visit.id,
         title: issueSpec.title,
         description: issueSpec.description,
@@ -214,10 +222,10 @@ export async function loadDemoData(driver: SqlDriver, today = new Date()): Promi
       issueCount += 1;
 
       for (let index = 0; index < issueSpec.photoCount; index += 1) {
-        const localUri = writeDemoPhoto(project.id, seed);
+        const localUri = await writeDemoPhoto(projectId, seed);
         seed += 1;
         await createPhoto(driver, {
-          projectId: project.id,
+          projectId,
           visitId: visit.id,
           issueId: issue.id,
           localUri,
@@ -231,10 +239,10 @@ export async function loadDemoData(driver: SqlDriver, today = new Date()): Promi
 
     // Una foto sin clasificar en la visita en curso, para mostrar la bandeja.
     if (spec.status === 'draft') {
-      const localUri = writeDemoPhoto(project.id, seed);
+      const localUri = await writeDemoPhoto(projectId, seed);
       seed += 1;
       await createPhoto(driver, {
-        projectId: project.id,
+        projectId,
         visitId: visit.id,
         localUri,
         capturedAt: offsetDate(spec.date, 0, 3).toISOString(),
@@ -245,7 +253,7 @@ export async function loadDemoData(driver: SqlDriver, today = new Date()): Promi
     }
   }
 
-  return { projectId: project.id, issueCount, photoCount };
+  return { projectId, issueCount, photoCount };
 }
 
 /** Elimina los proyectos de demostración y los archivos que habían creado. */

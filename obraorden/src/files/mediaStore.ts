@@ -1,14 +1,22 @@
 /**
- * Almacén de archivos administrado por la aplicación.
+ * Almacén de archivos administrado por la aplicación (iOS y Android).
  *
  * Todas las fotografías que entran en ObraOrden (cámara o fototeca) se copian a
  * un directorio propio dentro del almacenamiento de la app. Así el informe sigue
  * funcionando aunque el usuario mueva o borre el original, y **nunca** se
  * modifica ni se borra el archivo original de la fototeca.
+ *
+ * `mediaStore.web.ts` ofrece la misma interfaz para el modo de desarrollo en
+ * navegador, donde `expo-file-system` no está disponible.
  */
 
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+
+import { MediaStoreError, type CleanupResult, type StoredImage } from './mediaStoreTypes';
+
+export { MediaStoreError } from './mediaStoreTypes';
+export type { CleanupResult, StoredImage } from './mediaStoreTypes';
 
 const ROOT_DIRECTORY = 'obraorden';
 const MEDIA_DIRECTORY = 'fotos';
@@ -20,21 +28,10 @@ const THUMBNAIL_WIDTH = 480;
 /** Ancho máximo de la imagen que se incrusta en el PDF. */
 const REPORT_IMAGE_WIDTH = 1400;
 
-export class MediaStoreError extends Error {
-  constructor(
-    message: string,
-    override readonly cause?: unknown
-  ) {
-    super(message);
-    this.name = 'MediaStoreError';
-  }
-}
-
-export interface StoredImage {
-  localUri: string;
-  thumbnailUri: string | null;
-  width: number | null;
-  height: number | null;
+/** Ancho de destino para el PDF, sin ampliar nunca el original. */
+function targetWidth(sourceWidth?: number | null): number {
+  if (!sourceWidth || sourceWidth <= 0) return REPORT_IMAGE_WIDTH;
+  return Math.min(REPORT_IMAGE_WIDTH, sourceWidth);
 }
 
 function ensureDirectory(...segments: string[]): Directory {
@@ -52,15 +49,11 @@ function extensionOf(uri: string): string {
   return extension && ['jpg', 'jpeg', 'png', 'heic', 'webp'].includes(extension) ? extension : 'jpg';
 }
 
-export function mediaDirectory(projectId: string): Directory {
-  return ensureDirectory(MEDIA_DIRECTORY, projectId);
-}
-
-export function reportsDirectory(): Directory {
-  return ensureDirectory(REPORT_DIRECTORY);
-}
-
-async function makeThumbnail(sourceUri: string, projectId: string, id: string): Promise<string | null> {
+async function makeThumbnail(
+  sourceUri: string,
+  projectId: string,
+  id: string
+): Promise<string | null> {
   try {
     const context = ImageManipulator.manipulate(sourceUri);
     context.resize({ width: THUMBNAIL_WIDTH });
@@ -86,7 +79,10 @@ export async function storeImage(
   options: { projectId: string; id: string; width?: number | null; height?: number | null }
 ): Promise<StoredImage> {
   const { projectId, id } = options;
-  const target = new File(mediaDirectory(projectId), `${id}.${extensionOf(sourceUri)}`);
+  const target = new File(
+    ensureDirectory(MEDIA_DIRECTORY, projectId),
+    `${id}.${extensionOf(sourceUri)}`
+  );
 
   try {
     const source = new File(sourceUri);
@@ -97,7 +93,10 @@ export async function storeImage(
     await source.copy(target);
   } catch (error) {
     if (error instanceof MediaStoreError) throw error;
-    throw new MediaStoreError('No se ha podido copiar la fotografía al almacenamiento de la app.', error);
+    throw new MediaStoreError(
+      'No se ha podido copiar la fotografía al almacenamiento de la app.',
+      error
+    );
   }
 
   if (!target.exists) {
@@ -112,6 +111,25 @@ export async function storeImage(
     width: options.width ?? null,
     height: options.height ?? null,
   };
+}
+
+/** Guarda una imagen creada por la propia aplicación (datos de demostración). */
+export async function storeGeneratedImage(
+  bytes: Uint8Array,
+  options: { projectId: string; id: string }
+): Promise<string> {
+  try {
+    const file = new File(
+      ensureDirectory(MEDIA_DIRECTORY, options.projectId),
+      `${options.id}.png`
+    );
+    if (file.exists) file.delete();
+    file.create();
+    file.write(bytes);
+    return file.uri;
+  } catch (error) {
+    throw new MediaStoreError('No se ha podido guardar la imagen de ejemplo.', error);
+  }
 }
 
 /** Borra el archivo administrado y su miniatura. Nunca toca la fototeca. */
@@ -131,10 +149,16 @@ export function removeStoredImage(localUri: string, thumbnailUri: string | null)
  * Devuelve la imagen lista para incrustar en el PDF como `data:` URI.
  * Se reduce antes para que el documento no crezca sin control.
  */
-export async function imageAsDataUri(localUri: string): Promise<string | null> {
+export async function imageAsDataUri(
+  localUri: string,
+  sourceWidth?: number | null
+): Promise<string | null> {
+  if (localUri.startsWith('data:')) return localUri;
+
   try {
     const context = ImageManipulator.manipulate(localUri);
-    context.resize({ width: REPORT_IMAGE_WIDTH });
+    // Nunca se amplía una foto pequeña: solo se reduce si hace falta.
+    context.resize({ width: targetWidth(sourceWidth) });
     const rendered = await context.renderAsync();
     const saved = await rendered.saveAsync({ compress: 0.7, format: SaveFormat.JPEG, base64: true });
     if (saved.base64) return `data:image/jpeg;base64,${saved.base64}`;
@@ -155,7 +179,7 @@ export async function imageAsDataUri(localUri: string): Promise<string | null> {
 
 /** Guarda el PDF generado dentro del directorio de informes con un nombre legible. */
 export async function storeReport(temporaryUri: string, fileName: string): Promise<string> {
-  const target = new File(reportsDirectory(), fileName);
+  const target = new File(ensureDirectory(REPORT_DIRECTORY), fileName);
   try {
     if (target.exists) target.delete();
     await new File(temporaryUri).move(target);
@@ -163,11 +187,6 @@ export async function storeReport(temporaryUri: string, fileName: string): Promi
   } catch (error) {
     throw new MediaStoreError('No se ha podido guardar el informe en el dispositivo.', error);
   }
-}
-
-export interface CleanupResult {
-  inspected: number;
-  removed: number;
 }
 
 /**

@@ -104,7 +104,9 @@ function NewIssueScreen({ projectId, visitId, photoIds }: Props) {
           attached.length > 0 ? (
             <View style={styles.photos}>
               <AppText variant="label" muted style={styles.photosLabel}>
-                {`${attached.length} ${attached.length === 1 ? 'FOTOGRAFÍA' : 'FOTOGRAFÍAS'} SE ASOCIARÁN AL GUARDAR`}
+                {attached.length === 1
+                  ? '1 FOTOGRAFÍA SE ASOCIARÁ AL GUARDAR'
+                  : `${attached.length} FOTOGRAFÍAS SE ASOCIARÁN AL GUARDAR`}
               </AppText>
               <View style={styles.photoRow}>
                 {attached.map((photo) => (

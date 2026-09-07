@@ -223,14 +223,14 @@ function ActiveVisitScreen({ projectId, visitId }: Props) {
               />
               <View style={styles.footerRow}>
                 <Button
-                  label="Añadir a una incidencia"
+                  label="Añadir a incidencia"
                   variant="secondary"
                   style={styles.footerButton}
                   disabled={allIssues.length === 0 || busy}
                   onPress={() => setAssignSheetOpen(true)}
                 />
                 <Button
-                  label="Quitar selección"
+                  label="Cancelar"
                   variant="ghost"
                   style={styles.footerButton}
                   onPress={() => setSelection([])}
