@@ -6,8 +6,10 @@ import { createIssue, listProjectVocabulary } from '@/data/repositories/issues';
 import { assignPhotosToIssue, listPhotosByVisit } from '@/data/repositories/photos';
 import { formatTime } from '@/domain/dates';
 import { useDatabase, useQuery } from '@/state/DatabaseProvider';
+import { useFormDraft } from '@/state/useFormDraft';
 import { Button } from '@/ui/components/Button';
 import { DataGate } from '@/ui/components/DataGate';
+import { DraftBanner } from '@/ui/components/DraftBanner';
 import {
   IssueForm,
   emptyIssueValues,
@@ -31,6 +33,11 @@ function NewIssueScreen({ projectId, visitId, photoIds }: Props) {
   const [values, setValues] = useState<IssueFormValues>(emptyIssueValues);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Si la aplicación se cierra mientras se escribe, el texto no se pierde.
+  const draft = useFormDraft<IssueFormValues>(`incidencia-nueva:${visitId}`, values, {
+    hasContent: values.title.trim().length > 0 || values.description.trim().length > 0,
+  });
 
   const { data: vocabulary } = useQuery(
     (driver) => listProjectVocabulary(driver, projectId),
@@ -70,6 +77,7 @@ function NewIssueScreen({ projectId, visitId, photoIds }: Props) {
           await assignPhotosToIssue(driver, photoIds, issue.id);
         }
       });
+      draft.clear();
       router.back();
     } catch (caught) {
       notify(
@@ -92,6 +100,17 @@ function NewIssueScreen({ projectId, visitId, photoIds }: Props) {
           testID="guardar-incidencia"
         />
       }>
+      {draft.pending ? (
+        <DraftBanner
+          updatedAt={draft.pending.updatedAt}
+          onRestore={() => {
+            setValues(draft.pending!.values);
+            draft.discard();
+          }}
+          onDiscard={draft.discard}
+        />
+      ) : null}
+
       <IssueForm
         values={values}
         onChange={(next) => {

@@ -1,4 +1,5 @@
 import { runMigrations } from '../migrations';
+import { deleteDraft, loadDraft, saveDraft } from './drafts';
 import {
   createIssue,
   deleteIssue,
@@ -292,6 +293,37 @@ describe('repositorios sobre SQLite', () => {
     const last = await getLastReportForVisit(driver, visit.id);
     expect(last?.localUri).toBe('file:///informes/1.pdf');
     expect(last?.options).toBe('{"scope":"all"}');
+  });
+
+  it('guarda, recupera y borra un borrador de formulario', async () => {
+    await saveDraft(driver, 'incidencia-nueva:v1', { title: 'A medias', priority: 'high' });
+
+    const draft = await loadDraft<{ title: string; priority: string }>(
+      driver,
+      'incidencia-nueva:v1'
+    );
+    expect(draft?.values.title).toBe('A medias');
+    expect(draft?.values.priority).toBe('high');
+    expect(draft?.updatedAt).toBeTruthy();
+
+    await saveDraft(driver, 'incidencia-nueva:v1', { title: 'Actualizado', priority: 'low' });
+    const updated = await loadDraft<{ title: string }>(driver, 'incidencia-nueva:v1');
+    expect(updated?.values.title).toBe('Actualizado');
+
+    await deleteDraft(driver, 'incidencia-nueva:v1');
+    expect(await loadDraft(driver, 'incidencia-nueva:v1')).toBeNull();
+  });
+
+  it('descarta un borrador corrupto en lugar de propagar el error', async () => {
+    await driver.runAsync('INSERT INTO drafts (key, payload, updated_at) VALUES (?, ?, ?)', [
+      'roto',
+      '{no es json',
+      new Date().toISOString(),
+    ]);
+
+    expect(await loadDraft(driver, 'roto')).toBeNull();
+    const row = await driver.getFirstAsync('SELECT key FROM drafts WHERE key = ?', ['roto']);
+    expect(row).toBeNull();
   });
 
   it('finaliza una visita y lo refleja en el resumen', async () => {

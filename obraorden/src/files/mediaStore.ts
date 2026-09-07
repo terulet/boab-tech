@@ -23,6 +23,9 @@ const MEDIA_DIRECTORY = 'fotos';
 const THUMB_DIRECTORY = 'miniaturas';
 const REPORT_DIRECTORY = 'informes';
 
+/** Margen de disco por debajo del cual se avisa en vez de fallar a medias. */
+const MIN_FREE_BYTES = 60 * 1024 * 1024;
+
 /** Ancho máximo de la miniatura que se muestra en las listas. */
 const THUMBNAIL_WIDTH = 480;
 /** Ancho máximo de la imagen que se incrusta en el PDF. */
@@ -79,6 +82,14 @@ export async function storeImage(
   options: { projectId: string; id: string; width?: number | null; height?: number | null }
 ): Promise<StoredImage> {
   const { projectId, id } = options;
+
+  const free = availableDiskSpace();
+  if (free != null && free < MIN_FREE_BYTES) {
+    throw new MediaStoreError(
+      'Queda muy poco espacio libre en el dispositivo. Libera espacio antes de seguir añadiendo fotografías.'
+    );
+  }
+
   const target = new File(
     ensureDirectory(MEDIA_DIRECTORY, projectId),
     `${id}.${extensionOf(sourceUri)}`

@@ -104,6 +104,17 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_projects_demo ON projects(is_demo);
     `,
   },
+  {
+    id: 3,
+    name: 'borradores_de_formulario',
+    sql: `
+      CREATE TABLE IF NOT EXISTS drafts (
+        key TEXT PRIMARY KEY NOT NULL,
+        payload TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 interface MigrationRow {

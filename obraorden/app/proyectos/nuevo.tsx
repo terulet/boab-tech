@@ -3,8 +3,10 @@ import React, { useState } from 'react';
 
 import { createProject } from '@/data/repositories/projects';
 import { useDatabase } from '@/state/DatabaseProvider';
+import { useFormDraft } from '@/state/useFormDraft';
 import { Button } from '@/ui/components/Button';
 import { DataGate } from '@/ui/components/DataGate';
+import { DraftBanner } from '@/ui/components/DraftBanner';
 import {
   ProjectForm,
   emptyProjectValues,
@@ -20,6 +22,10 @@ function NewProjectScreen() {
   const [values, setValues] = useState<ProjectFormValues>(emptyProjectValues);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const draft = useFormDraft<ProjectFormValues>('proyecto-nuevo', values, {
+    hasContent: values.name.trim().length > 0,
+  });
 
   const save = async () => {
     if (values.name.trim().length === 0) {
@@ -40,6 +46,7 @@ function NewProjectScreen() {
           notes: values.notes,
         })
       );
+      draft.clear();
       router.replace(`/proyectos/${project.id}`);
     } catch (caught) {
       notify(
@@ -59,6 +66,17 @@ function NewProjectScreen() {
       <AppText muted>
         Solo el nombre es obligatorio. El resto de datos aparecerán en la cabecera de los informes.
       </AppText>
+      {draft.pending ? (
+        <DraftBanner
+          updatedAt={draft.pending.updatedAt}
+          onRestore={() => {
+            setValues(draft.pending!.values);
+            draft.discard();
+          }}
+          onDiscard={draft.discard}
+        />
+      ) : null}
+
       <ProjectForm
         values={values}
         onChange={(next) => {

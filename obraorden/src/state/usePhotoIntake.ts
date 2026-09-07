@@ -9,7 +9,8 @@ import { useCallback, useState } from 'react';
 import { createPhoto } from '@/data/repositories/photos';
 import { createId } from '@/domain/ids';
 import type { Photo } from '@/domain/types';
-import { MediaStoreError, storeImage } from '@/files/mediaStore';
+import { storeImage } from '@/files/mediaStore';
+import { MediaStoreError } from '@/files/mediaStoreTypes';
 import { captureWithCamera, pickFromLibrary, type PickResult } from '@/files/photoPicker';
 
 import { useDatabase } from './DatabaseProvider';

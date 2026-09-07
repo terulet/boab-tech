@@ -138,6 +138,14 @@ misma visita hablan de «la incidencia 3» refiriéndose a la misma.
 que son reglas locales. La interfaz `SuggestionProvider` deja hueco a un proveedor real más
 adelante sin tocar el formulario.
 
+### No perder lo escrito
+
+Los formularios de proyecto e incidencia nuevos guardan su contenido en la tabla `drafts` con
+un retardo de 700 ms desde la última tecla. Si la aplicación se cierra de forma inesperada, al
+volver aparece un aviso con la hora del borrador y dos botones: **Recuperar** o **Descartar**.
+No se restaura nada de forma automática: sustituir en silencio lo que el usuario ve en pantalla
+sería peor que perder el borrador.
+
 ### Confirmar antes de destruir
 
 Borrar un proyecto, una visita, una incidencia o una foto pide confirmación y **enumera lo que
@@ -180,15 +188,16 @@ que el flujo es válido.
 
 ## 7. Pruebas
 
-105 pruebas en 11 archivos, repartidas en tres niveles:
+115 pruebas en 12 archivos, repartidas en tres niveles:
 
 1. **Dominio** (Node puro, milisegundos): filtros, orden, recuentos, agrupación, fechas,
    escapado, reglas de sugerencia, selección y HTML del informe.
 2. **Repositorios** (SQLite real vía `sql.js`): migraciones, cascadas, orden incremental,
    transiciones de estado, vocabulario del proyecto.
-3. **Componentes** (`@testing-library/react-native`): el formulario de incidencia (incluida la
-   confirmación de sugerencias), el listado de pendientes (filtros, agrupación, resolver) y el
-   selector de fecha.
+3. **Componentes y estado** (`@testing-library/react-native`): el formulario de incidencia
+   (incluida la confirmación de sugerencias), el listado de pendientes (filtros, agrupación,
+   resolver), el selector de fecha y la entrada de fotografías —permiso denegado, importación
+   cancelada, fallo de copia y resultado parcial— con la base de datos real detrás.
 
 Además, durante el desarrollo se ha ejercitado el recorrido completo en Chromium sobre la
 versión web: cargar el ejemplo, crear proyecto y visita, crear incidencias, recargar para

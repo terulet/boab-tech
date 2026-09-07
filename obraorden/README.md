@@ -31,9 +31,11 @@ Recorrido completo, de extremo a extremo, con almacenamiento local real:
    propia lista.
 8. **Informe PDF** — opciones de contenido, vista previa del documento real y menú nativo para
    compartir o guardar.
-9. **Datos de demostración** — un proyecto de ejemplo con dos visitas, seis incidencias y
-   fotografías generadas por la propia aplicación, que se puede eliminar sin tocar los
-   proyectos reales.
+9. **Borradores** — lo que se escribe en un proyecto o una incidencia nuevos se guarda solo.
+   Si la aplicación se cierra antes de tiempo, al volver se ofrece recuperar el borrador.
+10. **Datos de demostración** — un proyecto de ejemplo con dos visitas, seis incidencias y
+    fotografías generadas por la propia aplicación, que se puede eliminar sin tocar los
+    proyectos reales.
 
 ---
 
@@ -107,7 +109,8 @@ Las decisiones y sus motivos están en [`ARQUITECTURA.md`](./ARQUITECTURA.md).
 - **Un solo camino para escribir.** Todas las escrituras pasan por `mutate()`, que incrementa
   una revisión y hace que las consultas activas se relean. No hay estado duplicado.
 - **Las fotos son de la aplicación.** Al entrar, se copian a un directorio propio. El original
-  de la fototeca no se modifica ni se borra nunca.
+  de la fototeca no se modifica ni se borra nunca. Si la copia falla —archivo inaccesible o
+  poco espacio libre— se avisa y **no** se crea la fila: nunca queda una referencia rota.
 
 ---
 
