@@ -42,16 +42,44 @@ Recorrido completo, de extremo a extremo, con almacenamiento local real:
 
 ## Instalación y ejecución
 
-Requisitos: **Node.js 20 o superior** y la app **Expo Go** en el iPhone (o Xcode / Android
-Studio si prefieres un simulador).
+Requisitos:
+
+- **Node.js 20 o superior** (`node --version` para comprobarlo).
+- **Git**.
+- La app **Expo Go** en el iPhone, o Xcode / Android Studio si prefieres un simulador.
+
+Escribe **cada comando en su propia línea**. La aplicación vive en la subcarpeta `obraorden/`
+del repositorio, así que hay que entrar en ella antes de instalar.
+
+### macOS y Linux
 
 ```bash
-cd obraorden
+git clone https://github.com/terulet/boab-tech.git
+cd boab-tech/obraorden
 npm install
 npm start          # abre Metro y muestra el código QR
 ```
 
-- **iPhone (recomendado):** escanea el QR con la cámara y ábrelo en Expo Go.
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/terulet/boab-tech.git
+cd boab-tech\obraorden
+npm install
+npm start
+```
+
+> En **Windows PowerShell 5.1** (el que trae Windows por defecto) el operador `&&` no existe:
+> encadenar `cd obraorden && npm install` da el error
+> *«El token '&&' no es un separador de instrucciones válido en esta versión»*. Ejecuta los
+> comandos uno a uno, o usa `;` como separador. En PowerShell 7 y en el símbolo del sistema
+> (`cmd`) sí funciona `&&`.
+
+### Abrir la aplicación
+
+- **iPhone (recomendado):** escanea el QR con la cámara y ábrelo en Expo Go. El teléfono y el
+  ordenador deben estar en la misma red wifi. Si la red bloquea la conexión directa, arranca
+  con `npx expo start --tunnel`.
 - **Simulador de iOS:** `npm run ios` (requiere macOS con Xcode).
 - **Android:** `npm run android`.
 - **Navegador (solo para desarrollo):** `npm run web`. Ver
@@ -68,6 +96,9 @@ npm run lint        # ESLint (configuración de Expo)
 npm test            # Jest: dominio, repositorios y componentes
 npm run check       # las tres anteriores, en orden
 ```
+
+`npm run check` encadena las tres con `&&`, que **npm ejecuta con su propio intérprete**, así
+que funciona igual en Windows, macOS y Linux.
 
 ---
 
