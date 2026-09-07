@@ -1,0 +1,80 @@
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+
+import { createProject } from '@/data/repositories/projects';
+import { useDatabase } from '@/state/DatabaseProvider';
+import { Button } from '@/ui/components/Button';
+import { DataGate } from '@/ui/components/DataGate';
+import {
+  ProjectForm,
+  emptyProjectValues,
+  type ProjectFormValues,
+} from '@/ui/components/ProjectForm';
+import { Screen } from '@/ui/components/Screen';
+import { AppText } from '@/ui/components/Text';
+import { notify } from '@/ui/confirm';
+
+function NewProjectScreen() {
+  const router = useRouter();
+  const { mutate } = useDatabase();
+  const [values, setValues] = useState<ProjectFormValues>(emptyProjectValues);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (values.name.trim().length === 0) {
+      setError('El nombre del proyecto es obligatorio.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const project = await mutate((driver) =>
+        createProject(driver, {
+          name: values.name,
+          address: values.address,
+          client: values.client,
+          internalCode: values.internalCode,
+          studioName: values.studioName,
+          logoUri: values.logoUri,
+          notes: values.notes,
+        })
+      );
+      router.replace(`/proyectos/${project.id}`);
+    } catch (caught) {
+      notify(
+        'No se ha podido crear el proyecto',
+        caught instanceof Error ? caught.message : 'Inténtalo de nuevo.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Screen
+      footer={
+        <Button label="Crear proyecto" size="large" loading={saving} onPress={save} testID="guardar-proyecto" />
+      }>
+      <AppText muted>
+        Solo el nombre es obligatorio. El resto de datos aparecerán en la cabecera de los informes.
+      </AppText>
+      <ProjectForm
+        values={values}
+        onChange={(next) => {
+          setValues(next);
+          if (error) setError(null);
+        }}
+        error={error}
+      />
+    </Screen>
+  );
+}
+
+export default function NewProjectRoute() {
+  return (
+    <DataGate>
+      <NewProjectScreen />
+    </DataGate>
+  );
+}

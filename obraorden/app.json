@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "ObraOrden",
+    "slug": "obraorden",
+    "version": "1.0.0",
+    "scheme": "obraorden",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.obraorden.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "ObraOrden usa la cámara para documentar incidencias durante la visita de obra.",
+        "NSPhotoLibraryUsageDescription": "ObraOrden importa fotografías de la fototeca para adjuntarlas a las incidencias de la visita.",
+        "NSPhotoLibraryAddUsageDescription": "ObraOrden puede guardar en la fototeca las fotografías que hagas desde la aplicación.",
+        "NSMicrophoneUsageDescription": "El dictado del teclado de iOS usa el micrófono para escribir observaciones."
+      }
+    },
+    "android": {
+      "package": "com.obraorden.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F5F6F8",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ObraOrden usa la cámara para documentar incidencias durante la visita de obra.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ObraOrden importa fotografías de la fototeca para adjuntarlas a las incidencias de la visita."
+        }
+      ],
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#F5F6F8"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
