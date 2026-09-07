@@ -135,10 +135,14 @@ function ActiveVisitScreen({ projectId, visitId }: Props) {
   };
 
   const createIssueWithSelection = () => {
-    const params = new URLSearchParams({ projectId, visitId });
-    if (selection.length > 0) params.set('photoIds', selection.join(','));
+    // Se construye a mano en vez de con `URLSearchParams`, cuyo soporte en
+    // React Native depende de un polyfill.
+    const params = [`projectId=${encodeURIComponent(projectId)}`, `visitId=${encodeURIComponent(visitId)}`];
+    if (selection.length > 0) {
+      params.push(`photoIds=${encodeURIComponent(selection.join(','))}`);
+    }
     setSelection([]);
-    router.push(`/incidencia/nueva?${params.toString()}`);
+    router.push(`/incidencia/nueva?${params.join('&')}`);
   };
 
   const removePhoto = async (photoId: string) => {
