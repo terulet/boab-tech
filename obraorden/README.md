@@ -75,11 +75,20 @@ npm start
 > comandos uno a uno, o usa `;` como separador. En PowerShell 7 y en el símbolo del sistema
 > (`cmd`) sí funciona `&&`.
 
-### Abrir la aplicación
+### Abrir la aplicación en el iPhone
 
-- **iPhone (recomendado):** escanea el QR con la cámara y ábrelo en Expo Go. El teléfono y el
-  ordenador deben estar en la misma red wifi. Si la red bloquea la conexión directa, arranca
-  con `npx expo start --tunnel`.
+1. Instala **Expo Go** desde la App Store en el iPhone. Sin ella el QR no se puede abrir: el
+   código es un enlace `exp://…` y iOS no sabe qué hacer con él si no hay ninguna app que lo
+   entienda.
+2. Abre **Expo Go** y usa **«Scan QR code»** para leer el código que muestra la terminal. Una
+   vez instalada Expo Go, la cámara normal del iPhone también sirve.
+3. El iPhone y el ordenador tienen que estar **en la misma red wifi**.
+
+Si el QR sale deformado en la terminal, puedes saltártelo: en Expo Go, escribe a mano la URL
+que aparece junto a `Metro:` (por ejemplo `exp://192.168.1.148:8081`).
+
+### Otras formas de abrirla
+
 - **Simulador de iOS:** `npm run ios` (requiere macOS con Xcode).
 - **Android:** `npm run android`.
 - **Navegador (solo para desarrollo):** `npm run web`. Ver
@@ -87,6 +96,17 @@ npm start
 
 La primera vez que se abre, la aplicación crea la base de datos SQLite y aplica las
 migraciones. Para probar el flujo sin datos propios: **Ajustes → Cargar datos de ejemplo**.
+
+### Problemas frecuentes
+
+| Síntoma | Causa y solución |
+| --- | --- |
+| El iPhone dice que no hay ninguna app para abrir el QR | Falta **Expo Go**. Instálala desde la App Store. |
+| El QR se lee, pero se queda cargando o da error de red | El móvil y el ordenador no se ven en la red. Para Metro (`Ctrl+C`) y arranca con `npx expo start --tunnel`: enruta por internet y funciona con wifi que aíslan clientes, aunque va más lento. |
+| `El token '&&' no es un separador de instrucciones válido` | Windows PowerShell 5.1. Escribe los comandos uno por línea. |
+| `1 package may need updating` | Aviso de versiones. `npx expo install --check` indica cuál y lo corrige. |
+| `The tsconfig.json#include property has been updated` | Expo ajusta el `tsconfig.json` al arrancar. Es normal y no rompe nada; solo deja tu copia con un cambio local. |
+| Cambios que no se reflejan al guardar | Pulsa `r` en la terminal de Metro para recargar, o agita el móvil y elige «Reload». |
 
 ### Comprobaciones
 
