@@ -128,12 +128,3 @@ export async function deleteVisit(driver: SqlDriver, id: string): Promise<void> 
     await driver.runAsync('DELETE FROM visits WHERE id = ?', [id]);
   });
 }
-
-/** Última visita del proyecto, usada para reabrir el trabajo en curso. */
-export async function getLatestVisit(driver: SqlDriver, projectId: string): Promise<Visit | null> {
-  const row = await driver.getFirstAsync<VisitRow>(
-    'SELECT * FROM visits WHERE project_id = ? ORDER BY visited_at DESC LIMIT 1',
-    [projectId]
-  );
-  return row ? toVisit(row) : null;
-}

@@ -14,7 +14,8 @@ Recorrido completo, de extremo a extremo, con almacenamiento local real:
 1. **Proyectos** — crear, buscar, editar y eliminar; nombre, dirección, cliente, código
    interno, estudio, logotipo y notas.
 2. **Visitas** — fecha y hora (con el momento actual por defecto), nombre, asistentes y
-   condiciones generales. Cada visita queda «en curso» o «finalizada».
+   condiciones generales. Cada visita queda «en curso» o «finalizada», y se puede editar o
+   eliminar después.
 3. **Fotografías** — cámara del sistema o importación múltiple desde la fototeca. Cada foto se
    copia a un directorio propio de la aplicación, conserva su fecha de captura (EXIF cuando
    está disponible) y genera una miniatura.

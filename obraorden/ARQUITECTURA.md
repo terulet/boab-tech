@@ -138,6 +138,14 @@ misma visita hablan de «la incidencia 3» refiriéndose a la misma.
 que son reglas locales. La interfaz `SuggestionProvider` deja hueco a un proveedor real más
 adelante sin tocar el formulario.
 
+### La posición de una foto en la visita
+
+`sort_order` guarda el orden **dentro de una incidencia**, que es el único que el usuario
+decide a mano. La posición dentro de la visita no se duplica en una columna: se deriva de
+`captured_at` con `created_at` como desempate, así que es estable aunque dos fotos compartan
+segundo. Del mismo modo, la planta y la zona de una foto no se copian: se leen a través de su
+incidencia, de forma que cambiar la ubicación de la incidencia no deja fotos desincronizadas.
+
 ### No perder lo escrito
 
 Los formularios de proyecto e incidencia nuevos guardan su contenido en la tabla `drafts` con
@@ -188,7 +196,7 @@ que el flujo es válido.
 
 ## 7. Pruebas
 
-115 pruebas en 12 archivos, repartidas en tres niveles:
+124 pruebas en 14 archivos, repartidas en tres niveles:
 
 1. **Dominio** (Node puro, milisegundos): filtros, orden, recuentos, agrupación, fechas,
    escapado, reglas de sugerencia, selección y HTML del informe.

@@ -152,14 +152,6 @@ export async function deleteIssue(driver: SqlDriver, id: string): Promise<void> 
   });
 }
 
-export async function countPhotosOfIssue(driver: SqlDriver, id: string): Promise<number> {
-  const row = await driver.getFirstAsync<{ total: number }>(
-    'SELECT COUNT(*) AS total FROM photos WHERE issue_id = ?',
-    [id]
-  );
-  return row?.total ?? 0;
-}
-
 /** Valores ya usados en el proyecto, para las sugerencias del formulario. */
 export async function listProjectVocabulary(
   driver: SqlDriver,

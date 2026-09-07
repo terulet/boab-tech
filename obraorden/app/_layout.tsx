@@ -32,6 +32,10 @@ export default function RootLayout() {
             options={{ title: 'Visita' }}
           />
           <Stack.Screen
+            name="proyectos/[projectId]/visita/[visitId]/editar"
+            options={{ title: 'Editar visita' }}
+          />
+          <Stack.Screen
             name="proyectos/[projectId]/visita/[visitId]/informe"
             options={{ title: 'Informe' }}
           />

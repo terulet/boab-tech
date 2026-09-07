@@ -5,7 +5,7 @@
  * fototeca del usuario.
  */
 
-import type { Issue, Photo } from './types';
+import type { Photo } from './types';
 
 /** Dentro de una visita, orden cronológico por defecto. */
 export function sortByCaptureTime(photos: Photo[]): Photo[] {
@@ -67,14 +67,4 @@ export function movePhoto(photos: Photo[], photoId: string, direction: -1 | 1): 
 /** Pie de foto usado en el PDF: «Incidencia 3 · foto 1 de 2». */
 export function photoCaption(issueNumber: number, index: number, total: number): string {
   return `Incidencia ${issueNumber} · foto ${index + 1} de ${total}`;
-}
-
-/** Relación foto/incidencia utilizada al heredar planta y zona. */
-export function inheritLocation(
-  photo: Photo,
-  issues: Pick<Issue, 'id' | 'floor' | 'area'>[]
-): { floor: string | null; area: string | null } {
-  if (!photo.issueId) return { floor: null, area: null };
-  const issue = issues.find((candidate) => candidate.id === photo.issueId);
-  return { floor: issue?.floor ?? null, area: issue?.area ?? null };
 }

@@ -30,17 +30,6 @@ export async function createReport(driver: SqlDriver, input: ReportInput): Promi
   };
 }
 
-export async function listReportsByProject(
-  driver: SqlDriver,
-  projectId: string
-): Promise<ReportRecord[]> {
-  const rows = await driver.getAllAsync<ReportRow>(
-    'SELECT * FROM reports WHERE project_id = ? ORDER BY generated_at DESC',
-    [projectId]
-  );
-  return rows.map(toReport);
-}
-
 export async function getLastReportForVisit(
   driver: SqlDriver,
   visitId: string

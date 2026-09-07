@@ -9,7 +9,7 @@ import {
   listPhotosByVisit,
 } from '@/data/repositories/photos';
 import { getProject } from '@/data/repositories/projects';
-import { getVisit, setVisitStatus } from '@/data/repositories/visits';
+import { deleteVisit, getVisit, setVisitStatus } from '@/data/repositories/visits';
 import { STATUS_LABELS, isPendingStatus } from '@/domain/catalogs';
 import { formatLongDate, formatTime } from '@/domain/dates';
 import { distinctValues, filterIssues, sortByCapture, type IssueFilter } from '@/domain/issues';
@@ -168,6 +168,31 @@ function ActiveVisitScreen({ projectId, visitId }: Props) {
     }
   };
 
+  const removeVisit = async () => {
+    const confirmed = await confirmAction({
+      title: 'Eliminar la visita',
+      message: `Se eliminarán ${allIssues.length} ${allIssues.length === 1 ? 'incidencia' : 'incidencias'} y ${allPhotos.length} ${allPhotos.length === 1 ? 'fotografía' : 'fotografías'} de esta visita, además de los informes generados a partir de ella. Tu fototeca no se modifica. Esta acción no se puede deshacer.`,
+      confirmLabel: 'Eliminar visita',
+      destructive: true,
+    });
+    if (!confirmed) return;
+
+    try {
+      await mutate(async (driver) => {
+        for (const photo of allPhotos) {
+          removeStoredImage(photo.localUri, photo.thumbnailUri);
+        }
+        await deleteVisit(driver, visit.id);
+      });
+      router.replace(`/proyectos/${projectId}`);
+    } catch (caught) {
+      notify(
+        'No se ha podido eliminar la visita',
+        caught instanceof Error ? caught.message : 'Inténtalo de nuevo.'
+      );
+    }
+  };
+
   const finishVisit = async () => {
     if (visit.status === 'draft') {
       const confirmed = await confirmAction({
@@ -206,7 +231,20 @@ function ActiveVisitScreen({ projectId, visitId }: Props) {
 
   return (
     <>
-      <Stack.Screen options={{ title: visit.name?.trim() || 'Visita' }} />
+      <Stack.Screen
+        options={{
+          title: visit.name?.trim() || 'Visita',
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Editar datos de la visita"
+              onPress={() => router.push(`/proyectos/${projectId}/visita/${visit.id}/editar`)}
+              style={styles.headerButton}>
+              <AppText color={colors.action}>Editar</AppText>
+            </Pressable>
+          ),
+        }}
+      />
 
       <Screen
         footer={
@@ -402,6 +440,13 @@ function ActiveVisitScreen({ projectId, visitId }: Props) {
             ))}
           </View>
         )}
+
+        <Button
+          label="Eliminar visita"
+          variant="danger"
+          onPress={removeVisit}
+          style={styles.danger}
+        />
       </Screen>
 
       <Sheet
@@ -456,4 +501,6 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   sheetRowPressed: { opacity: 0.8 },
+  headerButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  danger: { marginTop: spacing.xl },
 });

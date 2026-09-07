@@ -29,7 +29,7 @@ export function reportFileName(projectName: string, generatedAt: string): string
 }
 
 /** Convierte las fotografías del informe en `data:` URI listos para el PDF. */
-export async function resolveReportImages(model: ReportModel): Promise<Map<string, ReportImage>> {
+async function resolveReportImages(model: ReportModel): Promise<Map<string, ReportImage>> {
   const images = new Map<string, ReportImage>();
   const photos = model.groups.flatMap((group) => group.items.flatMap((issue) => issue.photos));
 

@@ -1,29 +1,23 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { listVisitSummaries, createVisit } from '@/data/repositories/visits';
-import { formatLongDate, formatTime, toDateKey, fromDateKey } from '@/domain/dates';
+import { createVisit, listVisitSummaries } from '@/data/repositories/visits';
+import { formatLongDate } from '@/domain/dates';
 import { useDatabase, useQuery } from '@/state/DatabaseProvider';
 import { Button } from '@/ui/components/Button';
 import { Card } from '@/ui/components/Card';
 import { DataGate } from '@/ui/components/DataGate';
-import { DateField } from '@/ui/components/DateField';
-import { Field } from '@/ui/components/Field';
 import { Screen } from '@/ui/components/Screen';
 import { AppText } from '@/ui/components/Text';
+import {
+  VisitForm,
+  composeVisitedAt,
+  visitValuesFrom,
+  type VisitFormValues,
+} from '@/ui/components/VisitForm';
 import { notify } from '@/ui/confirm';
 import { spacing } from '@/ui/theme';
-
-/** Combina la fecha elegida con la hora actual (o la introducida). */
-function composeVisitedAt(dateKey: string, time: string): string {
-  const base = fromDateKey(dateKey) ?? new Date();
-  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
-  if (match) {
-    base.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  }
-  return base.toISOString();
-}
 
 function NewVisitScreen({ projectId }: { projectId: string }) {
   const router = useRouter();
@@ -36,11 +30,12 @@ function NewVisitScreen({ projectId }: { projectId: string }) {
     return `Visita ${String(count).padStart(2, '0')}`;
   }, [visits]);
 
-  const [dateKey, setDateKey] = useState(toDateKey(now));
-  const [time, setTime] = useState(formatTime(now.toISOString()));
-  const [name, setName] = useState('');
-  const [attendees, setAttendees] = useState('');
-  const [notes, setNotes] = useState('');
+  const [values, setValues] = useState<VisitFormValues>(() => ({
+    ...visitValuesFrom(now.toISOString()),
+    name: '',
+    attendees: '',
+    notes: '',
+  }));
   const [saving, setSaving] = useState(false);
 
   const create = async () => {
@@ -49,10 +44,10 @@ function NewVisitScreen({ projectId }: { projectId: string }) {
       const visit = await mutate((driver) =>
         createVisit(driver, {
           projectId,
-          name: name.trim() || suggestedName,
-          visitedAt: composeVisitedAt(dateKey, time),
-          attendees,
-          generalNotes: notes,
+          name: values.name.trim() || suggestedName,
+          visitedAt: composeVisitedAt(values, now),
+          attendees: values.attendees,
+          generalNotes: values.notes,
           status: 'draft',
         })
       );
@@ -90,39 +85,12 @@ function NewVisitScreen({ projectId }: { projectId: string }) {
         </AppText>
       </Card>
 
-      <View style={styles.form}>
-        <DateField label="Fecha de la visita" value={dateKey} onChange={(value) => setDateKey(value ?? toDateKey(now))} />
-        <Field
-          label="Hora"
-          value={time}
-          onChangeText={setTime}
-          placeholder="09:30"
-          keyboardType="numbers-and-punctuation"
-          maxLength={5}
-          hint="Formato 24 h."
-        />
-        <Field
-          label="Nombre de la visita"
-          value={name}
-          onChangeText={setName}
-          placeholder={suggestedName}
-          hint={`Si lo dejas vacío se usará «${suggestedName}».`}
-        />
-        <Field
-          label="Asistentes"
-          value={attendees}
-          onChangeText={setAttendees}
-          placeholder="Dirección facultativa, jefe de obra…"
-        />
-        <Field
-          label="Condiciones o notas generales"
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="Tiempo, accesos, avance de los trabajos…"
-          multiline
-          hint="Puedes dictar el texto con el micrófono del teclado de iOS."
-        />
-      </View>
+      <VisitForm
+        values={values}
+        onChange={setValues}
+        namePlaceholder={suggestedName}
+        nameHint={`Si lo dejas vacío se usará «${suggestedName}».`}
+      />
     </Screen>
   );
 }
@@ -139,5 +107,4 @@ export default function NewVisitRoute() {
 
 const styles = StyleSheet.create({
   today: { marginTop: spacing.xs, marginBottom: spacing.xs },
-  form: { marginTop: spacing.md },
 });

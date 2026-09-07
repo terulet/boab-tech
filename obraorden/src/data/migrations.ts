@@ -150,5 +150,3 @@ export async function runMigrations(driver: SqlDriver): Promise<number[]> {
   await driver.execAsync('PRAGMA foreign_keys = ON;');
   return executed;
 }
-
-export const LATEST_MIGRATION_ID = MIGRATIONS[MIGRATIONS.length - 1]?.id ?? 0;
