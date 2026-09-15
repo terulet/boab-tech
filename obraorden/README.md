@@ -148,7 +148,8 @@ obraorden/
 ```
 
 Las decisiones y sus motivos están en [`ARQUITECTURA.md`](./ARQUITECTURA.md). Para llevarla al
-iPhone como aplicación real (TestFlight), [`DESPLIEGUE.md`](./DESPLIEGUE.md).
+iPhone como aplicación real (TestFlight), [`DESPLIEGUE.md`](./DESPLIEGUE.md). Para entregar el
+proyecto a otra persona o herramienta, [`HANDOFF.md`](./HANDOFF.md).
 
 ### Ideas principales
 
