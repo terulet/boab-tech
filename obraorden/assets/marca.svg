@@ -1,0 +1,39 @@
+<!--
+  Marca de ObraOrden. Recurso propio: de aquí se exportan los iconos de la
+  aplicación (assets/icon.png, splash-icon.png, android-icon-foreground.png y
+  favicon.png). Ver ARQUITECTURA.md.
+
+  Un encuadre fotográfico con una insignia de validación: las fotos de la visita
+  ordenadas y revisadas. Colores del sistema visual (src/ui/theme.ts).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="interiorDelMarco">
+      <rect x="236" y="268" width="504" height="376" rx="28" />
+    </clipPath>
+  </defs>
+
+  <!-- El contenido se centra en el lienzo: su caja es x 180..930, y 212..930. -->
+  <g id="marca" transform="translate(-43, -59)">
+    <!-- Encuadre fotográfico -->
+    <rect x="208" y="240" width="560" height="432" rx="56"
+          fill="none" stroke="#F5F6F8" stroke-width="56" />
+
+    <g clip-path="url(#interiorDelMarco)">
+      <!-- Perfil construido dentro del encuadre -->
+      <path d="M212 624 L392 444 L520 572 L606 486 L764 644"
+            fill="none" stroke="#F5F6F8" stroke-width="52"
+            stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+
+    <!-- Punto de referencia -->
+    <circle cx="346" cy="368" r="44" fill="#F5F6F8" />
+
+    <!-- Insignia de validación -->
+    <circle cx="734" cy="734" r="196" fill="#1D2430" />
+    <circle cx="734" cy="734" r="152" fill="#1F5FA9" />
+    <path d="M654 736 L712 794 L818 676"
+          fill="none" stroke="#FFFFFF" stroke-width="58"
+          stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

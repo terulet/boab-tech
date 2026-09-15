@@ -194,7 +194,24 @@ que el flujo es válido.
 
 ---
 
-## 7. Pruebas
+## 7. Iconos y marca
+
+`assets/marca.svg` es el original editable: un encuadre fotográfico con una insignia de
+validación, dibujado con los colores de `src/ui/theme.ts`. De él salen los cuatro PNG que
+usa la aplicación (`icon.png`, `splash-icon.png`, `android-icon-foreground.png` y
+`favicon.png`), exportados renderizando el SVG y codificando el PNG con `zlib`.
+
+El icono de iOS se exporta a 1024 × 1024 en color verdadero **sin canal alfa**, que es lo que
+exige App Store Connect. La versión para la pantalla de arranque invierte los colores para
+leerse sobre el fondo claro, y la de Android deja zona de seguridad porque el sistema recorta
+el icono adaptativo.
+
+No se usa ninguna imagen de terceros: los iconos de la plantilla de Expo se sustituyeron
+precisamente para no distribuir marca ajena.
+
+---
+
+## 8. Pruebas
 
 124 pruebas en 14 archivos, repartidas en tres niveles:
 
@@ -218,7 +235,7 @@ nativo para compartir.
 
 ---
 
-## 8. Preparado para lo siguiente
+## 9. Preparado para lo siguiente
 
 - **Sincronización**: los repositorios ya reciben el driver como argumento; una capa remota
   encajaría detrás de la misma interfaz, y las entidades tienen `createdAt`/`updatedAt` para

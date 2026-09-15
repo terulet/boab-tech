@@ -147,7 +147,8 @@ obraorden/
     └── demo/               Datos de demostración e imágenes PNG generadas por código
 ```
 
-Las decisiones y sus motivos están en [`ARQUITECTURA.md`](./ARQUITECTURA.md).
+Las decisiones y sus motivos están en [`ARQUITECTURA.md`](./ARQUITECTURA.md). Para llevarla al
+iPhone como aplicación real (TestFlight), [`DESPLIEGUE.md`](./DESPLIEGUE.md).
 
 ### Ideas principales
 

@@ -14,17 +14,17 @@
       "infoPlist": {
         "NSCameraUsageDescription": "ObraOrden usa la cámara para documentar incidencias durante la visita de obra.",
         "NSPhotoLibraryUsageDescription": "ObraOrden importa fotografías de la fototeca para adjuntarlas a las incidencias de la visita.",
-        "NSPhotoLibraryAddUsageDescription": "ObraOrden puede guardar en la fototeca las fotografías que hagas desde la aplicación.",
-        "NSMicrophoneUsageDescription": "El dictado del teclado de iOS usa el micrófono para escribir observaciones."
+        "NSPhotoLibraryAddUsageDescription": "ObraOrden puede guardar en la fototeca las fotografías que hagas desde la aplicación."
+      },
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.obraorden.app",
       "adaptiveIcon": {
-        "backgroundColor": "#F5F6F8",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#1D2430"
       },
       "predictiveBackGestureEnabled": false,
       "edgeToEdgeEnabled": true
@@ -40,7 +40,9 @@
         "expo-camera",
         {
           "cameraPermission": "ObraOrden usa la cámara para documentar incidencias durante la visita de obra.",
-          "recordAudioAndroid": false
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
         }
       ],
       [
@@ -62,6 +64,7 @@
     ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "primaryColor": "#1D2430"
   }
 }
