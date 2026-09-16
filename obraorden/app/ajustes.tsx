@@ -5,6 +5,7 @@ import { Platform, StyleSheet } from 'react-native';
 import { MIGRATIONS } from '@/data/migrations';
 import { listManagedUris } from '@/data/repositories/photos';
 import { listReportUris } from '@/data/repositories/reports';
+import { getStudioProfile } from '@/data/repositories/studioProfile';
 import { hasDemoData, loadDemoData, removeDemoData } from '@/demo/seed';
 import { localSuggestionProvider } from '@/domain/ai/localRules';
 import { availableDiskSpace, removeOrphanFiles } from '@/files/mediaStore';
@@ -34,6 +35,7 @@ function SettingsScreen() {
   const router = useRouter();
   const { mutate } = useDatabase();
   const { data: demoLoaded } = useQuery((driver) => hasDemoData(driver), []);
+  const { data: profile } = useQuery((driver) => getStudioProfile(driver), []);
   const [busy, setBusy] = useState<'load' | 'remove' | 'clean' | null>(null);
 
   const load = async () => {
@@ -117,6 +119,21 @@ function SettingsScreen() {
 
   return (
     <Screen>
+      <SectionHeader title="Mis datos" subtitle="Cómo apareces en los proyectos y en el correo" />
+      <Card>
+        <AppText variant="subheading">{profile?.name || 'Sin nombre todavía'}</AppText>
+        <AppText variant="caption" muted style={styles.paragraph}>
+          {profile?.email || 'Sin correo todavía'}
+        </AppText>
+        <Button
+          label="Editar mis datos"
+          variant="secondary"
+          onPress={() => router.push('/mis-datos')}
+          style={styles.action}
+          testID="editar-mis-datos"
+        />
+      </Card>
+
       <SectionHeader
         title="Datos de demostración"
         subtitle="Para probar el recorrido completo sin usar datos reales"

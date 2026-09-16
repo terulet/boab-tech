@@ -115,6 +115,23 @@ export interface ProjectSummary {
   lastVisitAt: IsoDateTime | null;
 }
 
+/**
+ * Datos del estudio o arquitecto que usa la aplicación.
+ *
+ * Es una fila única (id fijo `"default"`): se rellena una vez, al abrir la
+ * aplicación por primera vez, y sirve para personalizar los proyectos nuevos
+ * y para prellenar el envío del informe por correo.
+ */
+export interface StudioProfile {
+  id: 'default';
+  name: string | null;
+  email: string | null;
+  logoUri: string | null;
+  onboardingCompleted: boolean;
+  createdAt: IsoDateTime;
+  updatedAt: IsoDateTime;
+}
+
 /** Resumen precalculado de una visita. */
 export interface VisitSummary {
   visit: Visit;

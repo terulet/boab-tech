@@ -25,6 +25,7 @@
     "expo-image-manipulator": "~57.0.16",
     "expo-image-picker": "~57.0.16",
     "expo-linking": "~57.0.9",
+    "expo-mail-composer": "~57.0.1",
     "expo-print": "~57.0.1",
     "expo-router": "~57.0.19",
     "expo-sharing": "~57.0.18",

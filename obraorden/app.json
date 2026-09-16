@@ -52,6 +52,7 @@
         }
       ],
       "expo-sqlite",
+      "expo-mail-composer",
       [
         "expo-splash-screen",
         {

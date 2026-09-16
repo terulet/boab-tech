@@ -11,30 +11,37 @@ Todo funciona **en el dispositivo**: sin cuenta, sin servidor y sin conexión.
 
 Recorrido completo, de extremo a extremo, con almacenamiento local real:
 
-1. **Proyectos** — crear, buscar, editar y eliminar; nombre, dirección, cliente, código
+1. **Bienvenida** — la primera vez que se abre, pide el nombre (o estudio) y el correo del
+   arquitecto, con un logotipo opcional. Se rellena una sola vez y se puede editar después
+   desde **Ajustes → Mis datos**. Sirve para prellenar los proyectos nuevos y para enviar los
+   informes por correo.
+2. **Proyectos** — crear, buscar, editar y eliminar; nombre, dirección, cliente, código
    interno, estudio, logotipo y notas.
-2. **Visitas** — fecha y hora (con el momento actual por defecto), nombre, asistentes y
+3. **Visitas** — fecha y hora (con el momento actual por defecto), nombre, asistentes y
    condiciones generales. Cada visita queda «en curso» o «finalizada», y se puede editar o
    eliminar después.
-3. **Fotografías** — cámara del sistema o importación múltiple desde la fototeca. Cada foto se
+4. **Fotografías** — cámara del sistema o importación múltiple desde la fototeca. Cada foto se
    copia a un directorio propio de la aplicación, conserva su fecha de captura (EXIF cuando
    está disponible) y genera una miniatura.
-4. **Bandeja «Sin clasificar»** — las fotos recién hechas o importadas se pueden seguir
+5. **Bandeja «Sin clasificar»** — las fotos recién hechas o importadas se pueden seguir
    acumulando y asignarse después, varias a la vez, a una incidencia nueva o existente.
-5. **Incidencias** — título, descripción, planta, zona, categoría, prioridad, responsable,
+6. **Incidencias** — título, descripción, planta, zona, categoría, prioridad, responsable,
    fecha límite, estado, nota interna y fotografías reordenables.
-6. **Sugerencias locales** — a partir del texto escrito o dictado, la aplicación **propone**
+7. **Sugerencias locales** — a partir del texto escrito o dictado, la aplicación **propone**
    planta, zona, categoría, prioridad, responsable y fecha límite. Son reglas de texto que se
    ejecutan en el propio dispositivo; el usuario decide cuáles aplica. No hay ningún modelo de
    IA ni ninguna llamada de red.
-7. **Pendientes** — vista global y por proyecto, agrupada por proyecto, responsable o
+8. **Pendientes** — vista global y por proyecto, agrupada por proyecto, responsable o
    ubicación, con filtros y las incidencias críticas y vencidas primero. Se resuelven desde la
    propia lista.
-8. **Informe PDF** — opciones de contenido, vista previa del documento real y menú nativo para
-   compartir o guardar.
-9. **Borradores** — lo que se escribe en un proyecto o una incidencia nuevos se guarda solo.
+9. **Informe PDF** — opciones de contenido, vista previa del documento real, menú nativo para
+   compartir o guardar, y un botón para **enviarlo por correo** directamente: abre el cliente
+   de correo del sistema con el destinatario habitual (el tuyo, guardado en «Mis datos»), el
+   asunto y un resumen ya escritos, y el PDF adjunto. La revisión final la hace siempre el
+   propio cliente de correo antes de enviar; nada se envía en silencio.
+10. **Borradores** — lo que se escribe en un proyecto o una incidencia nuevos se guarda solo.
    Si la aplicación se cierra antes de tiempo, al volver se ofrece recuperar el borrador.
-10. **Datos de demostración** — un proyecto de ejemplo con dos visitas, seis incidencias y
+11. **Datos de demostración** — un proyecto de ejemplo con dos visitas, seis incidencias y
     fotografías generadas por la propia aplicación, que se puede eliminar sin tocar los
     proyectos reales.
 

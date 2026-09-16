@@ -1,16 +1,10 @@
-import React, { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 
-import { createId } from '@/domain/ids';
 import type { Project } from '@/domain/types';
-import { storeImage } from '@/files/mediaStore';
-import { pickFromLibrary } from '@/files/photoPicker';
 
-import { confirmAction, notify } from '../confirm';
-import { colors, radius, spacing } from '../theme';
-import { Button } from './Button';
 import { Field } from './Field';
-import { AppText } from './Text';
+import { LogoPicker } from './LogoPicker';
 
 export interface ProjectFormValues {
   name: string;
@@ -42,46 +36,13 @@ export interface ProjectFormProps {
   values: ProjectFormValues;
   onChange: (values: ProjectFormValues) => void;
   error?: string | null;
+  /** Aviso bajo «Arquitecto o estudio» cuando hay un valor por defecto. */
+  studioNameHint?: string;
 }
 
-export function ProjectForm({ values, onChange, error }: ProjectFormProps) {
-  const [loadingLogo, setLoadingLogo] = useState(false);
-
+export function ProjectForm({ values, onChange, error, studioNameHint }: ProjectFormProps) {
   const set = <K extends keyof ProjectFormValues>(key: K, value: ProjectFormValues[K]) =>
     onChange({ ...values, [key]: value });
-
-  const pickLogo = async () => {
-    setLoadingLogo(true);
-    try {
-      const result = await pickFromLibrary(1);
-      if (result.status === 'cancelled') return;
-      if (result.status !== 'ok') {
-        notify('No se ha podido añadir el logotipo', result.message);
-        return;
-      }
-      const asset = result.assets[0];
-      if (!asset) return;
-      const stored = await storeImage(asset.uri, { projectId: 'logotipos', id: createId() });
-      set('logoUri', stored.localUri);
-    } catch (caught) {
-      notify(
-        'No se ha podido añadir el logotipo',
-        caught instanceof Error ? caught.message : 'Inténtalo de nuevo.'
-      );
-    } finally {
-      setLoadingLogo(false);
-    }
-  };
-
-  const removeLogo = async () => {
-    const confirmed = await confirmAction({
-      title: 'Quitar el logotipo',
-      message: 'El logotipo dejará de aparecer en los informes de este proyecto.',
-      confirmLabel: 'Quitar',
-      destructive: true,
-    });
-    if (confirmed) set('logoUri', null);
-  };
 
   return (
     <View>
@@ -118,39 +79,14 @@ export function ProjectForm({ values, onChange, error }: ProjectFormProps) {
         value={values.studioName}
         onChangeText={(text) => set('studioName', text)}
         placeholder="Nombre que aparecerá en el informe"
+        hint={studioNameHint}
       />
 
-      <View style={styles.logoBlock}>
-        <AppText variant="label" muted style={styles.logoLabel}>
-          LOGOTIPO (OPCIONAL)
-        </AppText>
-        <View style={styles.logoRow}>
-          {values.logoUri ? (
-            <Image
-              source={{ uri: values.logoUri }}
-              style={styles.logo}
-              resizeMode="contain"
-              accessibilityLabel="Logotipo del proyecto"
-              accessibilityIgnoresInvertColors
-            />
-          ) : (
-            <View style={[styles.logo, styles.logoPlaceholder]}>
-              <AppText variant="caption" muted>
-                Sin logo
-              </AppText>
-            </View>
-          )}
-          <View style={styles.logoActions}>
-            <Button
-              label={values.logoUri ? 'Cambiar' : 'Añadir logotipo'}
-              variant="secondary"
-              loading={loadingLogo}
-              onPress={pickLogo}
-            />
-            {values.logoUri ? <Button label="Quitar" variant="ghost" onPress={removeLogo} /> : null}
-          </View>
-        </View>
-      </View>
+      <LogoPicker
+        logoUri={values.logoUri}
+        onChange={(logoUri) => set('logoUri', logoUri)}
+        accessibilityLabel="Logotipo del proyecto"
+      />
 
       <Field
         label="Notas"
@@ -163,19 +99,3 @@ export function ProjectForm({ values, onChange, error }: ProjectFormProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  logoBlock: { marginBottom: spacing.lg },
-  logoLabel: { marginBottom: spacing.xs },
-  logoRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  logo: {
-    width: 84,
-    height: 84,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  logoPlaceholder: { alignItems: 'center', justifyContent: 'center' },
-  logoActions: { flex: 1, gap: spacing.sm },
-});

@@ -115,6 +115,21 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: 4,
+    name: 'perfil_del_estudio',
+    sql: `
+      CREATE TABLE IF NOT EXISTS studio_profile (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT,
+        email TEXT,
+        logo_uri TEXT,
+        onboarding_completed INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 interface MigrationRow {

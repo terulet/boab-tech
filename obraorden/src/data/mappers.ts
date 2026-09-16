@@ -12,6 +12,7 @@ import {
   type Photo,
   type Project,
   type ReportRecord,
+  type StudioProfile,
   type Visit,
   type VisitStatus,
 } from '@/domain/types';
@@ -76,6 +77,16 @@ export interface PhotoRow {
   longitude: number | null;
   sort_order: number;
   created_at: string;
+}
+
+export interface StudioProfileRow {
+  id: string;
+  name: string | null;
+  email: string | null;
+  logo_uri: string | null;
+  onboarding_completed: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface ReportRow {
@@ -158,6 +169,18 @@ export function toPhoto(row: PhotoRow): Photo {
     longitude: row.longitude,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
+  };
+}
+
+export function toStudioProfile(row: StudioProfileRow): StudioProfile {
+  return {
+    id: 'default',
+    name: row.name,
+    email: row.email,
+    logoUri: row.logo_uri,
+    onboardingCompleted: Boolean(row.onboarding_completed),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 

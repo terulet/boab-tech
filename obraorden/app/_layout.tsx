@@ -21,6 +21,11 @@ export default function RootLayout() {
             headerBackTitle: 'Atrás',
           }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="bienvenida"
+            options={{ headerShown: false, gestureEnabled: false }}
+          />
+          <Stack.Screen name="mis-datos" options={{ title: 'Mis datos' }} />
           <Stack.Screen name="proyectos/index" options={{ title: 'Proyectos' }} />
           <Stack.Screen name="proyectos/nuevo" options={{ title: 'Nuevo proyecto' }} />
           <Stack.Screen name="proyectos/[projectId]/index" options={{ title: 'Proyecto' }} />

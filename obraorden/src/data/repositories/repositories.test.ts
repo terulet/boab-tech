@@ -25,6 +25,7 @@ import {
   updateProject,
 } from './projects';
 import { createReport, getLastReportForVisit } from './reports';
+import { getStudioProfile, saveStudioProfile } from './studioProfile';
 import { createVisit, deleteVisit, listVisitSummaries, setVisitStatus } from './visits';
 import type { SqlDriver } from '../sql/driver';
 import { createSqlJsDriver } from '../sql/testing/sqlJsDriver';
@@ -324,6 +325,38 @@ describe('repositorios sobre SQLite', () => {
     expect(await loadDraft(driver, 'roto')).toBeNull();
     const row = await driver.getFirstAsync('SELECT key FROM drafts WHERE key = ?', ['roto']);
     expect(row).toBeNull();
+  });
+
+  it('el perfil del estudio no existe hasta que se guarda', async () => {
+    expect(await getStudioProfile(driver)).toBeNull();
+  });
+
+  it('crea el perfil del estudio y lo marca como completado', async () => {
+    const profile = await saveStudioProfile(driver, {
+      name: '  Estudio de ejemplo  ',
+      email: 'estudio@ejemplo.com',
+      logoUri: null,
+    });
+
+    expect(profile.name).toBe('Estudio de ejemplo');
+    expect(profile.email).toBe('estudio@ejemplo.com');
+    expect(profile.onboardingCompleted).toBe(true);
+
+    const reloaded = await getStudioProfile(driver);
+    expect(reloaded).toEqual(profile);
+  });
+
+  it('sobrescribe el perfil del estudio al guardar de nuevo, sin duplicar la fila', async () => {
+    await saveStudioProfile(driver, { name: 'Nombre inicial', email: 'a@ejemplo.com' });
+    const updated = await saveStudioProfile(driver, { name: 'Nombre nuevo', email: 'b@ejemplo.com' });
+
+    expect(updated.name).toBe('Nombre nuevo');
+    expect(updated.email).toBe('b@ejemplo.com');
+
+    const rows = await driver.getAllAsync<{ total: number }>(
+      'SELECT COUNT(*) AS total FROM studio_profile'
+    );
+    expect(rows[0]?.total).toBe(1);
   });
 
   it('finaliza una visita y lo refleja en el resumen', async () => {

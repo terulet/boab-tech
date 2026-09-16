@@ -6,14 +6,17 @@ import { listIssuesByVisit } from '@/data/repositories/issues';
 import { listPhotosByVisit } from '@/data/repositories/photos';
 import { getProject } from '@/data/repositories/projects';
 import { createReport, getLastReportForVisit } from '@/data/repositories/reports';
+import { getStudioProfile } from '@/data/repositories/studioProfile';
 import { getVisit } from '@/data/repositories/visits';
 import { formatDateTime } from '@/domain/dates';
+import { buildReportEmail } from '@/domain/email';
 import { buildReportModel } from '@/domain/report/model';
 import {
   DEFAULT_REPORT_OPTIONS,
   serializeReportOptions,
   type ReportOptions,
 } from '@/domain/report/options';
+import { sendReportEmail } from '@/files/mailer';
 import { buildReportHtml, generateReportPdf, shareReport } from '@/files/reportService';
 import { useDatabase, useQuery } from '@/state/DatabaseProvider';
 import { Button } from '@/ui/components/Button';
@@ -48,12 +51,14 @@ function ReportScreen({ projectId, visitId }: Props) {
     (driver) => getLastReportForVisit(driver, visitId),
     [visitId]
   );
+  const { data: profile } = useQuery((driver) => getStudioProfile(driver), []);
 
   const [options, setOptions] = useState<ReportOptions>(DEFAULT_REPORT_OPTIONS);
   const [preview, setPreview] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatedUri, setGeneratedUri] = useState<string | null>(null);
+  const [sendingEmail, setSendingEmail] = useState(false);
 
   const model = useMemo(() => {
     if (!project || !visit) return null;
@@ -119,11 +124,9 @@ function ReportScreen({ projectId, visitId }: Props) {
           options: serializeReportOptions(options),
         })
       );
+      // No se comparte automáticamente: el usuario elige a continuación si lo
+      // envía por correo o lo comparte por el menú del sistema.
       setGeneratedUri(report.uri);
-      const result = await shareReport(report.uri);
-      if (!result.shared && result.message) {
-        notify('Informe guardado', `${result.message} El PDF está guardado en la aplicación.`);
-      }
     } catch (caught) {
       notify(
         'No se ha podido generar el informe',
@@ -147,6 +150,30 @@ function ReportScreen({ projectId, visitId }: Props) {
     }
   };
 
+  const sendEmail = async () => {
+    if (!generatedUri) return;
+    setSendingEmail(true);
+    try {
+      const { subject, body } = buildReportEmail(model, profile?.name ?? project.studioName);
+      const result = await sendReportEmail({
+        recipients: profile?.email ? [profile.email] : [],
+        subject,
+        body,
+        attachments: [generatedUri],
+      });
+      if (result.status === 'unavailable' || result.status === 'error') {
+        notify('No se ha podido abrir el correo', result.message);
+      }
+    } catch (caught) {
+      notify(
+        'No se ha podido abrir el correo',
+        caught instanceof Error ? caught.message : 'Inténtalo de nuevo.'
+      );
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
   const includedCount = model.groups.reduce((total, group) => total + group.items.length, 0);
 
   return (
@@ -156,6 +183,40 @@ function ReportScreen({ projectId, visitId }: Props) {
       <Screen
         footer={
           <>
+            {generatedUri ? (
+              <>
+                <Button
+                  label="Enviar por email"
+                  size="large"
+                  loading={sendingEmail}
+                  onPress={sendEmail}
+                  testID="enviar-email"
+                />
+                <View style={styles.footerRow}>
+                  <Button
+                    label="Compartir de nuevo"
+                    variant="secondary"
+                    style={styles.footerButton}
+                    onPress={share}
+                  />
+                  <Button
+                    label="Generar de nuevo"
+                    variant="ghost"
+                    style={styles.footerButton}
+                    loading={generating}
+                    onPress={generate}
+                  />
+                </View>
+              </>
+            ) : (
+              <Button
+                label="Generar informe"
+                size="large"
+                loading={generating}
+                onPress={generate}
+                testID="generar-informe"
+              />
+            )}
             <Button
               label={preview ? 'Actualizar vista previa' : 'Ver vista previa'}
               variant="secondary"
@@ -163,16 +224,6 @@ function ReportScreen({ projectId, visitId }: Props) {
               onPress={buildPreview}
               testID="ver-vista-previa"
             />
-            <Button
-              label={generatedUri ? 'Volver a generar y compartir' : 'Generar PDF y compartir'}
-              size="large"
-              loading={generating}
-              onPress={generate}
-              testID="generar-informe"
-            />
-            {generatedUri ? (
-              <Button label="Compartir de nuevo" variant="ghost" onPress={share} />
-            ) : null}
           </>
         }>
         <Card>
@@ -286,8 +337,10 @@ function ReportScreen({ projectId, visitId }: Props) {
           <Card>
             <AppText variant="subheading">Informe generado</AppText>
             <AppText variant="caption" muted style={styles.lastReport}>
-              Guardado en la aplicación. Usa «Compartir de nuevo» para abrir el menú del sistema y
-              enviarlo por correo, mensajería o guardarlo en Archivos.
+              «Enviar por email» lo abre ya con{' '}
+              {profile?.email ? `«${profile.email}» como destinatario` : 'el destinatario que escribas'}{' '}
+              y el informe adjunto. Si el dispositivo no puede enviarlo así, usa «Compartir de
+              nuevo» para hacerlo por mensajería o guardarlo en Archivos.
             </AppText>
           </Card>
         ) : null}
@@ -310,4 +363,6 @@ const styles = StyleSheet.create({
   title: { marginTop: spacing.xs, marginBottom: spacing.xs },
   lastReport: { marginTop: spacing.sm },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
+  footerRow: { flexDirection: 'row', gap: spacing.sm },
+  footerButton: { flex: 1 },
 });

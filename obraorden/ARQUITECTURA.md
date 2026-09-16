@@ -183,6 +183,45 @@ en lugar de simularlo.
 
 ---
 
+## 5-bis. Bienvenida y envío por correo
+
+**El perfil del estudio es una fila única** (`studio_profile`, id fijo `"default"`), no una
+tabla de usuarios: la aplicación sigue sin cuentas ni login. Solo guarda nombre, correo y
+logotipo, y una marca de `onboarding_completed` para decidir si `/` redirige a `/bienvenida` o
+a `/proyectos`. `LogoPicker` se extrajo como componente compartido porque el logotipo del
+proyecto y el del estudio usan exactamente la misma lógica de selección y guardado; solo cambia
+la etiqueta.
+
+**El estudio se propone, nunca se impone.** Al crear un proyecto, su nombre y logotipo parten
+de los del perfil, pero son solo el valor inicial del formulario: el usuario puede cambiarlos
+por proyecto (un cliente que pide su propio membrete, por ejemplo) sin que eso toque el perfil.
+Por la misma razón que en `visita-nueva.tsx`, sembrar ese valor inicial desde una consulta
+asíncrona no encaja en un `useState` con inicializador perezoso (el perfil aún no ha llegado en
+el primer render): la pantalla usa el mismo patrón «cargador → formulario con `key`» que
+`EditProjectScreen` o `EditIssueScreen`, en vez de un efecto que llame a `setState`.
+
+**El correo lo construye una función pura.** `buildReportEmail` (en `src/domain/email.ts`)
+genera el asunto y el cuerpo a partir del `ReportModel`, sin tocar nada de red ni de UI, así que
+se prueba igual que el resto del dominio. El envío en sí vive en `src/files/mailer.ts`, con la
+misma separación nativa/web que `mediaStore.ts` y `printer.ts`: en iOS y Android abre el
+compositor de correo de `expo-mail-composer` con el PDF adjunto; en web se informa de que el
+navegador no puede adjuntar archivos a un `mailto:` en vez de abrir un correo sin el informe.
+
+Se decidió **no ocultar el botón «Enviar por email» según la disponibilidad**, ni en web ni
+cuando el dispositivo no tiene ninguna cuenta de correo configurada: el botón siempre está, y
+si el envío no es posible, `notify()` muestra el motivo exacto que devuelve `sendReportEmail`.
+Ocultar el botón habría exigido mantener un texto de aviso aparte, y la primera versión de esa
+idea acabó mostrando en el navegador una explicación pensada para iOS («configura una cuenta de
+correo en los Ajustes del sistema»). Un solo mensaje, generado en el mismo sitio que intenta el
+envío, no se puede desincronizar de la plataforma real.
+
+Tampoco se genera el PDF y se comparte automáticamente al pulsar «Generar informe»: se generaba
+y se abría el menú de compartir en el mismo gesto. Ahora generar solo genera, y el usuario elige
+después «Enviar por email» o «Compartir de nuevo» — coherente con el principio de «revisión
+antes de compartir» del propio documento del producto.
+
+---
+
 ## 6. Imágenes de demostración
 
 Los datos de ejemplo necesitan fotos y no se ha querido incluir imágenes de terceros. En su
@@ -213,21 +252,23 @@ precisamente para no distribuir marca ajena.
 
 ## 8. Pruebas
 
-124 pruebas en 14 archivos, repartidas en tres niveles:
+140 pruebas en 16 archivos, repartidas en tres niveles:
 
 1. **Dominio** (Node puro, milisegundos): filtros, orden, recuentos, agrupación, fechas,
-   escapado, reglas de sugerencia, selección y HTML del informe.
+   escapado, reglas de sugerencia, selección y HTML del informe, construcción del correo.
 2. **Repositorios** (SQLite real vía `sql.js`): migraciones, cascadas, orden incremental,
-   transiciones de estado, vocabulario del proyecto.
+   transiciones de estado, vocabulario del proyecto, perfil del estudio.
 3. **Componentes y estado** (`@testing-library/react-native`): el formulario de incidencia
-   (incluida la confirmación de sugerencias), el listado de pendientes (filtros, agrupación,
-   resolver), el selector de fecha y la entrada de fotografías —permiso denegado, importación
-   cancelada, fallo de copia y resultado parcial— con la base de datos real detrás.
+   (incluida la confirmación de sugerencias), el formulario del perfil del estudio, el listado
+   de pendientes (filtros, agrupación, resolver), el selector de fecha y la entrada de
+   fotografías —permiso denegado, importación cancelada, fallo de copia y resultado parcial—
+   con la base de datos real detrás.
 
 Además, durante el desarrollo se ha ejercitado el recorrido completo en Chromium sobre la
-versión web: cargar el ejemplo, crear proyecto y visita, crear incidencias, recargar para
-comprobar la persistencia, resolver pendientes y generar la vista previa del informe con las
-fotografías incrustadas.
+versión web: bienvenida obligatoria en el primer arranque (con su validación), persistencia
+tras recargar, crear proyecto y visita con el estudio prellenado, crear incidencias, resolver
+pendientes, generar la vista previa del informe con las fotografías incrustadas y el envío por
+correo (incluido el mensaje de aviso específico de cada plataforma cuando no es posible).
 
 Lo que **no** cubren las pruebas automáticas y solo se puede verificar en un dispositivo:
 cámara, fototeca, permisos del sistema, la conversión real a PDF de `expo-print` y el menú
