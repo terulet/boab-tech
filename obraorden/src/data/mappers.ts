@@ -1,5 +1,6 @@
 /** Conversión entre filas de SQLite (snake_case) y entidades del dominio. */
 
+import { parseSketch } from '@/domain/sketch';
 import {
   ISSUE_CATEGORIES,
   ISSUE_PRIORITIES,
@@ -77,6 +78,7 @@ export interface PhotoRow {
   longitude: number | null;
   sort_order: number;
   created_at: string;
+  sketch_data: string | null;
 }
 
 export interface StudioProfileRow {
@@ -169,6 +171,7 @@ export function toPhoto(row: PhotoRow): Photo {
     longitude: row.longitude,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
+    sketch: parseSketch(row.sketch_data),
   };
 }
 

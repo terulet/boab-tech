@@ -10,7 +10,9 @@ import { CATEGORY_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../catalogs';
 import { formatDateKey, formatLongDate, formatDateTime, isOverdue } from '../dates';
 import { locationLabel } from '../issues';
 import { photoCaption } from '../photos';
+import { formatMeters } from '../sketch';
 import { escapeHtml, escapeHtmlMultiline } from '../text';
+import type { DimensionLine, Photo } from '../types';
 import type { ReportIssue, ReportModel } from './model';
 
 /** Imagen resuelta lista para insertar en el documento. */
@@ -76,7 +78,9 @@ function styles(photosPerRow: 1 | 2): string {
     .internal-note { margin-top: 8px; padding: 7px 9px; border-left: 3px solid #B25E00; background: #FDF6EC; font-size: 9.5pt; }
     .photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .photo { width: ${photoWidth}; page-break-inside: avoid; break-inside: avoid; }
-    .photo img { width: 100%; height: auto; display: block; border-radius: 4px; border: 1px solid #D9DEE7; }
+    .photo-frame { position: relative; }
+    .photo-frame img { width: 100%; height: auto; display: block; border-radius: 4px; border: 1px solid #D9DEE7; }
+    .photo-frame svg.cotas { position: absolute; inset: 0; width: 100%; height: 100%; }
     .photo figcaption { font-size: 8pt; color: #6B7280; margin-top: 3px; }
     figure { margin: 0; }
     .empty { color: #6B7280; font-style: italic; }
@@ -94,14 +98,60 @@ function summaryCard(value: number, label: string): string {
   return `<div class="summary-card"><div class="summary-value">${value}</div><div class="summary-label">${escapeHtml(label)}</div></div>`;
 }
 
+const DIMENSION_COLOR = '#1D2430';
+
+/** Una cota dibujada en vectorial: línea, extremos y su etiqueta con fondo blanco. */
+function renderDimensionLine(line: DimensionLine, width: number, height: number): string {
+  const x1 = line.x1 * width;
+  const y1 = line.y1 * height;
+  const x2 = line.x2 * width;
+  const y2 = line.y2 * height;
+  const midX = (x1 + x2) / 2;
+  const midY = (y1 + y2) / 2;
+
+  const strokeWidth = Math.max(1, width * 0.0035);
+  const fontSize = Math.max(10, width * 0.024);
+  const label = escapeHtml(formatMeters(line.meters));
+  // Ancho aproximado de la etiqueta, solo para dimensionar el fondo blanco.
+  const labelWidth = formatMeters(line.meters).length * fontSize * 0.56 + fontSize * 0.6;
+  const labelHeight = fontSize * 1.5;
+
+  return `
+    <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${DIMENSION_COLOR}" stroke-width="${strokeWidth}" stroke-linecap="round" />
+    <circle cx="${x1}" cy="${y1}" r="${strokeWidth * 1.6}" fill="${DIMENSION_COLOR}" />
+    <circle cx="${x2}" cy="${y2}" r="${strokeWidth * 1.6}" fill="${DIMENSION_COLOR}" />
+    <rect x="${midX - labelWidth / 2}" y="${midY - labelHeight / 2}" width="${labelWidth}" height="${labelHeight}" rx="${labelHeight * 0.2}" fill="#FFFFFF" stroke="${DIMENSION_COLOR}" stroke-width="${strokeWidth * 0.5}" />
+    <text x="${midX}" y="${midY}" font-size="${fontSize}" fill="${DIMENSION_COLOR}" text-anchor="middle" dominant-baseline="central" font-family="-apple-system, Helvetica, Arial, sans-serif" font-weight="600">${label}</text>
+  `;
+}
+
+/**
+ * Las medidas del croquis se dibujan como SVG vectorial sobre la imagen, no
+ * como una imagen aparte: en el PDF salen nítidas a cualquier zoom, igual que
+ * el resto del documento. Se necesitan las dimensiones originales de la foto
+ * para que el `viewBox` no deforme las líneas ni el texto.
+ */
+function renderDimensionOverlay(photo: Photo): string {
+  if (!photo.sketch || photo.sketch.lines.length === 0) return '';
+  if (!photo.width || !photo.height) return '';
+
+  const lines = photo.sketch.lines
+    .map((line) => renderDimensionLine(line, photo.width as number, photo.height as number))
+    .join('');
+  return `<svg class="cotas" viewBox="0 0 ${photo.width} ${photo.height}" preserveAspectRatio="xMidYMid meet">${lines}</svg>`;
+}
+
 function renderPhotos(issue: ReportIssue, resolveImage: ReportImageResolver): string {
   if (issue.photos.length === 0) return '';
   const items = issue.photos
     .map((photo, index) => {
       const image = resolveImage(photo.id);
       if (!image) return '';
-      const caption = photoCaption(issue.number, index, issue.photos.length);
-      return `<figure class="photo"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(caption)}" /><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
+      const hasDimensions = Boolean(photo.sketch && photo.sketch.lines.length > 0);
+      const caption =
+        photoCaption(issue.number, index, issue.photos.length) +
+        (hasDimensions ? ' · con medidas' : '');
+      return `<figure class="photo"><div class="photo-frame"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(caption)}" />${renderDimensionOverlay(photo)}</div><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
     })
     .filter(Boolean)
     .join('');

@@ -16,11 +16,12 @@ import {
 } from '@/data/repositories/photos';
 import { formatDateTime, formatTime } from '@/domain/dates';
 import { movePhoto, sortByUserOrder } from '@/domain/photos';
-import type { Issue } from '@/domain/types';
+import type { Issue, Photo } from '@/domain/types';
 import { removeStoredImage } from '@/files/mediaStore';
 import { openSystemSettings } from '@/files/photoPicker';
 import { useDatabase, useQuery } from '@/state/DatabaseProvider';
 import { usePhotoIntake, type IntakeOutcome } from '@/state/usePhotoIntake';
+import { useSketchIntake } from '@/state/useSketchIntake';
 import { Button } from '@/ui/components/Button';
 import { DataGate } from '@/ui/components/DataGate';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -31,6 +32,7 @@ import {
 } from '@/ui/components/IssueForm';
 import { PhotoThumb } from '@/ui/components/PhotoThumb';
 import { LoadingState, Screen } from '@/ui/components/Screen';
+import { Sheet } from '@/ui/components/Sheet';
 import { AppText } from '@/ui/components/Text';
 import { confirmAction, notify } from '@/ui/confirm';
 import { colors, spacing } from '@/ui/theme';
@@ -58,6 +60,14 @@ function IssueEditor({ issue }: { issue: Issue }) {
     visitId: issue.visitId,
     issueId: issue.id,
   });
+  const sketchIntake = useSketchIntake({
+    projectId: issue.projectId,
+    visitId: issue.visitId,
+    issueId: issue.id,
+  });
+
+  const [sketchSheetOpen, setSketchSheetOpen] = useState(false);
+  const [creatingSketch, setCreatingSketch] = useState(false);
 
   const ordered = useMemo(() => sortByUserOrder(photos ?? []), [photos]);
 
@@ -133,6 +143,38 @@ function IssueEditor({ issue }: { issue: Issue }) {
 
   const detachPhoto = async (photoId: string) => {
     await mutate((driver) => assignPhotosToIssue(driver, [photoId], null));
+  };
+
+  const startSketchFromPhoto = async (sourcePhoto: Photo) => {
+    setCreatingSketch(true);
+    try {
+      const created = await sketchIntake.createFromPhoto(sourcePhoto);
+      setSketchSheetOpen(false);
+      router.push(`/croquis/${created.id}`);
+    } catch (caught) {
+      notify(
+        'No se ha podido crear el croquis',
+        caught instanceof Error ? caught.message : 'Inténtalo de nuevo.'
+      );
+    } finally {
+      setCreatingSketch(false);
+    }
+  };
+
+  const startBlankSketch = async () => {
+    setCreatingSketch(true);
+    try {
+      const created = await sketchIntake.createBlank();
+      setSketchSheetOpen(false);
+      router.push(`/croquis/${created.id}`);
+    } catch (caught) {
+      notify(
+        'No se ha podido crear el croquis',
+        caught instanceof Error ? caught.message : 'Inténtalo de nuevo.'
+      );
+    } finally {
+      setCreatingSketch(false);
+    }
   };
 
   const erasePhoto = async (photoId: string) => {
@@ -260,11 +302,52 @@ function IssueEditor({ issue }: { issue: Issue }) {
                   loading={Boolean(intake.progress)}
                   onPress={async () => handleOutcome(await intake.importPhotos())}
                 />
+                <Button
+                  label="Croquis"
+                  variant="secondary"
+                  style={styles.addButton}
+                  onPress={() => setSketchSheetOpen(true)}
+                  testID="anadir-croquis"
+                />
               </View>
             </View>
           }
         />
       </Screen>
+
+      <Sheet
+        visible={sketchSheetOpen}
+        title="Nuevo croquis"
+        subtitle="Añade medidas sobre una foto o sobre una hoja en blanco"
+        onClose={() => setSketchSheetOpen(false)}>
+        {ordered.length > 0 ? (
+          <View>
+            <AppText variant="label" muted style={styles.sketchSectionLabel}>
+              DESDE UNA FOTO DE ESTA INCIDENCIA
+            </AppText>
+            <View style={styles.sketchPhotoGrid}>
+              {ordered.map((photo) => (
+                <PhotoThumb
+                  key={photo.id}
+                  photo={photo}
+                  size={72}
+                  onPress={() => startSketchFromPhoto(photo)}
+                  testID={`base-croquis-${photo.id}`}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+        <Button
+          label="Hoja en blanco"
+          size="large"
+          variant={ordered.length > 0 ? 'secondary' : 'primary'}
+          loading={creatingSketch}
+          onPress={startBlankSketch}
+          style={ordered.length > 0 ? styles.sketchBlankButton : undefined}
+          testID="croquis-hoja-blanca"
+        />
+      </Sheet>
     </>
   );
 }
@@ -319,4 +402,7 @@ const styles = StyleSheet.create({
   iconButton: { minWidth: 52 },
   addPhotos: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   addButton: { flex: 1 },
+  sketchSectionLabel: { marginBottom: spacing.sm },
+  sketchPhotoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  sketchBlankButton: { marginTop: spacing.lg },
 });

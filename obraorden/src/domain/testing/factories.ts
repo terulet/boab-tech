@@ -79,6 +79,7 @@ export function makePhoto(overrides: Partial<Photo> = {}): Photo {
     longitude: null,
     sortOrder: 0,
     createdAt: '2026-03-12T10:05:00.000Z',
+    sketch: null,
     ...overrides,
   };
 }

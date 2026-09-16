@@ -45,6 +45,7 @@ export default function RootLayout() {
             options={{ title: 'Informe' }}
           />
           <Stack.Screen name="incidencia/[issueId]" options={{ title: 'Incidencia' }} />
+          <Stack.Screen name="croquis/[photoId]" options={{ title: 'Croquis' }} />
           <Stack.Screen name="incidencia/nueva" options={{ title: 'Nueva incidencia' }} />
           <Stack.Screen name="pendientes" options={{ title: 'Todos los pendientes' }} />
           <Stack.Screen name="ajustes" options={{ title: 'Ajustes' }} />

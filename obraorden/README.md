@@ -27,21 +27,26 @@ Recorrido completo, de extremo a extremo, con almacenamiento local real:
    acumulando y asignarse después, varias a la vez, a una incidencia nueva o existente.
 6. **Incidencias** — título, descripción, planta, zona, categoría, prioridad, responsable,
    fecha límite, estado, nota interna y fotografías reordenables.
-7. **Sugerencias locales** — a partir del texto escrito o dictado, la aplicación **propone**
+7. **Croquis acotados** — desde una incidencia, se puede añadir una medida tocando dos puntos
+   sobre una fotografía ya hecha o sobre una hoja en blanco con cuadrícula. Las líneas casi
+   horizontales o verticales se enderezan solas, la medida se escribe en metros y se guarda al
+   momento, y el croquis resultante entra en el informe como una fotografía más, con la medida
+   dibujada encima.
+8. **Sugerencias locales** — a partir del texto escrito o dictado, la aplicación **propone**
    planta, zona, categoría, prioridad, responsable y fecha límite. Son reglas de texto que se
    ejecutan en el propio dispositivo; el usuario decide cuáles aplica. No hay ningún modelo de
    IA ni ninguna llamada de red.
-8. **Pendientes** — vista global y por proyecto, agrupada por proyecto, responsable o
+9. **Pendientes** — vista global y por proyecto, agrupada por proyecto, responsable o
    ubicación, con filtros y las incidencias críticas y vencidas primero. Se resuelven desde la
    propia lista.
-9. **Informe PDF** — opciones de contenido, vista previa del documento real, menú nativo para
+10. **Informe PDF** — opciones de contenido, vista previa del documento real, menú nativo para
    compartir o guardar, y un botón para **enviarlo por correo** directamente: abre el cliente
    de correo del sistema con el destinatario habitual (el tuyo, guardado en «Mis datos»), el
    asunto y un resumen ya escritos, y el PDF adjunto. La revisión final la hace siempre el
    propio cliente de correo antes de enviar; nada se envía en silencio.
-10. **Borradores** — lo que se escribe en un proyecto o una incidencia nuevos se guarda solo.
+11. **Borradores** — lo que se escribe en un proyecto o una incidencia nuevos se guarda solo.
    Si la aplicación se cierra antes de tiempo, al volver se ofrece recuperar el borrador.
-11. **Datos de demostración** — un proyecto de ejemplo con dos visitas, seis incidencias y
+12. **Datos de demostración** — un proyecto de ejemplo con dos visitas, seis incidencias y
     fotografías generadas por la propia aplicación, que se puede eliminar sin tocar los
     proyectos reales.
 
@@ -143,12 +148,14 @@ obraorden/
     ├── domain/             Lógica pura, sin React ni Expo (la más probada)
     │   ├── issues.ts       Filtrado, orden por urgencia, agrupación y recuentos
     │   ├── photos.ts       Orden cronológico, manual y bandeja sin clasificar
-    │   ├── report/         Modelo del informe y generación del HTML
+    │   ├── sketch.ts       Geometría del croquis: enderezar, detectar toque, medidas
+    │   ├── report/         Modelo del informe y generación del HTML (incluida la
+    │   │                   superposición SVG de las medidas)
     │   ├── ai/             Interfaz de sugerencias + implementación local por reglas
     │   ├── dates.ts        Formatos en castellano y vencimientos
     │   └── text.ts         Normalización y escapado de HTML
     ├── data/               SQLite: driver, migraciones, mapeadores y repositorios
-    ├── files/              Almacén de fotos, miniaturas e informes; impresión
+    ├── files/              Almacén de fotos, miniaturas e informes; impresión; PNG por código
     ├── state/              Contexto de base de datos, `useQuery` y entrada de fotos
     ├── ui/                 Sistema visual y componentes reutilizables
     └── demo/               Datos de demostración e imágenes PNG generadas por código
@@ -218,7 +225,10 @@ libre en disco solo tienen sentido en el móvil.
 - **Sin reconocimiento visual.** La aplicación nunca afirma reconocer una estancia: las
   sugerencias vienen del texto que escribe o dicta el usuario y siempre son editables.
 - **La reordenación de fotos es con botones** (subir/bajar), no arrastrando.
-- **Sin edición de fotos** (recorte, anotaciones, flechas).
+- **Sin edición de fotos** (recorte, flechas, texto libre): lo único que se puede dibujar
+  encima de una fotografía son las líneas de medida del croquis.
+- **El croquis solo mide**: una línea recta entre dos puntos y un valor en metros. No calcula
+  superficies ni perímetros, y no hay más unidad que el metro.
 - **Sin plantillas de informe**: hay un único diseño con opciones.
 - El modo web es una ayuda de desarrollo, no un producto: ver la tabla anterior.
 
@@ -231,7 +241,8 @@ libre en disco solo tienen sentido en el móvil.
 3. Transcripción de notas de voz y extracción de campos mediante un proveedor que implemente
    `SuggestionProvider` (`src/domain/ai/types.ts`), con consentimiento explícito antes de
    enviar nada.
-4. Anotaciones sobre la fotografía (flechas y círculos) y recorte.
+4. Anotaciones libres sobre la fotografía (flechas, círculos, texto) y recorte — distinto de
+   las medidas del croquis, que ya existen.
 5. Plantillas de informe y personalización de la portada por estudio.
 6. Comparación entre visitas: qué se resolvió desde la anterior.
 

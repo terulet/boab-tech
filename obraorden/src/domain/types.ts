@@ -89,6 +89,30 @@ export interface Photo {
   longitude: number | null;
   sortOrder: number;
   createdAt: IsoDateTime;
+  /** Presente cuando la foto es un croquis acotado; `null` en una foto normal. */
+  sketch: SketchData | null;
+}
+
+/**
+ * Una medida sobre el croquis: una línea entre dos puntos con su longitud.
+ *
+ * Las coordenadas son fracciones de la imagen (0 a 1), no píxeles, para que
+ * la medida se dibuje igual en el editor, en la miniatura y en el PDF sin
+ * importar el tamaño real de la foto.
+ */
+export interface DimensionLine {
+  id: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** Longitud en metros. */
+  meters: number;
+  label: string | null;
+}
+
+export interface SketchData {
+  lines: DimensionLine[];
 }
 
 export interface ReportRecord {

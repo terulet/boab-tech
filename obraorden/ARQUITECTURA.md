@@ -62,6 +62,9 @@ vencido, cómo se escapa el texto del usuario— vive ahí y se prueba en Node.
 - `catalogs.ts` — etiquetas en castellano y pesos de orden.
 - `issues.ts` — filtrado, orden por urgencia, agrupación, recuentos, numeración estable.
 - `photos.ts` — orden cronológico, orden manual, bandeja «sin clasificar», reordenación.
+- `sketch.ts` — geometría del croquis acotado: enderezar una línea a horizontal o vertical,
+  detectar si un toque cae sobre una línea existente, y el formato/parseo de una medida en
+  metros con coma decimal.
 - `dates.ts` — formatos españoles, claves `YYYY-MM-DD` y vencimientos.
 - `text.ts` — normalización (acentos, mayúsculas) y escapado de HTML.
 - `report/` — `options` (qué pide el usuario), `model` (qué se incluye y en qué orden) y
@@ -222,6 +225,54 @@ antes de compartir» del propio documento del producto.
 
 ---
 
+## 5-ter. Croquis acotado
+
+**Es una fotografía más, no una entidad nueva.** `photos` gana una columna `sketch_data`
+(JSON, anulable) en vez de crear una tabla de croquis aparte. La decisión de producto fue
+explícita: un croquis, venga de una foto o de una hoja en blanco, entra en el informe con el
+mismo trato que cualquier otra fotografía de la incidencia — misma miniatura, mismo pie de
+foto, mismo orden — solo que con medidas dibujadas encima. `useSketchIntake` crea siempre una
+`Photo` **nueva** (nunca modifica la original): `createFromPhoto` copia el archivo con
+`storeImage` y `createBlank` genera una hoja en blanco con `createBlankSketchBackground`. La
+foto de origen queda intacta para quien prefiera conservarla sin medidas.
+
+**La geometría vive en `sketch.ts`, con coordenadas en fracción (0 a 1) de la imagen** — el
+mismo criterio que ya usaba el resto de la aplicación para no depender de la resolución real
+del archivo. `snapEndpoint` decide si el segundo punto se ajusta a horizontal o vertical
+comparando el ángulo contra `SNAP_TOLERANCE_DEGREES` (7°), corrigiendo antes la relación de
+aspecto de la imagen: sin esa corrección, una diagonal en una foto apaisada se mediría con un
+ángulo distinto al que se ve en pantalla. `findLineNearPoint` (con `HIT_TEST_TOLERANCE`, un
+2,5 % de la imagen) permite tocar una línea ya puesta para editarla en vez de crear una nueva.
+
+**Dos decisiones para no interponerse:** las medidas se guardan siempre en **metros**, con coma
+decimal y sin selector de unidad — la arquitectura ya usa el sistema métrico en todo lo demás,
+y añadir un selector era una pantalla más para un dato que casi nunca cambia. Y cada línea se
+guarda **al momento** de confirmarla (`persist()` llama a `mutate()` en cada alta, edición o
+borrado): no existe un botón de «guardar croquis» aparte, así que cerrar la pantalla o pasar a
+otra incidencia nunca pierde una medida ya puesta.
+
+**El mismo dibujo en la pantalla y en el PDF.** `DimensionCanvas.tsx` (editor interactivo) y
+`renderDimensionOverlay` (en `src/domain/report/html.ts`) dibujan la misma línea, los mismos
+dos puntos y la misma etiqueta redondeada, uno con `react-native-svg` y el otro con un `<svg>`
+de HTML — pero ambos a partir de las mismas coordenadas en fracción de `DimensionLine`, así que
+no hay dos fórmulas de posición que puedan desincronizarse. En el informe, la foto con croquis
+añade « · con medidas» a su pie.
+
+**El hueco de React Native Web.** En iOS y Android, el toque sobre un `Pressable` trae
+`locationX`/`locationY` ya calculados por el gestor nativo, relativos al propio componente. En
+React Native Web, `Pressable.onPress` entrega el `MouseEvent` del navegador tal cual: esas dos
+propiedades no existen (`event.nativeEvent.locationX` es `undefined`), y por eso las primeras
+versiones de `DimensionCanvas` colocaban las medidas en coordenadas `NaN`. La solución no es un
+`.web.tsx` aparte —el dibujo es idéntico en las dos plataformas, solo cambia de dónde sale el
+punto—: `handlePress` usa `locationX`/`locationY` cuando existen y, si no, calcula la
+posición a mano con `clientX`/`clientY` del evento y `getBoundingClientRect()` de una `ref` al
+propio lienzo. `offsetX`/`offsetY` habría sido más directo, pero su comportamiento no está bien
+definido cuando el elemento tocado es una forma SVG (una medida ya puesta, por ejemplo) en vez
+del contenedor; `clientX`/`clientY` más el rectángulo real evita depender de sobre qué elemento
+exacto cayó el toque.
+
+---
+
 ## 6. Imágenes de demostración
 
 Los datos de ejemplo necesitan fotos y no se ha querido incluir imágenes de terceros. En su
@@ -252,10 +303,13 @@ precisamente para no distribuir marca ajena.
 
 ## 8. Pruebas
 
-140 pruebas en 16 archivos, repartidas en tres niveles:
+180 pruebas en 19 archivos, repartidas en tres niveles:
 
 1. **Dominio** (Node puro, milisegundos): filtros, orden, recuentos, agrupación, fechas,
-   escapado, reglas de sugerencia, selección y HTML del informe, construcción del correo.
+   escapado, reglas de sugerencia, selección y HTML del informe (incluida la superposición SVG
+   de medidas), construcción del correo, geometría del croquis (enderezar, detectar toque,
+   formato y parseo de metros) y la codificación PNG (fondo del croquis en blanco y fotos de
+   demostración, con el mismo codificador).
 2. **Repositorios** (SQLite real vía `sql.js`): migraciones, cascadas, orden incremental,
    transiciones de estado, vocabulario del proyecto, perfil del estudio.
 3. **Componentes y estado** (`@testing-library/react-native`): el formulario de incidencia
@@ -268,7 +322,11 @@ Además, durante el desarrollo se ha ejercitado el recorrido completo en Chromiu
 versión web: bienvenida obligatoria en el primer arranque (con su validación), persistencia
 tras recargar, crear proyecto y visita con el estudio prellenado, crear incidencias, resolver
 pendientes, generar la vista previa del informe con las fotografías incrustadas y el envío por
-correo (incluido el mensaje de aviso específico de cada plataforma cuando no es posible).
+correo (incluido el mensaje de aviso específico de cada plataforma cuando no es posible). El
+croquis se ha probado igual, de extremo a extremo: crearlo desde una hoja en blanco y desde una
+fotografía real de la incidencia, enderezar líneas casi horizontales o verticales, guardar y
+editar una medida tocando la línea, la validación al guardar vacío, y que la superposición SVG
+llegue correcta hasta el HTML del informe y su versión impresa en PDF.
 
 Lo que **no** cubren las pruebas automáticas y solo se puede verificar en un dispositivo:
 cámara, fototeca, permisos del sistema, la conversión real a PDF de `expo-print` y el menú

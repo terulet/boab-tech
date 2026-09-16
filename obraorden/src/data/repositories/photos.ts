@@ -1,6 +1,7 @@
 import { nowIso } from '@/domain/dates';
 import { createId } from '@/domain/ids';
-import type { Photo } from '@/domain/types';
+import { serializeSketch } from '@/domain/sketch';
+import type { Photo, SketchData } from '@/domain/types';
 
 import { toPhoto, type PhotoRow } from '../mappers';
 import type { SqlDriver } from '../sql/driver';
@@ -16,6 +17,8 @@ export interface PhotoInput {
   height?: number | null;
   latitude?: number | null;
   longitude?: number | null;
+  /** Presente cuando la foto es un croquis: se crea con sus medidas iniciales (normalmente ninguna). */
+  sketch?: SketchData | null;
 }
 
 export async function listPhotosByVisit(driver: SqlDriver, visitId: string): Promise<Photo[]> {
@@ -65,8 +68,8 @@ export async function createPhoto(driver: SqlDriver, input: PhotoInput): Promise
   await driver.runAsync(
     `INSERT INTO photos
       (id, project_id, visit_id, issue_id, local_uri, thumbnail_uri, captured_at,
-       width, height, latitude, longitude, sort_order, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       width, height, latitude, longitude, sort_order, created_at, sketch_data)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.projectId,
@@ -81,6 +84,7 @@ export async function createPhoto(driver: SqlDriver, input: PhotoInput): Promise
       input.longitude ?? null,
       sortOrder,
       timestamp,
+      input.sketch ? serializeSketch(input.sketch) : null,
     ]
   );
 
@@ -106,6 +110,25 @@ export async function assignPhotosToIssue(
       ]);
     }
   });
+}
+
+/**
+ * Guarda las medidas del croquis. Se llama cada vez que se añade, edita o
+ * borra una cota, así que nunca se pierde trabajo aunque se salga del editor
+ * sin avisar.
+ */
+export async function updatePhotoSketch(
+  driver: SqlDriver,
+  photoId: string,
+  sketch: SketchData
+): Promise<Photo> {
+  await driver.runAsync('UPDATE photos SET sketch_data = ? WHERE id = ?', [
+    serializeSketch(sketch),
+    photoId,
+  ]);
+  const updated = await getPhoto(driver, photoId);
+  if (!updated) throw new Error('La fotografía ya no existe.');
+  return updated;
 }
 
 /** Guarda el orden manual de las fotos de una incidencia. */

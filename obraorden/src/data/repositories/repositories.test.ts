@@ -16,6 +16,7 @@ import {
   listPhotosByIssue,
   listPhotosByVisit,
   savePhotoOrder,
+  updatePhotoSketch,
 } from './photos';
 import {
   createProject,
@@ -211,6 +212,47 @@ describe('repositorios sobre SQLite', () => {
     const removed = await deletePhoto(driver, photos[0]!.id);
     expect(removed?.localUri).toBe('file:///fotos/a.jpg');
     expect(await listPhotosByIssue(driver, issue.id)).toHaveLength(2);
+  });
+
+  it('una foto normal no lleva croquis', async () => {
+    const project = await createProject(driver, { name: 'Obra' });
+    const visit = await createVisit(driver, { projectId: project.id });
+    const photo = await createPhoto(driver, {
+      projectId: project.id,
+      visitId: visit.id,
+      localUri: 'file:///fotos/a.jpg',
+    });
+    expect(photo.sketch).toBeNull();
+  });
+
+  it('crea una foto ya marcada como croquis', async () => {
+    const project = await createProject(driver, { name: 'Obra' });
+    const visit = await createVisit(driver, { projectId: project.id });
+    const photo = await createPhoto(driver, {
+      projectId: project.id,
+      visitId: visit.id,
+      localUri: 'file:///croquis/a.png',
+      sketch: { lines: [] },
+    });
+    expect(photo.sketch).toEqual({ lines: [] });
+  });
+
+  it('guarda las medidas del croquis y las recupera igual', async () => {
+    const project = await createProject(driver, { name: 'Obra' });
+    const visit = await createVisit(driver, { projectId: project.id });
+    const photo = await createPhoto(driver, {
+      projectId: project.id,
+      visitId: visit.id,
+      localUri: 'file:///croquis/fachada.png',
+      sketch: { lines: [] },
+    });
+
+    const line = { id: 'c1', x1: 0.1, y1: 0.2, x2: 0.6, y2: 0.2, meters: 3.2, label: null };
+    const updated = await updatePhotoSketch(driver, photo.id, { lines: [line] });
+    expect(updated.sketch).toEqual({ lines: [line] });
+
+    const reloaded = await listPhotosByVisit(driver, visit.id);
+    expect(reloaded[0]?.sketch).toEqual({ lines: [line] });
   });
 
   it('recopila el vocabulario del proyecto para las sugerencias', async () => {

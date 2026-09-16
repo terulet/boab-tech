@@ -28,6 +28,8 @@ export function PhotoThumb({
   testID,
 }: PhotoThumbProps) {
   const source = { uri: photo.thumbnailUri ?? photo.localUri };
+  const isSketch = Boolean(photo.sketch);
+  const defaultLabel = isSketch ? 'Croquis con medidas' : 'Fotografía de la visita';
 
   const image = (
     <View style={[styles.wrapper, { width: size }, style]}>
@@ -38,6 +40,11 @@ export function PhotoThumb({
           resizeMode="cover"
           accessibilityIgnoresInvertColors
         />
+        {isSketch ? (
+          <View style={styles.sketchBadge} accessibilityElementsHidden>
+            <AppText variant="micro">📐</AppText>
+          </View>
+        ) : null}
         {selected ? (
           <View style={styles.badge}>
             <AppText variant="micro" color={colors.textInverse}>
@@ -60,7 +67,7 @@ export function PhotoThumb({
     <Pressable
       testID={testID}
       accessibilityRole="imagebutton"
-      accessibilityLabel={caption ?? 'Fotografía de la visita'}
+      accessibilityLabel={caption ?? defaultLabel}
       accessibilityState={{ selected: Boolean(selected) }}
       onPress={onPress}
       onLongPress={onLongPress}
@@ -86,6 +93,17 @@ const styles = StyleSheet.create({
     top: 4,
     right: 4,
     backgroundColor: colors.action,
+    borderRadius: radius.pill,
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sketchBadge: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    backgroundColor: colors.surface,
     borderRadius: radius.pill,
     width: 20,
     height: 20,

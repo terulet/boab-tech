@@ -130,6 +130,13 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: 5,
+    name: 'croquis_acotado',
+    sql: `
+      ALTER TABLE photos ADD COLUMN sketch_data TEXT;
+    `,
+  },
 ];
 
 interface MigrationRow {

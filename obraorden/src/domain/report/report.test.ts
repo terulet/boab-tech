@@ -3,6 +3,7 @@ import { renderReportHtml } from './html';
 import { buildReportModel, selectIssues } from './model';
 import { DEFAULT_REPORT_OPTIONS, parseReportOptions, serializeReportOptions } from './options';
 import { makeIssue, makePhoto, makeProject, makeVisit } from '../testing/factories';
+import type { DimensionLine } from '../types';
 
 const GENERATED_AT = '2026-03-20T12:00:00.000Z';
 
@@ -191,6 +192,75 @@ describe('HTML del informe', () => {
     const html = renderReportHtml(build({ closingNotes: 'Próxima visita en dos semanas.' }), resolver);
     expect(html).toContain('Observaciones finales');
     expect(html).toContain('Próxima visita en dos semanas.');
+  });
+});
+
+describe('cotas del croquis en el informe', () => {
+  const resolver = () => ({ src: 'data:image/jpeg;base64,x', width: 1200, height: 900 });
+
+  function withSketch(lines: DimensionLine[]) {
+    return buildReportModel({
+      project: makeProject(),
+      visit: makeVisit(),
+      issues: [makeIssue({ id: 'i1', title: 'Fachada norte', sortOrder: 0 })],
+      photos: [
+        makePhoto({
+          id: 'f1',
+          issueId: 'i1',
+          width: 1200,
+          height: 900,
+          sketch: { lines },
+        }),
+      ],
+      options: DEFAULT_REPORT_OPTIONS,
+      generatedAt: GENERATED_AT,
+    });
+  }
+
+  const line: DimensionLine = {
+    id: 'c1',
+    x1: 0.1,
+    y1: 0.5,
+    x2: 0.6,
+    y2: 0.5,
+    meters: 3.45,
+    label: null,
+  };
+
+  it('dibuja un SVG con la línea y la medida cuando la foto tiene cotas', () => {
+    const html = renderReportHtml(withSketch([line]), resolver);
+    expect(html).toContain('<svg class="cotas"');
+    expect(html).toContain('viewBox="0 0 1200 900"');
+    expect(html).toContain('3,45 m');
+  });
+
+  it('no dibuja ningún SVG cuando la foto no tiene medidas', () => {
+    const html = renderReportHtml(withSketch([]), resolver);
+    expect(html).not.toContain('<svg class="cotas"');
+  });
+
+  it('marca en el pie de foto que la fotografía lleva medidas', () => {
+    const html = renderReportHtml(withSketch([line]), resolver);
+    expect(html).toContain('foto 1 de 1 · con medidas');
+  });
+
+  it('no dibuja el SVG si no se conocen las dimensiones de la foto', () => {
+    const model = buildReportModel({
+      project: makeProject(),
+      visit: makeVisit(),
+      issues: [makeIssue({ id: 'i1', title: 'Fachada', sortOrder: 0 })],
+      photos: [
+        makePhoto({ id: 'f1', issueId: 'i1', width: null, height: null, sketch: { lines: [line] } }),
+      ],
+      options: DEFAULT_REPORT_OPTIONS,
+      generatedAt: GENERATED_AT,
+    });
+    expect(renderReportHtml(model, resolver)).not.toContain('<svg class="cotas"');
+  });
+
+  it('escapa cualquier valor extremo de la medida sin romper el HTML', () => {
+    const html = renderReportHtml(withSketch([{ ...line, meters: 12.5 }]), resolver);
+    expect(html).toContain('12,50 m');
   });
 });
 
