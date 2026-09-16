@@ -20,6 +20,25 @@ servidores de Expo compilan en macOS, así que no hace falta un Mac).
 
 ---
 
+## Atajo: un solo comando
+
+Todo lo que viene después está automatizado en un script. Es reanudable: si lo vuelves a
+lanzar, salta los pasos ya hechos.
+
+**[EN MAC SERVER]**
+
+```bash
+cd "/Volumes/Crucial X9/Proyectos/boab-tech/obraorden"
+./scripts/subir-a-testflight.sh
+```
+
+Comprueba el entorno, pasa typecheck, lint y pruebas, inicia sesión en Expo, enlaza el
+proyecto, compila y sube. Se detiene y te avisa en los puntos donde tienes que decidir o
+introducir credenciales. El resto de esta guía explica paso a paso lo mismo, por si prefieres
+hacerlo a mano o algo falla.
+
+---
+
 ## 1. Instalar EAS CLI
 
 ```powershell

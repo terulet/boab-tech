@@ -148,6 +148,18 @@ y **no debe confirmarse en Git**.
 Los servidores de Expo compilan en macOS. Es el camino probado y el que documenta
 `DESPLIEGUE.md` paso a paso.
 
+Está automatizado en `scripts/subir-a-testflight.sh`, que es reanudable y se detiene en los
+puntos donde hace falta decidir o introducir credenciales:
+
+**[EN MAC SERVER]**
+
+```bash
+cd "/Volumes/Crucial X9/Proyectos/boab-tech/obraorden"
+./scripts/subir-a-testflight.sh
+```
+
+Equivale a esta secuencia manual:
+
 **[EN MAC SERVER]**
 
 ```bash
