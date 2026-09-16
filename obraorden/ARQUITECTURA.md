@@ -273,6 +273,97 @@ exacto cayó el toque.
 
 ---
 
+## 5-quater. Dictado por voz
+
+**Transcripción real, no solo un aviso.** El teclado de iOS ya trae dictado de serie, así que la
+opción más barata habría sido limitarse a hacer más visible ese hecho. Se descartó a propósito:
+ninguna app puede activar por código el micrófono del teclado del sistema —solo el usuario puede
+tocarlo—, así que un simple botón que «apunte» al teclado no es un botón de dictado de verdad,
+solo enfoca el campo. Puesto a elegir, y ya que el pedido explícito era «un botón de micro» que
+se viera bien, se optó por transcripción real dentro de la aplicación, con el coste que eso
+implica (el punto siguiente).
+
+**Coste asumido: dejar de poder probar en Expo Go.** `expo-speech-recognition` es un módulo
+nativo de verdad (TurboModule, compatible con la New Architecture que ya usa el proyecto —a
+diferencia de alternativas más veteranas como `@react-native-voice/voice`, que fallan en
+silencio bajo la New Architecture por seguir apoyadas en el puente antiguo—), y Expo Go solo
+carga el conjunto fijo de módulos que trae de fábrica. Desde este cambio, probar en un iPhone
+durante el desarrollo exige una compilación de desarrollo propia (`eas build --profile
+development`, perfil añadido a `eas.json`) en vez de Expo Go; el README explica el paso único
+que hace falta. Es el primer punto en toda la aplicación en el que se cruza esa frontera —los
+bloques anteriores (incluido `react-native-svg` del croquis) se mantuvieron siempre dentro de lo
+que Expo Go ya trae— y se ha preferido señalarlo con claridad antes que evitarlo a base de
+recortar el propio botón de dictado.
+
+**Ni más ni menos privado que el dictado del teclado.** `ExpoSpeechRecognitionModule.start()` se
+llama sin forzar `requiresOnDeviceRecognition`: por defecto puede usar el servicio de voz del
+sistema (Siri, Google), tal como ya hace el dictado del propio teclado del móvil. Forzar
+reconocimiento local habría sido más vistoso en el README, pero no es honesto si además falla en
+cuanto el idioma o el dispositivo no tienen el modelo descargado; se prefirió no prometer más
+privacidad de la que hay, e igualar el dictado propio a un mecanismo que el usuario ya usa hoy
+sin pensarlo.
+
+**Un permiso que otro plugin borraba sin querer.** `app.json` ya traía
+`["expo-camera", { "microphonePermission": false, ... }]` de antes de este bloque: con la cámara
+usada solo para fotos, se evitaba a propósito que `expo-camera` añadiera un permiso de
+micrófono que no hacía falta. El valor `false` en ese plugin no significa «no toques esta
+clave»: `applyPermissions` (en `@expo/config-plugins`) la **borra explícitamente** de
+`Info.plist`. El problema es de orden: `expo-speech-recognition` escribe
+`NSMicrophoneUsageDescription` de forma **inmediata**, al evaluarse el plugin, mientras que el
+de `expo-camera` usa un *mod* de `Info.plist` que se aplica **después**, una vez evaluados todos
+los plugins — así que el borrado de `expo-camera` llegaba después y se comía el permiso que
+`expo-speech-recognition` acababa de poner, aunque este estuviera declarado más abajo en la
+lista. Se detectó con `npx expo config --type introspect` (compara el `Info.plist` resuelto sin
+llegar a generar el proyecto nativo), no en tiempo de ejecución: con la clave ausente, iOS
+habría cerrado la aplicación en cuanto intentara pedir el micrófono. La solución fue quitar
+`"microphonePermission": false` de `expo-camera` — ya no hace falta ocultar ese permiso, puesto
+que ahora sí se pide, y de forma legítima.
+
+**Dos módulos, mismo reparto que el resto de la aplicación.** `src/files/voiceDictation.ts`
+pide permiso, arranca y para el reconocimiento, y traduce cada código de error a un mensaje en
+castellano —el mismo papel que ya hace `photoPicker.ts` para la cámara—. `src/state/
+useVoiceDictation.ts` es el hook que engancha los eventos nativos (`start`, `result`, `error`,
+`end`) al estado de React; no decide dónde se muestra el texto ni el error, solo entrega un
+`onFinalResult` y un `onError` a quien lo use, igual que `usePhotoIntake` deja que sea la
+pantalla quien decida cómo avisar de un permiso denegado. `DictationField` es la única pieza que
+sabe de interfaz: envuelve un `Field` multilínea, añade el botón y la vista previa de lo que se
+está diciendo, y decide cómo se une el texto nuevo al que ya hubiera (siempre se **añade**,
+nunca se sustituye, para poder alternar entre teclear y dictar sin perder nada).
+
+**Sin selector de idioma.** El reconocimiento se pide siempre en `es-ES`
+(`DICTATION_LOCALE`): la aplicación entera está en castellano y no hay precedente de
+configuración de idioma en ningún otro sitio, así que añadir un selector aquí habría sido una
+pantalla más para un dato que en la práctica nunca cambia.
+
+**Un mock global para un módulo que Jest no puede cargar.** `expo-speech-recognition` intenta
+resolver un módulo nativo de verdad en cuanto se importa; bajo Jest, sin ningún dispositivo
+detrás, eso rompe con «Cannot find native module» a cualquier pantalla que use
+`DictationField` (`IssueForm`, `VisitForm` y todo lo que las use). Se resolvió igual que ya
+existía para `expo-crypto`: un mock por defecto en `jest.setup.ts`, inofensivo (el
+reconocimiento se declara no disponible), que las pruebas propias del dictado sustituyen por uno
+con `jest.fn()` para poder simular permisos, resultados y errores.
+
+**Una lección de la propia versión de la librería de pruebas.** Al escribir esas pruebas
+apareció un `act()` síncrono que no reflejaba el cambio de estado hasta el siguiente ciclo: en
+la versión de `@testing-library/react-native` que usa el proyecto, `render`, `renderHook`,
+`unmount` y cualquier `act()` que dispare una actualización de estado **hay que esperarlos**
+(`await`), incluso cuando el cambio en sí es síncrono. Un `act(() => emit('start'))` sin `await`
+compilaba y no fallaba con un error claro; simplemente el estado no se actualizaba a tiempo para
+la siguiente aserción. Vale para cualquier prueba futura de un hook de este proyecto, no solo
+para el dictado.
+
+**Lo que no se ha podido comprobar en el entorno de desarrollo.** El botón y el flujo de
+permisos se han verificado en Chromium (aparece, pide permiso, llama a `start()` con las
+opciones correctas), pero una transcripción real no: hasta la propia `webkitSpeechRecognition`
+del navegador, invocada directamente y sin pasar por la aplicación, se queda esperando sin
+emitir ni el evento `start`, porque el entorno de desarrollo no tiene salida de red hacia los
+servidores de reconocimiento de Google. No es un fallo de la aplicación —se comprobó
+precisamente aislando la API del navegador de todo el código propio—, sino la misma clase de
+límite que ya tienen la cámara o la fototeca: solo se puede verificar de verdad en un
+dispositivo.
+
+---
+
 ## 6. Imágenes de demostración
 
 Los datos de ejemplo necesitan fotos y no se ha querido incluir imágenes de terceros. En su
@@ -303,7 +394,7 @@ precisamente para no distribuir marca ajena.
 
 ## 8. Pruebas
 
-180 pruebas en 19 archivos, repartidas en tres niveles:
+208 pruebas en 22 archivos, repartidas en tres niveles:
 
 1. **Dominio** (Node puro, milisegundos): filtros, orden, recuentos, agrupación, fechas,
    escapado, reglas de sugerencia, selección y HTML del informe (incluida la superposición SVG
@@ -314,9 +405,11 @@ precisamente para no distribuir marca ajena.
    transiciones de estado, vocabulario del proyecto, perfil del estudio.
 3. **Componentes y estado** (`@testing-library/react-native`): el formulario de incidencia
    (incluida la confirmación de sugerencias), el formulario del perfil del estudio, el listado
-   de pendientes (filtros, agrupación, resolver), el selector de fecha y la entrada de
-   fotografías —permiso denegado, importación cancelada, fallo de copia y resultado parcial—
-   con la base de datos real detrás.
+   de pendientes (filtros, agrupación, resolver), el selector de fecha, la entrada de
+   fotografías —permiso denegado, importación cancelada, fallo de copia y resultado parcial— y
+   el dictado por voz —permisos, disponibilidad, resultados parciales y finales, cada código de
+   error, y que el botón añada el texto sin sustituir lo ya escrito— con los módulos nativos
+   sustituidos por dobles controlables.
 
 Además, durante el desarrollo se ha ejercitado el recorrido completo en Chromium sobre la
 versión web: bienvenida obligatoria en el primer arranque (con su validación), persistencia
@@ -326,11 +419,14 @@ correo (incluido el mensaje de aviso específico de cada plataforma cuando no es
 croquis se ha probado igual, de extremo a extremo: crearlo desde una hoja en blanco y desde una
 fotografía real de la incidencia, enderezar líneas casi horizontales o verticales, guardar y
 editar una medida tocando la línea, la validación al guardar vacío, y que la superposición SVG
-llegue correcta hasta el HTML del informe y su versión impresa en PDF.
+llegue correcta hasta el HTML del informe y su versión impresa en PDF. Del dictado por voz se ha
+comprobado lo que el propio entorno de desarrollo permite: que el botón aparece bien visible, que
+pide permiso y arranca el reconocimiento con las opciones correctas; la transcripción real solo
+se puede comprobar en un dispositivo (ver 5-quater).
 
 Lo que **no** cubren las pruebas automáticas y solo se puede verificar en un dispositivo:
-cámara, fototeca, permisos del sistema, la conversión real a PDF de `expo-print` y el menú
-nativo para compartir.
+cámara, fototeca, permisos del sistema, la transcripción real del dictado por voz, la conversión
+real a PDF de `expo-print` y el menú nativo para compartir.
 
 ---
 
@@ -340,6 +436,8 @@ nativo para compartir.
   encajaría detrás de la misma interfaz, y las entidades tienen `createdAt`/`updatedAt` para
   resolver conflictos.
 - **IA**: `SuggestionProvider` es asíncrona y declara `usesNetwork`, precisamente para que la
-  interfaz pueda pedir consentimiento explícito antes de usar un proveedor remoto.
+  interfaz pueda pedir consentimiento explícito antes de usar un proveedor remoto. El texto que
+  entrega el dictado por voz llega al mismo campo que el texto tecleado, así que ya se le puede
+  pasar a `suggestFromText` sin ningún cambio.
 - **Esquema**: cualquier campo nuevo entra como migración; los mapeadores toleran filas
   antiguas.

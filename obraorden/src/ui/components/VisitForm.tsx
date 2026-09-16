@@ -5,6 +5,7 @@ import { formatTime, fromDateKey, toDateKey } from '@/domain/dates';
 
 import { spacing } from '../theme';
 import { DateField } from './DateField';
+import { DictationField } from './DictationField';
 import { Field } from './Field';
 
 export interface VisitFormValues {
@@ -77,13 +78,12 @@ export function VisitForm({ values, onChange, namePlaceholder, nameHint }: Visit
         onChangeText={(text) => set('attendees', text)}
         placeholder="Dirección facultativa, jefe de obra…"
       />
-      <Field
+      <DictationField
         label="Condiciones o notas generales"
         value={values.notes}
         onChangeText={(text) => set('notes', text)}
         placeholder="Tiempo, accesos, avance de los trabajos…"
-        multiline
-        hint="Puedes dictar el texto con el micrófono del teclado de iOS."
+        testID="campo-notas-visita"
       />
     </View>
   );

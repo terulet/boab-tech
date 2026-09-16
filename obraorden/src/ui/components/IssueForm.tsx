@@ -17,6 +17,7 @@ import { colors, priorityColor, spacing, statusColor } from '../theme';
 import { Button } from './Button';
 import { Chip } from './Chip';
 import { DateField } from './DateField';
+import { DictationField } from './DictationField';
 import { Field } from './Field';
 import { OptionGroup } from './OptionGroup';
 import { AppText } from './Text';
@@ -209,13 +210,11 @@ export function IssueForm({
         testID="campo-titulo-incidencia"
       />
 
-      <Field
+      <DictationField
         label="Descripción"
         value={values.description}
         onChangeText={(text) => set('description', text)}
         placeholder="Describe lo observado"
-        multiline
-        hint="Puedes dictar el texto con el micrófono del teclado de iOS."
         testID="campo-descripcion-incidencia"
       />
 
@@ -297,13 +296,13 @@ export function IssueForm({
         testID="estado"
       />
 
-      <Field
+      <DictationField
         label="Nota interna"
         value={values.internalNote}
         onChangeText={(text) => set('internalNote', text)}
         placeholder="Solo para ti"
-        multiline
         hint="No se incluye en el informe salvo que lo actives al generarlo."
+        testID="campo-nota-interna"
       />
     </View>
   );

@@ -110,7 +110,8 @@ npm run check
 ```
 
 Encadena `tsc --noEmit`, `eslint .` y `jest`. Resultado esperado: **0 errores de TypeScript,
-0 de lint, 124 pruebas en 14 suites en verde**.
+0 de lint, todas las pruebas en verde** (el número de pruebas ha ido creciendo desde este
+documento; el que importa es el que imprime el propio comando, no una cifra fija aquí).
 
 ### Probar sin compilar nada nativo
 
@@ -118,9 +119,15 @@ Encadena `tsc --noEmit`, `eslint .` y `jest`. Resultado esperado: **0 errores de
 npx expo start
 ```
 
-Se abre con **Expo Go** en el iPhone (misma red wifi). Todos los módulos nativos que usa la app
-están incluidos en Expo Go, así que el recorrido completo funciona. Si la red aísla clientes:
-`npx expo start --tunnel`.
+> **Actualización posterior a este documento:** desde que existe el dictado por voz
+> (`expo-speech-recognition`), **Expo Go ya no basta** — ese módulo no está entre los que Expo Go
+> trae de fábrica. Ver el README (sección «Abrir la aplicación en el iPhone») para el paso
+> único de instalar una compilación de desarrollo propia con `eas build --profile development`.
+> Lo que sigue describía el estado anterior a ese cambio.
+
+Se abría con **Expo Go** en el iPhone (misma red wifi): todos los módulos nativos que usaba la
+app estaban incluidos en Expo Go, así que el recorrido completo funcionaba. Si la red aísla
+clientes: `npx expo start --tunnel`.
 
 Limitación: en Expo Go la app corre dentro del contenedor de Expo Go, con su icono y su
 identificador. Para probar la app **como app real** hace falta TestFlight (§5).
@@ -252,17 +259,23 @@ declara `ios.config.usesNonExemptEncryption: false`.
 | Apple Developer Program | Firma y TestFlight | Sí (99 €/año) |
 | npm registry | Dependencias | Sí |
 
-Módulos nativos que usa (todos oficiales de Expo, incluidos en Expo Go):
-`expo-camera`, `expo-image-picker`, `expo-image-manipulator`, `expo-file-system`,
+Módulos nativos que usa **en la fecha de este documento** (todos oficiales de Expo, incluidos en
+Expo Go): `expo-camera`, `expo-image-picker`, `expo-image-manipulator`, `expo-file-system`,
 `expo-sqlite`, `expo-print`, `expo-sharing`, `expo-crypto`, `expo-router`,
 `expo-splash-screen`, `expo-system-ui`, `react-native-safe-area-context`,
 `react-native-screens`, `react-native-webview`.
 
-Permisos declarados en el `Info.plist` generado (verificado con `expo prebuild`):
-`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`,
+Permisos declarados en el `Info.plist` generado (verificado con `expo prebuild`) **en la fecha
+de este documento**: `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`,
 `NSPhotoLibraryAddUsageDescription`. **No** se declara micrófono: se retiró a propósito porque
 la app no graba audio (el dictado lo hace el teclado de iOS, que no usa el permiso de la app).
 El lector de códigos de barras de `expo-camera` también está desactivado.
+
+> **Actualización posterior:** con el dictado por voz en la propia aplicación se añadieron
+> `expo-speech-recognition`, `expo-dev-client` y `react-native-svg` (del croquis, sección
+> anterior) a la lista de módulos nativos, y sí se declaran ya `NSMicrophoneUsageDescription` y
+> el permiso de reconocimiento de voz — con el propio texto de la app pidiéndolos, no un permiso
+> heredado de la cámara. Contenido de `app.json`, siempre actualizado, en vez de esta lista.
 
 ---
 
@@ -283,7 +296,8 @@ Ninguno bloquea la subida a TestFlight.
 
 ### Verificado y no verificado
 
-Lo comprobado automáticamente: TypeScript, lint, 124 pruebas, el bundle de producción de iOS y
+Lo comprobado automáticamente: TypeScript, lint, la batería de pruebas de Jest (creciente; ver
+la nota de la sección 4), el bundle de producción de iOS y
 la generación del `Info.plist`. El recorrido completo se ejercitó en Chromium sobre la versión
 web (crear proyecto, visita e incidencias, persistencia tras recargar, pendientes, informe con
 fotos incrustadas).

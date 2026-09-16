@@ -119,7 +119,10 @@ justifican el viaje a TestFlight:
    seleccionadas» e importa varias a la vez.
 4. **Importación cancelada**: abre la fototeca y sal sin elegir nada.
 5. **Fotos verticales y horizontales** en el mismo informe: comprueba que no se deforman.
-6. **Dictado**: el micrófono del teclado de iOS en descripción y observaciones finales.
+6. **Dictado por voz**: pulsa el botón de micrófono en descripción, nota interna o notas de la
+   visita, acepta los permisos de micrófono y de reconocimiento de voz la primera vez, habla y
+   comprueba que el texto se añade solo. Prueba también a denegar el permiso a propósito, y a
+   dictar dos veces seguidas para ver que se acumula en vez de sustituir lo anterior.
 7. **Generar el PDF** y abrir el menú nativo para compartir: enviarlo por correo, guardarlo en
    Archivos, imprimirlo.
 8. **Cerrar la app por completo** (deslizar hacia arriba en el selector de apps) y volver a

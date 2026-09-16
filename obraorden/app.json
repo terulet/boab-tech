@@ -40,7 +40,6 @@
         "expo-camera",
         {
           "cameraPermission": "ObraOrden usa la cámara para documentar incidencias durante la visita de obra.",
-          "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": false
         }
@@ -53,6 +52,13 @@
       ],
       "expo-sqlite",
       "expo-mail-composer",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "ObraOrden usa el micrófono para transcribir las notas que dictes.",
+          "speechRecognitionPermission": "ObraOrden usa el reconocimiento de voz para convertir en texto las notas que dictes."
+        }
+      ],
       [
         "expo-splash-screen",
         {
