@@ -51,7 +51,7 @@ Lo que se añade o edita en la página se guarda en el navegador (localStorage).
 
 | Fuente | Acceso | Uso en la herramienta |
 |---|---|---|
-| Web de la agencia colaboradora | Catálogo público, sin robots.txt. Su aviso legal prohíbe reproducir, distribuir o transformar los contenidos sin autorización. | Solo lectura para uso interno, despacio y sin publicar nada. Para usar sus fotos o textos en una landing pública hace falta su permiso. |
+| Web de la agencia colaboradora | Catálogo público, sin robots.txt. Su aviso legal prohíbe reproducir, distribuir o transformar los contenidos sin autorización. | Lectura automática y despacio. Contamos con su autorización para usar sus fotos y textos, también en landings. |
 | Idealista | API oficial con credenciales y cuota limitada. Sus condiciones prohíben extraer el portal con robots. | Recolector automático vía API. |
 | Fotocasa, Habitaclia, Milanuncios (Adevinta) y pisos.com | Sin API pública. Las condiciones prohíben la extracción automática. | Enlaces de búsqueda y alta manual. |
 | Wallapop | Sin API pública para inmuebles. | Enlaces de búsqueda y alta manual. |
