@@ -8,6 +8,7 @@
 
   const I18N = {
     es: {
+      fotos_aviso: "Recorrido hecho solo con las fotos reales del inmueble, sin añadir nada; el movimiento de cámara es simulado.",
       ia_aviso: "Recorrido animado con IA a partir de las fotos reales del inmueble; los movimientos de cámara son recreados.",
       cine_edit: 'Elegir fotos',
       cine_hint: 'Desliza: el scroll es la cámara',
@@ -44,6 +45,7 @@
       foto_relleno: 'Foto de ejemplo', llamar: 'Llamar', mes: '/mes',
     },
     ca: {
+      fotos_aviso: "Recorregut fet només amb les fotos reals de l'immoble, sense afegir-hi res; el moviment de càmera és simulat.",
       ia_aviso: "Recorregut animat amb IA a partir de les fotos reals de l'immoble; els moviments de càmera són recreats.",
       cine_edit: 'Triar fotos',
       cine_hint: 'Llisca: el scroll és la càmera',
@@ -80,6 +82,7 @@
       foto_relleno: 'Foto d\'exemple', llamar: 'Trucar', mes: '/mes',
     },
     en: {
+      fotos_aviso: "Tour made only from the property's real photos, with nothing added; the camera movement is simulated.",
       ia_aviso: "Tour animated with AI from the property's real photos; camera movements are recreated.",
       cine_edit: 'Choose photos',
       cine_hint: 'Scroll: you are the camera',
@@ -116,6 +119,7 @@
       foto_relleno: 'Sample photo', llamar: 'Call', mes: '/month',
     },
     fr: {
+      fotos_aviso: "Visite réalisée uniquement avec les photos réelles du bien, sans rien ajouter ; le mouvement de caméra est simulé.",
       ia_aviso: "Visite animée par IA à partir des photos réelles du bien ; les mouvements de caméra sont recréés.",
       cine_edit: 'Choisir les photos',
       cine_hint: 'Faites défiler : le scroll est la caméra',
@@ -448,7 +452,7 @@
     const vr = D.video_recorrido;
     if (vr && vr.src && !reduce) {
       const vsrc = innerWidth < 900 && vr.src_movil ? vr.src_movil : vr.src;
-      $('#cine-ia').textContent = T('ia_aviso'); $('#cine-ia').hidden = false;
+      $('#cine-ia').textContent = T(vr.aviso === 'fotos' ? 'fotos_aviso' : 'ia_aviso'); $('#cine-ia').hidden = false;
       const v = el('video', { class: 'cine-video', muted: '', playsinline: '', preload: 'auto', poster: vr.poster || '' });
       v.muted = true; v.playsInline = true;
       frames.appendChild(v);
@@ -501,7 +505,7 @@
       if (j === n - 1 && l >= 0.25) { to = 1; ty = 0; }
       sc.tx.style.opacity = to.toFixed(3);
       sc.tx.style.transform = `translate3d(0,${ty.toFixed(1)}px,0)`;
-      if (l >= -0.1) active = j;
+      if (l >= (CINE.video ? 0.1 : -0.1)) active = j;
     });
     CINE.scenes.forEach((sc, j) => sc.li.classList.toggle('on', j === active));
     $('#cine-chapter').textContent = `${String(active + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
