@@ -225,6 +225,7 @@
   function mediaFor(f, i) {
     if (f.src) {
       const img = el('img', { src: f.src, alt: tx(f.titulo), loading: i ? 'lazy' : 'eager', referrerpolicy: 'no-referrer' });
+      if (f.src_m) { img.srcset = `${f.src_m} 900w, ${f.src} 2400w`; img.sizes = '100vw'; }
       img.addEventListener('error', () => { const ph = mediaFor({ ...f, src: '' }, i); if (img.classList.contains('on')) ph.classList.add('on'); img.replaceWith(ph); }, { once: true });
       return img;
     }
@@ -301,21 +302,57 @@
     const stats = [[d.superficie_construida, 'm2'], [d.dormitorios, 'habs'], [d.banos, 'banos'], [d.parcela, 'parcela']].filter(s => s[0]);
     $('#hero-stats').innerHTML = stats.map(([v, k]) => `<li><b>${num(v)}</b>${esc(T(k))}</li>`).join('');
     const hm = $('#hero-media'); hm.innerHTML = '';
-    (D.fotos || []).slice(0, 4).forEach((f, i) => { const m = mediaFor(f, i); if (!i) m.classList.add('on'); hm.appendChild(m); });
+    const portada = (D.portada || [0, 1, 2, 3]).map(i => (D.fotos || [])[i]).filter(Boolean);
+    portada.forEach((f, i) => { const m = mediaFor(f, i); if (!i) m.classList.add('on'); hm.appendChild(m); });
     if ((D.fotos || []).slice(0, 4).some(f => !f.src)) hm.insertAdjacentHTML('beforeend', `<span class="ph-badge hero-badge">${esc(T('foto_relleno'))}</span>`);
 
     // Destacados
-    $('#destacados').innerHTML = (D.destacados || []).map((h, i) =>
-      `<div class="highlight reveal" style="transition-delay:${i * 90}ms"><div class="ico">${icon(h.icono)}</div><p>${esc(tx(h.texto))}</p></div>`).join('');
+    const conFoto = (D.destacados || []).some(h => h.foto != null && (D.fotos || [])[h.foto]);
+    $('#destacados').classList.toggle('photo-cards', conFoto);
+    $('#destacados').innerHTML = (D.destacados || []).map((h, i) => conFoto
+      ? `<figure class="highlight hl-photo reveal" style="transition-delay:${i * 90}ms" data-foto="${h.foto}"><div class="hl-media"></div><figcaption><span class="hl-n">${String(i + 1).padStart(2, '0')}</span><p>${richT(tx(h.texto))}</p>${h.detalle ? `<small>${esc(tx(h.detalle))}</small>` : ''}</figcaption></figure>`
+      : `<div class="highlight reveal" style="transition-delay:${i * 90}ms"><div class="ico">${icon(h.icono)}</div><p>${esc(tx(h.texto))}</p></div>`).join('');
+    if (conFoto) document.querySelectorAll('.hl-photo').forEach(n => { const f = D.fotos[+n.dataset.foto]; if (f) n.querySelector('.hl-media').appendChild(mediaFor(f, 400)); });
+
+    // Manifiesto
+    const ml = D.manifiesto || [];
+    $('#manifiesto').hidden = !ml.length;
+    $('#manifiesto-lineas').innerHTML = ml.map(l => `<p class="mf-line">${richT(tx(l))}</p>`).join('');
+
+    // Momentos: fotos a pantalla completa con una frase, intercaladas entre secciones
+    document.querySelectorAll('.momento').forEach(n => n.remove());
+    (D.momentos || []).forEach(m => {
+      const f = (D.fotos || [])[m.foto], after = document.getElementById(m.despues);
+      if (!f || !after) return;
+      const sec = el('section', { class: 'momento' });
+      const box = el('div', { class: 'momento-media' }); box.appendChild(mediaFor(f, 500)); sec.appendChild(box);
+      sec.insertAdjacentHTML('beforeend', `<div class="momento-shade"></div><div class="wrap momento-txt">${m.eyebrow ? `<p class="eyebrow light reveal">${esc(tx(m.eyebrow))}</p>` : ''}<h2 class="reveal">${richT(tx(m.texto))}</h2></div>`);
+      after.after(sec);
+    });
+
+    // Banda de visita
+    const cv = D.cta_visita;
+    $('#cta-visita').hidden = !cv;
+    if (cv) {
+      const cm = $('#cta-media'); cm.innerHTML = ''; const cf = (D.fotos || [])[cv.foto]; if (cf) cm.appendChild(mediaFor(cf, 600));
+      $('#cta-eyebrow').textContent = tx(cv.eyebrow || '');
+      $('#cta-titulo').innerHTML = richT(tx(cv.titulo || ''));
+      $('#cta-lead').textContent = tx(cv.lead || '');
+      $('#cta-video').textContent = tx(cv.video || '');
+      $('#cta-video').hidden = !cv.video;
+      $('#cta-video').href = waLink(tx(cv.video_msg || cv.video || '').replace('{ref}', D.referencia));
+      $('#cta-pasos').innerHTML = (cv.pasos || []).map((p, i) => `<li><b>${String(i + 1).padStart(2, '0')}</b><span>${esc(tx(p))}</span></li>`).join('');
+    }
 
     // Galería
     const fotos = D.fotos || [], grid = $('#galeria-grid'); grid.innerHTML = '';
     const visibles = Math.min(fotos.length, 5);
-    fotos.slice(0, visibles).forEach((f, i) => {
+    const orden = (D.galeria_orden || fotos.map((_, i) => i)).filter(i => fotos[i]);
+    orden.slice(0, visibles).map(i => [fotos[i], i]).forEach(([f, i], k) => {
       const b = el('button', { type: 'button', class: 'g reveal', 'aria-label': tx(f.titulo) });
       b.appendChild(mediaFor(f, i));
       b.insertAdjacentHTML('beforeend', `${f.src ? '' : `<span class="ph-badge">${esc(T('foto_relleno'))}</span>`}<figcaption>${esc(tx(f.titulo))}</figcaption>`);
-      if (i === visibles - 1 && fotos.length > visibles) b.insertAdjacentHTML('beforeend', `<span class="more">+${fotos.length - visibles}</span>`);
+      if (k === visibles - 1 && fotos.length > visibles) b.insertAdjacentHTML('beforeend', `<span class="more">+${fotos.length - visibles}</span>`);
       b.addEventListener('click', () => openLB(i));
       grid.appendChild(b);
     });
@@ -368,6 +405,7 @@
     if (!m) { m = el('meta', og ? { property: name } : { name }); document.head.appendChild(m); }
     m.setAttribute('content', content);
   }
+  function richT(v) { return esc(v || '').replace(/\*([^*]+)\*/g, '<em>$1</em>'); }
   function waLink(text) { return `https://wa.me/${(D.agente || {}).whatsapp || ''}?text=${encodeURIComponent(text)}`; }
 
   /* ---------- Entorno: radar ---------- */
