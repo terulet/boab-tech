@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#231f20">
+  <meta name="robots" content="noindex">
+  <title>Procasa · Inmueble</title>
+  <meta name="description" content="Ficha de inmueble Procasa">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Procasa · Inmueble">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body>
+  <div id="aviso-ejemplo" class="demo-banner" hidden></div>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#inicio" aria-label="Procasa"><img src="../assets/logo.png" alt="Procasa"></a>
+    <nav class="topnav" aria-label="Secciones">
+      <a href="#galeria" data-t="nav_galeria"></a>
+      <a href="#vivienda" data-t="nav_vivienda"></a>
+      <a href="#entorno" data-t="nav_entorno"></a>
+      <a href="#numeros" data-t="nav_numeros"></a>
+    </nav>
+    <div class="top-actions">
+      <div class="langs" role="group" aria-label="Idioma">
+        <button type="button" data-lang="es">ES</button>
+        <button type="button" data-lang="ca">CA</button>
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="fr">FR</button>
+      </div>
+      <a class="btn btn-small btn-orange" href="#contacto" data-t="cta_visita"></a>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- HERO -->
+    <section class="hero" id="inicio">
+      <div class="hero-media" id="hero-media"></div>
+      <div class="hero-shade"></div>
+      <div class="hero-content">
+        <p class="eyebrow light" id="hero-eyebrow"></p>
+        <h1 id="hero-titulo"></h1>
+        <p class="hero-sub" id="hero-sub"></p>
+        <div class="hero-bottom">
+          <div class="price-tag">
+            <span data-t="precio"></span>
+            <strong id="hero-precio"></strong>
+          </div>
+          <ul class="hero-stats" id="hero-stats"></ul>
+        </div>
+        <div class="hero-ctas">
+          <a class="btn btn-orange" href="#contacto" data-t="cta_visita"></a>
+          <a class="btn btn-glass" id="hero-whatsapp" target="_blank" rel="noopener">WhatsApp</a>
+          <button class="btn btn-glass" type="button" id="btn-compartir" data-t="compartir"></button>
+        </div>
+      </div>
+      <a class="scroll-hint" href="#enamorar" aria-label="Bajar"><span></span></a>
+    </section>
+
+    <!-- POR QUÉ TE VAS A ENAMORAR -->
+    <section class="section" id="enamorar">
+      <div class="wrap">
+        <p class="eyebrow reveal" data-t="enamorar_eyebrow"></p>
+        <h2 class="reveal" data-t="enamorar_titulo"></h2>
+        <div class="highlights" id="destacados"></div>
+      </div>
+    </section>
+
+    <!-- GALERÍA -->
+    <section class="section section-dark" id="galeria">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow light reveal" data-t="galeria_eyebrow"></p>
+            <h2 class="reveal" data-t="galeria_titulo"></h2>
+          </div>
+          <button class="btn btn-glass" type="button" id="btn-ver-todas"></button>
+        </div>
+        <div class="gallery" id="galeria-grid"></div>
+        <div class="media-extra" id="media-extra" hidden></div>
+      </div>
+    </section>
+
+    <!-- LA VIVIENDA -->
+    <section class="section" id="vivienda">
+      <div class="wrap two-col">
+        <div>
+          <p class="eyebrow reveal" data-t="vivienda_eyebrow"></p>
+          <h2 class="reveal" data-t="vivienda_titulo"></h2>
+          <div class="story reveal" id="descripcion"></div>
+          <h3 class="mini-title" data-t="caracteristicas"></h3>
+          <ul class="features" id="caracteristicas"></ul>
+        </div>
+        <aside class="facts-card reveal">
+          <h3 data-t="datos_clave"></h3>
+          <dl class="facts" id="datos-clave"></dl>
+          <div class="energy">
+            <span class="energy-label" data-t="cert_energetico"></span>
+            <div class="energy-scale" id="energia"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ENTORNO -->
+    <section class="section section-sand" id="entorno">
+      <div class="wrap">
+        <p class="eyebrow reveal" data-t="entorno_eyebrow"></p>
+        <h2 class="reveal" id="entorno-titulo"></h2>
+        <div class="entorno-grid">
+          <div class="radar-card reveal">
+            <svg id="radar" viewBox="-110 0 820 600" role="img"></svg>
+            <p class="radar-note" data-t="radar_nota"></p>
+          </div>
+          <div>
+            <ul class="poi-list" id="poi-list"></ul>
+            <a class="btn btn-dark" id="btn-mapa" target="_blank" rel="noopener" data-t="ver_mapa"></a>
+            <p class="small-note" id="nota-ubicacion"></p>
+          </div>
+        </div>
+        <div class="day" id="un-dia" hidden>
+          <h3 class="reveal" id="un-dia-titulo"></h3>
+          <ol class="timeline" id="timeline"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- NÚMEROS -->
+    <section class="section" id="numeros">
+      <div class="wrap two-col">
+        <div>
+          <p class="eyebrow reveal" data-t="numeros_eyebrow"></p>
+          <h2 class="reveal" data-t="numeros_titulo"></h2>
+          <p class="lead reveal" data-t="numeros_lead"></p>
+          <div class="calc">
+            <label><span data-t="calc_entrada"></span> <output id="out-entrada"></output>
+              <input type="range" id="in-entrada" min="10" max="60" step="5"></label>
+            <label><span data-t="calc_anos"></span> <output id="out-anos"></output>
+              <input type="range" id="in-anos" min="10" max="35" step="1"></label>
+            <label><span data-t="calc_interes"></span> <output id="out-interes"></output>
+              <input type="range" id="in-interes" min="1" max="6" step="0.1"></label>
+          </div>
+        </div>
+        <aside class="calc-result reveal">
+          <span data-t="calc_cuota"></span>
+          <strong id="cuota"></strong>
+          <dl class="calc-lines" id="calc-lines"></dl>
+          <p class="small-note" data-t="calc_aviso"></p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- CONTACTO -->
+    <section class="section section-dark" id="contacto">
+      <div class="wrap two-col">
+        <div>
+          <p class="eyebrow light reveal" data-t="contacto_eyebrow"></p>
+          <h2 class="reveal" data-t="contacto_titulo"></h2>
+          <p class="lead light reveal" data-t="contacto_lead"></p>
+          <div class="agent" id="agente"></div>
+        </div>
+        <form class="contact-form" id="form-contacto" novalidate>
+          <label><span data-t="f_nombre"></span><input name="nombre" required autocomplete="name"></label>
+          <label><span data-t="f_telefono"></span><input name="telefono" type="tel" required autocomplete="tel"></label>
+          <label><span data-t="f_cuando"></span>
+            <select name="cuando" id="f-cuando"></select></label>
+          <label><span data-t="f_mensaje"></span><textarea name="mensaje" rows="3"></textarea></label>
+          <label class="check"><input type="checkbox" name="privacidad" required><span data-t="f_privacidad"></span></label>
+          <div class="form-actions">
+            <button class="btn btn-orange" type="submit" data-via="whatsapp" data-t="f_enviar_wa"></button>
+            <button class="btn btn-glass" type="submit" data-via="email" data-t="f_enviar_email"></button>
+          </div>
+          <p class="form-error" id="form-error" hidden></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <img src="../assets/logo.png" alt="Procasa">
+    <p id="footer-ref"></p>
+    <p class="small-note" data-t="footer_aviso"></p>
+  </footer>
+
+  <!-- Barra fija móvil -->
+  <div class="sticky-cta" id="sticky-cta">
+    <div><small id="sticky-ref"></small><strong id="sticky-precio"></strong></div>
+    <a class="btn btn-orange" href="#contacto" data-t="cta_visita_corto"></a>
+  </div>
+
+  <!-- Visor de fotos -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true">
+    <button class="lb-close" type="button" aria-label="Cerrar">×</button>
+    <button class="lb-prev" type="button" aria-label="Anterior">‹</button>
+    <figure><div class="lb-media" id="lb-media"></div><figcaption id="lb-caption"></figcaption></figure>
+    <button class="lb-next" type="button" aria-label="Siguiente">›</button>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="landing.js"></script>
+</body>
+</html>
