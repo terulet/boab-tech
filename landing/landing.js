@@ -448,7 +448,7 @@
       return { fr, tx: tx_, li, c };
     });
     // Vídeo del recorrido (opcional): un clip por capítulo, encadenados; el scroll lo reproduce
-    CINE.video = null;
+    CINE.video = null; CINE.tiempos = (D.video_recorrido && D.video_recorrido.tiempos) || null;
     const vr = D.video_recorrido;
     if (vr && vr.src && !reduce) {
       const vsrc = innerWidth < 900 && vr.src_movil ? vr.src_movil : vr.src;
@@ -477,7 +477,16 @@
     CINE.target = Math.min(1, Math.max(0, -r.top / Math.max(1, run)));
     const now = performance.now(), dt = Math.min(100, now - (CINE.t || now)); CINE.t = now;
     CINE.p += (CINE.target - CINE.p) * (force === true ? 1 : 1 - Math.exp(-dt / 120));
-    const n = CINE.scenes.length, s = CINE.p * (CINE.video ? n : n - 0.15);
+    const n = CINE.scenes.length;
+    let s = CINE.p * (CINE.video ? n : n - 0.15);
+    // Si el vídeo trae los segundos en que empieza cada capítulo, los rótulos siguen al vídeo
+    const T = CINE.tiempos;
+    if (CINE.video && CINE.video.duration && T && T.length === n) {
+      const t = CINE.p * CINE.video.duration; let j = 0;
+      while (j < n - 1 && t >= T[j + 1]) j++;
+      const end = j < n - 1 ? T[j + 1] : CINE.video.duration;
+      s = j + Math.min(1, (t - T[j]) / Math.max(0.1, end - T[j]));
+    }
     if (CINE.video && CINE.video.duration) {
       const want = Math.min(CINE.video.duration - 0.05, CINE.p * CINE.video.duration);
       if (Math.abs(CINE.video.currentTime - want) > 0.03 && !CINE.video.seeking) CINE.video.currentTime = want;
