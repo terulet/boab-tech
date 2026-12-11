@@ -412,13 +412,13 @@
     form.poblacion.innerHTML = '';
     towns.forEach(t => form.poblacion.add(new Option(t.nombre, t.id)));
   }
-  function openEdit(it) {
+  function openEdit(it, prefill = {}) {
     fillTownSelect();
     editing = it || null;
     form.reset();
     $('#edit-title').textContent = it ? 'Editar inmueble' : 'Añadir inmueble';
     $('#btn-borrar').hidden = !it;
-    const d = it || { estado: 'nuevo', poblacion: [...selTowns][0] || towns[0].id, tipo: 'piso' };
+    const d = it || { estado: 'nuevo', poblacion: [...selTowns][0] || towns[0].id, tipo: 'piso', ...prefill };
     for (const el of form.elements) {
       if (!el.name || !(el.name in d)) continue;
       el.value = el.name === 'fotos' ? (d.fotos || []).join('\n') : (d[el.name] ?? '');
@@ -460,6 +460,47 @@
     delete store[editing.id]; deleted.add(editing.id); persist();
     dlg.close(); toast('Inmueble borrado'); render();
   };
+
+  // ---------- botón de captura (bookmarklet) ----------
+  // Se ejecuta en la página del anuncio que el usuario tiene abierta y abre el
+  // buscador con los datos en el hash (#add=...). No sale nada hacia terceros.
+  function bookmarkletCode() {
+    const base = location.href.split('#')[0];
+    const src = `(()=>{const B=${JSON.stringify(base)};const t=document.body.innerText||'';
+const g=s=>(document.querySelector('meta[property="'+s+'"],meta[name="'+s+'"]')||{}).content||'';
+const m=r=>(t.match(r)||[])[1]||'';
+const d={url:location.href.split('#')[0],titulo:(g('og:title')||document.title).slice(0,160),
+fotos:[g('og:image')].filter(Boolean),precio:m(/(\\d{1,3}(?:[.\\s\\u00a0]\\d{3})+|\\d{4,7})\\s?\\u20ac/),
+m2:m(/(\\d{2,5}(?:[.,]\\d+)?)\\s?m(?:\\u00b2|2)(?![a-z])/i),habitaciones:m(/(\\d{1,2})\\s?(?:hab|dorm)/i),
+banos:m(/(\\d{1,2})\\s?ba\\u00f1o/i),descripcion:(g('og:description')||g('description')).slice(0,600),
+particular:/\\bparticular\\b/i.test(t)?1:0};
+window.open(B+'#add='+encodeURIComponent(JSON.stringify(d)),'procasa-buscador');})()`;
+    return 'javascript:' + encodeURIComponent(src.replace(/\n/g, ''));
+  }
+  function townInText(text) {
+    const n = ` ${norm(text)} `;
+    return [...towns].sort((a, b) => b.nombre.length - a.nombre.length).find(t => n.includes(` ${norm(t.nombre)} `));
+  }
+  function handleHash() {
+    if (!location.hash.startsWith('#add=')) return;
+    let d;
+    try { d = JSON.parse(decodeURIComponent(location.hash.slice(5))); } catch { return; }
+    history.replaceState(null, '', location.pathname + location.search);
+    if (dlg.open) dlg.close();
+    const town = townInText(`${d.titulo} ${d.descripcion}`);
+    const tipo = detectTipo('', `${d.titulo} ${d.descripcion}`);
+    const prev = Object.values(store).find(i => i.url && i.url === d.url);
+    if (prev) { toast('Este anuncio ya estaba guardado: lo abro para editarlo'); return openEdit(prev); }
+    openEdit(null, {
+      url: d.url, titulo: d.titulo, fotos: d.fotos || [], descripcion: d.descripcion,
+      precio: num(d.precio), m2: num(d.m2), habitaciones: num(d.habitaciones), banos: num(d.banos),
+      tipo: tipo === 'otro' ? 'piso' : tipo, poblacion: town ? town.id : ([...selTowns][0] || towns[0].id),
+      tipo_anunciante: d.particular ? 'particular' : '', fuente: detectFuente(d.url),
+    });
+    toast(town ? 'Revisa los datos y pulsa Guardar' : 'No he reconocido la población: elígela antes de guardar');
+  }
+  window.addEventListener('hashchange', handleHash);
+  $('#copy-bm').onclick = async () => { try { await navigator.clipboard.writeText(bookmarkletCode()); toast('Código copiado'); } catch { toast('No se ha podido copiar'); } };
 
   // ---------- importar / exportar ----------
   function parseCSV(text) {
@@ -516,6 +557,9 @@
       const el = allItems().filter(i => i.estado === 'elegido').map(i => ({ ...i, poblacion_nombre: townById(i.poblacion)?.nombre || i.poblacion }));
       if (!el.length) return toast('Marca primero algún inmueble con ★ Elegir para landing');
       download(`elegidos-landing-${today}.json`, JSON.stringify(el, null, 2), 'application/json');
+    } else if (kind === 'captura') {
+      $('#bookmarklet').href = bookmarkletCode();
+      $('#dlg-captura').showModal();
     } else if (kind === 'demo') {
       for (const it of makeDemo()) store[it.id] = it;
       persist(); toast('Ejemplos ficticios cargados (marcados como EJEMPLO)'); render({ fit: true });
@@ -575,5 +619,5 @@
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 3200); }
 
   render();
-  loadFile().then(() => render({ fit: true }));
+  loadFile().then(() => { render({ fit: true }); handleHash(); });
 })();

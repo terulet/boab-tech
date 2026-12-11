@@ -34,7 +34,8 @@ Lo que se añade o edita en la página se guarda en el navegador (localStorage).
    python3 collector/recolectar.py csv mi_listado.csv --fuente "MLS"
    ```
    También se puede importar directamente desde la página con *Importar CSV/JSON*.
-3. **A mano:** *Buscar en portales* → abrir el anuncio → *+ Añadir inmueble* y pegar el enlace. La fuente se detecta sola.
+3. **Botón de captura (sin API, empieza ya):** *Exportar → Botón de captura* y arrastra **+ Procasa** a la barra de marcadores. Con un anuncio abierto en cualquier portal, púlsalo: se abre el buscador con el enlace, título, foto, precio, m², habitaciones, baños, población y «particular» ya rellenados. Solo lee la página que tú tienes abierta y cuando tú lo pulsas.
+4. **A mano:** *Buscar en portales* → abrir el anuncio → *+ Añadir inmueble* y pegar el enlace. La fuente se detecta sola.
 
 ## Fuentes y condiciones de uso (revisión inicial, no es asesoramiento jurídico)
 

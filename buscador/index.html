@@ -32,6 +32,8 @@
           <button data-export="json">Listado filtrado (JSON)</button>
           <button data-export="elegidos">Elegidos para landing (JSON)</button>
           <hr>
+          <button data-export="captura">Botón de captura para el navegador</button>
+          <hr>
           <button data-export="demo">Cargar ejemplos ficticios</button>
           <button data-export="borrar-demo">Quitar ejemplos ficticios</button>
         </div>
@@ -101,8 +103,23 @@
   <!-- Panel de fuentes -->
   <dialog id="dlg-fuentes" class="dlg">
     <form method="dialog" class="dlg-head"><h2>Buscar en portales</h2><button class="ghost small">Cerrar</button></form>
-    <p class="hint">Cada enlace abre la búsqueda en tu navegador. Cuando encuentres un inmueble interesante, añádelo con <b>+ Añadir inmueble</b> (pegando el enlace) o importa un CSV. La herramienta no descarga datos de estos portales: sus condiciones de uso no lo permiten.</p>
+    <p class="hint">Cada enlace abre la búsqueda en tu navegador. Cuando encuentres un inmueble interesante, guárdalo con el <b>botón de captura</b> (menú Exportar → Botón de captura), con <b>+ Añadir inmueble</b> pegando el enlace, o importa un CSV. La herramienta no descarga datos de estos portales: sus condiciones de uso no lo permiten.</p>
     <div id="fuentes-body"></div>
+  </dialog>
+
+  <!-- Botón de captura -->
+  <dialog id="dlg-captura" class="dlg">
+    <form method="dialog" class="dlg-head"><h2>Botón de captura</h2><button class="ghost small">Cerrar</button></form>
+    <div class="capt">
+      <p>Guarda un anuncio en el buscador con un clic mientras navegas por Idealista, Fotocasa, Habitaclia o cualquier otra web.</p>
+      <ol>
+        <li>Muestra la barra de marcadores del navegador (Ctrl/Cmd + Mayús + B).</li>
+        <li>Arrastra este botón a la barra: <a id="bookmarklet" class="bm" href="#">+ Procasa</a></li>
+        <li>Abre un anuncio y pulsa <b>+ Procasa</b>. Se abre el buscador con el formulario ya rellenado (enlace, título, foto, precio, m², habitaciones y población). Revisa los datos y pulsa Guardar.</li>
+      </ol>
+      <p class="hint">El botón solo lee el anuncio que tienes abierto, cuando tú lo pulsas: es lo mismo que copiar y pegar, pero más rápido. No recorre el portal ni descarga nada por su cuenta. Si un dato no se detecta, rellénalo a mano.</p>
+      <p class="hint">En el móvil: guarda cualquier página como marcador, edítalo y pega como dirección el código que se copia con este botón: <button type="button" id="copy-bm" class="ghost small">Copiar código</button></p>
+    </div>
   </dialog>
 
   <!-- Alta / edición -->
