@@ -8,7 +8,7 @@
 
   const I18N = {
     es: {
-      ia_aviso: "Recorrido recreado con IA a partir de las fotos reales: algunos detalles, como la fachada, son aproximados.",
+      ia_aviso: "Recorrido animado con IA a partir de las fotos reales del inmueble; los movimientos de cámara son recreados.",
       cine_edit: 'Elegir fotos',
       cine_hint: 'Desliza: el scroll es la cámara',
       fly_hint: 'Desliza para recorrerla', fly_end: "Ven a verla en persona",
@@ -44,7 +44,7 @@
       foto_relleno: 'Foto de ejemplo', llamar: 'Llamar', mes: '/mes',
     },
     ca: {
-      ia_aviso: "Recorregut recreat amb IA a partir de les fotos reals: alguns detalls, com la façana, són aproximats.",
+      ia_aviso: "Recorregut animat amb IA a partir de les fotos reals de l'immoble; els moviments de càmera són recreats.",
       cine_edit: 'Triar fotos',
       cine_hint: 'Llisca: el scroll és la càmera',
       fly_hint: 'Llisca per recórrer-la', fly_end: "Vine a veure-la en persona",
@@ -80,7 +80,7 @@
       foto_relleno: 'Foto d\'exemple', llamar: 'Trucar', mes: '/mes',
     },
     en: {
-      ia_aviso: "Tour recreated with AI from the real photos: some details, such as the façade, are approximate.",
+      ia_aviso: "Tour animated with AI from the property's real photos; camera movements are recreated.",
       cine_edit: 'Choose photos',
       cine_hint: 'Scroll: you are the camera',
       fly_hint: 'Scroll to walk through it', fly_end: "Come and see it in person",
@@ -116,7 +116,7 @@
       foto_relleno: 'Sample photo', llamar: 'Call', mes: '/month',
     },
     fr: {
-      ia_aviso: "Visite recréée par IA à partir des photos réelles : certains détails, comme la façade, sont approximatifs.",
+      ia_aviso: "Visite animée par IA à partir des photos réelles du bien ; les mouvements de caméra sont recréés.",
       cine_edit: 'Choisir les photos',
       cine_hint: 'Faites défiler : le scroll est la caméra',
       fly_hint: 'Faites défiler pour la visiter', fly_end: "Venez la découvrir en vrai",
