@@ -203,7 +203,11 @@
       <ellipse cx="${x + 760 * k}" cy="${y + 120 * k}" rx="${90 * k}" ry="${70 * k}" fill="#3e5a3a"/>${w(752, 150, 16, 120)} fill="#5b4736"/>`;
   }
   function mediaFor(f, i) {
-    if (f.src) { const img = el('img', { src: f.src, alt: tx(f.titulo), loading: i ? 'lazy' : 'eager' }); return img; }
+    if (f.src) {
+      const img = el('img', { src: f.src, alt: tx(f.titulo), loading: i ? 'lazy' : 'eager', referrerpolicy: 'no-referrer' });
+      img.addEventListener('error', () => { const ph = mediaFor({ ...f, src: '' }, i); if (img.classList.contains('on')) ph.classList.add('on'); img.replaceWith(ph); }, { once: true });
+      return img;
+    }
     const tmp = document.createElement('div'); tmp.innerHTML = sceneSVG(f.escena || 'mar', tx(f.titulo), i);
     const svg = tmp.firstElementChild; svg.classList.add('ph'); return svg;
   }

@@ -6,7 +6,22 @@ Página de presentación de un inmueble para enviar a compradores. Funciona sin 
 - Idiomas: ES, CA, EN y FR. Se elige solo según el navegador del visitante, o con `?lang=`.
 - Secciones: portada con precio y datos, "por qué te vas a enamorar", galería con visor, vídeo y tour 360 (si hay URL), la vivienda y datos clave con certificado energético, entorno con distancias y tiempos, "un día aquí", calculadora de cuota y coste total (ITP por tramos de Catalunya), contacto por WhatsApp o email.
 
-## Rellenarla con un inmueble del listado
+## Generarla desde el buscador (recomendado)
+
+1. En el buscador, marca los inmuebles con ★ *Elegir para landing* y usa *Exportar → Elegidos para landing (JSON)*. También vale el listado completo indicando `--id` o `--ref`.
+2. Ejecuta:
+   ```bash
+   python3 landing/generar.py elegidos-landing-AAAA-MM-DD.json --agente "Tu nombre" --telefono +34600000000 --email tu@correo.com
+   ```
+3. Abre `landing/?inmueble=<id>` (el script te da la dirección exacta).
+
+El generador rellena título y tipo en los 4 idiomas, datos, fotos, descripción (en español, con mayúsculas corregidas y cortada en la última frase completa), equipamiento y destacados detectados en el texto, distancia a la playa y un entorno con puntos de cada población (más Figueres, el AVE, la frontera, Perpiñán, el aeropuerto y Barcelona). Redondea las coordenadas a unos 100 m y quita las frases que nombran a la agencia de origen.
+
+Después conviene repasar el archivo y añadir a mano la traducción de la descripción (`"fr"`, `"en"`, `"ca"`), un título con más gancho y, si los hay, vídeo y tour 360.
+
+Los archivos generados (`landing/inmuebles/*.js`, salvo el ejemplo) **no se suben a GitHub** porque llevan fotos y textos de terceros y el repositorio es público.
+
+## Rellenarla a mano
 
 1. Copia `inmuebles/ejemplo-roses.js` como `inmuebles/<id>.js`.
 2. Pon `"ejemplo": false` y rellena los campos. Los textos pueden ser un texto simple o `{ "es": …, "fr": … }`; si falta un idioma se usa el español.
