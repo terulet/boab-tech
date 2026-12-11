@@ -1,4 +1,4 @@
-/* Buscador de inmuebles · Procasa
+/* Buscador de inmuebles
  * Todo funciona en el navegador. Los datos vienen de:
  *   1. data/inmuebles.json (lo genera collector/recolectar.py)
  *   2. lo que el usuario añade o importa aquí (se guarda en localStorage)
@@ -34,10 +34,10 @@
   const ESTADOS = { nuevo: 'Nuevo', visto: 'Visto', contactado: 'Contactado', elegido: 'Elegido', descartado: 'Descartado' };
   const ANUNCIANTE = { particular: 'Particular', agencia: 'Agencia', banco: 'Banco', subasta: 'Subasta' };
 
-  const LS_ITEMS = 'procasa.buscador.items.v1';
-  const LS_DELETED = 'procasa.buscador.deleted.v1';
-  const LS_TOWNS = 'procasa.buscador.towns.v1';
-  const LS_SEL = 'procasa.buscador.sel.v1';
+  const LS_ITEMS = 'buscador-inmuebles.items.v1';
+  const LS_DELETED = 'buscador-inmuebles.deleted.v1';
+  const LS_TOWNS = 'buscador-inmuebles.towns.v1';
+  const LS_SEL = 'buscador-inmuebles.sel.v1';
 
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -474,7 +474,7 @@ fotos:[g('og:image')].filter(Boolean),precio:m(/(\\d{1,3}(?:[.\\s\\u00a0]\\d{3})
 m2:m(/(\\d{2,5}(?:[.,]\\d+)?)\\s?m(?:\\u00b2|2)(?![a-z])/i),habitaciones:m(/(\\d{1,2})\\s?(?:hab|dorm)/i),
 banos:m(/(\\d{1,2})\\s?ba\\u00f1o/i),descripcion:(g('og:description')||g('description')).slice(0,600),
 particular:/\\bparticular\\b/i.test(t)?1:0};
-window.open(B+'#add='+encodeURIComponent(JSON.stringify(d)),'procasa-buscador');})()`;
+window.open(B+'#add='+encodeURIComponent(JSON.stringify(d)),'buscador-inmuebles');})()`;
     return 'javascript:' + encodeURIComponent(src.replace(/\n/g, ''));
   }
   function townInText(text) {

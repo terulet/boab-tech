@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recolector de inmuebles en venta para el buscador de Procasa.
+"""Recolector de inmuebles en venta para el buscador.
 
 Llena buscador/data/inmuebles.json, que el buscador web lee al abrirse.
 
