@@ -1,2 +1,4 @@
 collector/cache/
 __pycache__/
+buscador/data/*.local.json
+collector/*.local.json

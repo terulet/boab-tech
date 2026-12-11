@@ -18,9 +18,19 @@ Poblaciones configuradas: Roses, Empuriabrava, Santa Margarida, Pau, Palau-saver
 - **Buscar en portales:** abre, para cada población, la búsqueda en Idealista, Fotocasa, Habitaclia, pisos.com, Milanuncios, Wallapop, los servicers bancarios (Solvia, Servihabitat, Aliseda, Altamira, Haya) y las Subastas del BOE.
 - **Ejemplos ficticios** (menú Exportar) para probar la herramienta. Van marcados como *EJEMPLO FICTICIO* y se quitan con un clic.
 
-Lo que se añade o edita en la página se guarda en el navegador (localStorage). Para compartirlo entre equipos, exporta el JSON y pásalo por el recolector (`csv`), que lo deja en `data/inmuebles.json`.
+Lo que se añade o edita en la página se guarda en el navegador (localStorage).
+
+**Los datos recopilados no se suben a GitHub.** El recolector los guarda en `buscador/data/inmuebles.local.json`, y la dirección de la agencia en `collector/agencia.local.json`. Los dos ficheros están en `.gitignore` porque el repositorio es público. Por eso, con datos reales, el buscador se usa en local con `recolectar.py servir`.
 
 ## Cómo llenarlo de inmuebles
+
+0. **Web de la agencia colaboradora (automático, recomendado):**
+   ```bash
+   python3 collector/recolectar.py agencia --url https://web-de-la-agencia   # solo la 1.ª vez
+   python3 collector/recolectar.py agencia                                   # para actualizar
+   python3 collector/recolectar.py servir                                    # abre el buscador
+   ```
+   Lee el listado completo de la web y luego la ficha de cada inmueble de las poblaciones configuradas, para sacar las coordenadas y todas las fotos. Va a 1 ficha cada 2 s y guarda las fichas ya leídas, así que la primera carga tarda unos 20 minutos y las siguientes, segundos. Los inmuebles que desaparecen de la web se marcan como retirados, y los cambios de precio quedan en un histórico.
 
 1. **API oficial de Idealista (automático).** Pide credenciales en <https://developers.idealista.com/access-request> y ejecuta:
    ```bash
@@ -41,6 +51,7 @@ Lo que se añade o edita en la página se guarda en el navegador (localStorage).
 
 | Fuente | Acceso | Uso en la herramienta |
 |---|---|---|
+| Web de la agencia colaboradora | Catálogo público, sin robots.txt. Su aviso legal prohíbe reproducir, distribuir o transformar los contenidos sin autorización. | Solo lectura para uso interno, despacio y sin publicar nada. Para usar sus fotos o textos en una landing pública hace falta su permiso. |
 | Idealista | API oficial con credenciales y cuota limitada. Sus condiciones prohíben extraer el portal con robots. | Recolector automático vía API. |
 | Fotocasa, Habitaclia, Milanuncios (Adevinta) y pisos.com | Sin API pública. Las condiciones prohíben la extracción automática. | Enlaces de búsqueda y alta manual. |
 | Wallapop | Sin API pública para inmuebles. | Enlaces de búsqueda y alta manual. |

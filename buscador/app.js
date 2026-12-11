@@ -1,6 +1,6 @@
 /* Buscador de inmuebles
  * Todo funciona en el navegador. Los datos vienen de:
- *   1. data/inmuebles.json (lo genera collector/recolectar.py)
+ *   1. data/inmuebles.local.json (lo genera collector/recolectar.py)
  *   2. lo que el usuario añade o importa aquí (se guarda en localStorage)
  */
 (() => {
@@ -16,6 +16,7 @@
     local:    { label: 'Local',           color: '#6c757d', icon: '🏪' },
     nave:     { label: 'Nave',            color: '#495057', icon: '🏭' },
     garaje:   { label: 'Garaje / trastero', color: '#adb5bd', icon: '🚗' },
+    amarre:   { label: 'Amarre', color: '#0aa2c0', icon: '⛵' },
     edificio: { label: 'Edificio',        color: '#343a40', icon: '🏛️' },
     otro:     { label: 'Otro',            color: '#8d7b6a', icon: '📍' },
   };
@@ -26,6 +27,7 @@
     [/terreno|solar|parcela|finca|land|plot/i, 'terreno'],
     [/local|comercial|oficina|office|premises/i, 'local'],
     [/nave|industrial|almac[eé]n/i, 'nave'],
+    [/amarre|mooring/i, 'amarre'],
     [/garaje|parking|plaza|trastero|garage/i, 'garaje'],
     [/edificio|building/i, 'edificio'],
     [/casa|house|unifamiliar|r[uú]stica|chalet/i, 'casa'],
@@ -120,7 +122,7 @@
 
   async function loadFile() {
     try {
-      const res = await fetch('data/inmuebles.json', { cache: 'no-store' });
+      const res = await fetch('data/inmuebles.local.json', { cache: 'no-store' });
       if (!res.ok) throw new Error(res.status);
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.inmuebles || [];
@@ -137,7 +139,7 @@
       persist();
       if (added) toast(`${added} inmuebles nuevos desde el recolector`);
     } catch (e) {
-      if (location.protocol === 'file:') fileNote = 'Abierto como fichero local: data/inmuebles.json no se lee (usa un servidor o GitHub Pages)';
+      if (location.protocol === 'file:') fileNote = 'Abierto como fichero local: los datos no se leen. Ábrelo con: python3 collector/recolectar.py servir';
     }
   }
 

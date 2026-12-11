@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Recolector de inmuebles en venta para el buscador.
 
-Llena buscador/data/inmuebles.json, que el buscador web lee al abrirse.
+Llena buscador/data/inmuebles.local.json (no se sube a GitHub), que el buscador web lee al abrirse.
 
 Fuentes soportadas (sólo vías permitidas, sin scraping):
 
@@ -11,6 +11,12 @@ Fuentes soportadas (sólo vías permitidas, sin scraping):
              así que el script cachea cada respuesta en collector/cache/ y
              gasta una petición por población, tipo y página.
 
+  agencia    Lee el catálogo público de la web de la agencia colaboradora
+             (listado completo + ficha de cada inmueble para coordenadas y
+             fotos). La dirección de la web se guarda solo en local, en
+             collector/agencia.local.json o en la variable AGENCIA_URL.
+             Va despacio a propósito (1 ficha cada 2 s) y cachea las fichas.
+
   csv        Importa un CSV (o JSON) propio: exportaciones de tu CRM, de
              Inmovilla, de la MLS, o un listado hecho a mano con la
              plantilla collector/plantilla.csv.
@@ -19,6 +25,9 @@ Ejemplos:
   python3 collector/recolectar.py idealista                  # todas las poblaciones
   python3 collector/recolectar.py idealista --poblaciones roses,cadaques --tipos homes,premises
   python3 collector/recolectar.py csv mis_inmuebles.csv
+  python3 collector/recolectar.py agencia --url https://www.ejemplo.com   # la 1.ª vez
+  python3 collector/recolectar.py agencia                                  # siguientes veces
+  python3 collector/recolectar.py servir      # abre el buscador con los datos locales
   python3 collector/recolectar.py resumen
 
 Sólo usa la biblioteca estándar de Python 3.9+.
@@ -42,7 +51,10 @@ import urllib.request
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-SALIDA = RAIZ / "buscador" / "data" / "inmuebles.json"
+# Los datos recopilados no se suben al repositorio (es público): este
+# fichero está en .gitignore y el buscador lo lee al abrirlo en local.
+SALIDA = RAIZ / "buscador" / "data" / "inmuebles.local.json"
+CONFIG_AGENCIA = Path(__file__).resolve().parent / "agencia.local.json"
 CACHE = Path(__file__).resolve().parent / "cache"
 
 # Mismas poblaciones que buscador/poblaciones.js
@@ -317,6 +329,180 @@ def cmd_csv(a) -> None:
     guardar(items, f"csv:{ruta.name}")
 
 
+# --------------------------------------------------------------------------
+# Web de la agencia colaboradora (catálogo público propio)
+# --------------------------------------------------------------------------
+UA = "Mozilla/5.0 (compatible; buscador-inmuebles/1.0; uso interno)"
+TIPO_SLUG = {
+    "piso-apartamento": "piso", "estudio": "piso", "atico": "atico", "casa": "casa", "chalet": "chalet",
+    "adosado": "adosado", "terreno": "terreno", "solar": "terreno", "local": "local", "nave": "nave",
+    "parking": "garaje", "garaje": "garaje", "amarre": "amarre", "edificio": "edificio",
+}
+# "Roses (Santa Margarida)" -> población propia para estas zonas
+ZONA_POBLACION = {"santa margarida": "santa-margarida"}
+
+
+def agencia_base(a) -> str:
+    cfg = json.loads(CONFIG_AGENCIA.read_text("utf-8")) if CONFIG_AGENCIA.exists() else {}
+    url = (a.url or os.environ.get("AGENCIA_URL") or cfg.get("url") or "").rstrip("/")
+    if not url:
+        sys.exit("Indica la web de la agencia con --url (se guarda en collector/agencia.local.json, que no se sube a GitHub).")
+    if a.url:
+        CONFIG_AGENCIA.write_text(json.dumps({"url": url}, indent=1), "utf-8")
+    return url
+
+
+def descargar(url: str, cache: Path | None = None, refrescar: bool = False) -> str:
+    if cache and cache.exists() and not refrescar:
+        return cache.read_text("utf-8")
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "es"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        raw = r.read()
+    texto = raw.decode("utf-8", errors="replace")
+    if cache:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(texto, "utf-8")
+    return texto
+
+
+def limpio(fragmento: str) -> str:
+    import html as _html
+    t = re.sub(r"<br\s*/?>", "\n", fragmento or "")
+    t = _html.unescape(re.sub(r"<[^>]+>", " ", t))
+    t = re.sub(r"[ \t\r\f\v]+", " ", t)
+    return re.sub(r"\n\s*\n+", "\n", t).strip()
+
+
+def poblacion_agencia(loc: str) -> tuple[str, str]:
+    """'Roses (Santa Margarida)' -> ('santa-margarida', 'Santa Margarida')."""
+    m = re.match(r"\s*([^()]+?)\s*(?:\(([^)]*)\))?\s*$", loc or "")
+    pob, zona = (m.group(1), m.group(2) or "") if m else (loc, "")
+    if "," in pob:  # "Port de la Selva, El" / "Escala, L'"
+        nombre, art = [x.strip() for x in pob.split(",", 1)]
+        pob = f"{art}{'' if art.endswith(chr(39)) else ' '}{nombre}"
+    pid = ZONA_POBLACION.get(norm(zona)) or poblacion_id(pob)
+    if pid not in POBLACIONES and norm(zona):
+        pid = poblacion_id(zona) if poblacion_id(zona) in POBLACIONES else pid
+    return pid, zona if norm(zona) != norm(pob) else ""
+
+
+def parsear_listado(html: str, base: str) -> list[dict]:
+    items = []
+    for bloque in html.split('class="col-sm-4 list-item"')[1:]:
+        m = re.search(r'href="(/[a-z]{2}/[^"]+/(\d+))"', bloque)
+        if not m:
+            continue
+        ruta, ident = m.groups()
+        slug = ruta.rstrip("/").split("/")[-2]
+        tipo = next((t for s, t in TIPO_SLUG.items() if slug.startswith(s + "-")), "otro")
+        img = re.search(r'<img[^>]+src="([^"]+)"', bloque)
+        titulo = re.search(r'<h2 class="title">(.*?)</h2>', bloque, re.S)
+        loc = re.search(r'Ref:\s*\d+\s*<span[^>]*>(.*?)</span>', bloque, re.S)
+        desc = re.search(r'class="text-descripcion"[^>]*>(.*?)</p>', bloque, re.S)
+        precio = re.search(r'class="costo">(.*?)</div>', bloque, re.S)
+        carac = limpio(" ".join(re.findall(r'class="item-portada">(.*?)</div>', bloque, re.S)))
+        pid, zona = poblacion_agencia(limpio(loc.group(1)) if loc else "")
+        m2 = re.search(r"([\d.,]+)\s*m²", carac)
+        hab = re.search(r"(\d+)\s*Habitaci", carac)
+        ban = re.search(r"(\d+)\s*Ba", carac)
+        descripcion = limpio(desc.group(1)) if desc else ""
+        tit = limpio(titulo.group(1)) if titulo else ""
+        items.append({
+            "id": f"agencia-{ident}",
+            "ref": ident,
+            "fuente": "Agencia",
+            "url": base + ruta,
+            # El título de la web suele ser el nombre de la calle: lo usamos como dirección.
+            "titulo": f"{tipo.capitalize() if tipo != 'otro' else 'Inmueble'} en {POBLACIONES.get(pid, (pid,))[0]}" + (f" · {zona}" if zona else ""),
+            "direccion": ", ".join(x for x in [tit.title() if tit.isupper() or tit.islower() else tit, zona] if x),
+            "tipo": tipo,
+            "poblacion": pid,
+            "precio": numero(limpio(precio.group(1))) if precio else None,
+            "m2": numero(m2.group(1)) if m2 else None,
+            "habitaciones": int(hab.group(1)) if hab and int(hab.group(1)) else None,
+            "banos": int(ban.group(1)) if ban and int(ban.group(1)) else None,
+            "fotos": [img.group(1)] if img else [],
+            "descripcion": descripcion[:1200],
+            "tipo_anunciante": "agencia",
+            "anunciante": "Agencia colaboradora",
+            "fecha_captura": dt.date.today().isoformat(),
+        })
+    for it in items:
+        # Precios imposibles (p. ej. «169 €») son erratas de la web: no se usan para ordenar.
+        if it["precio"] is not None and it["precio"] < 5000:
+            it["notas"] = f"Precio dudoso en la web: {it['precio']} €"
+            it["precio"] = None
+    return items
+
+
+def parsear_ficha(html: str) -> dict:
+    out = {}
+    m = re.search(r"[?&]q=(-?\d+\.\d+),\s*(-?\d+\.\d+)", html)
+    if m:
+        lat, lng = float(m.group(1)), float(m.group(2))
+        if 41 < lat < 43.5 and 0 < lng < 4:
+            out["lat"], out["lng"] = lat, lng
+    fotos = []
+    for f in re.findall(r'(https?://[^"\'\s]+/uploads/[^"\'\s]+\.(?:jpe?g|png|webp))', html, re.I):
+        if f not in fotos:
+            fotos.append(f)
+    if fotos:
+        out["fotos"] = fotos[:30]
+    return out
+
+
+def cmd_agencia(a) -> None:
+    base = agencia_base(a)
+    cache = CACHE / "agencia"
+    print("Descargando el listado completo…")
+    listado = descargar(f"{base}/es/all")
+    todos = parsear_listado(listado, base)
+    if not todos:
+        sys.exit("No he encontrado inmuebles en el listado: puede que la web haya cambiado de estructura.")
+    nuestros = todos if a.todas else [i for i in todos if i["poblacion"] in POBLACIONES]
+    print(f"{len(todos)} inmuebles en la web; {len(nuestros)} en las poblaciones configuradas.")
+    if not a.sin_fichas:
+        pendientes = [i for i in nuestros if a.refrescar or not (cache / f"{i['ref']}.html").exists()]
+        print(f"Leyendo {len(pendientes)} fichas nuevas (coordenadas y fotos), 1 cada {a.pausa}s…")
+        for n, it in enumerate(nuestros, 1):
+            f = cache / f"{it['ref']}.html"
+            nueva = a.refrescar or not f.exists()
+            try:
+                it.update(parsear_ficha(descargar(it["url"], f, a.refrescar)))
+            except (urllib.error.URLError, TimeoutError) as e:
+                print(f"  ficha {it['ref']}: {e}")
+            if nueva:
+                time.sleep(a.pausa)
+                if n % 25 == 0:
+                    print(f"  {n}/{len(nuestros)}")
+    items = cargar()
+    # Lo que ya no está en la web de la agencia se marca como retirado.
+    vivos = {i["id"] for i in todos}
+    retirados = 0
+    for it in items.values():
+        if it.get("fuente") == "Agencia" and it["id"] not in vivos and not it.get("retirado"):
+            it["retirado"] = dt.date.today().isoformat()
+            it["estado"] = "descartado"
+            retirados += 1
+    añadidos, actualizados = fusionar(items, nuestros)
+    print(f"Agencia: {añadidos} nuevos, {actualizados} actualizados, {retirados} retirados de la web.")
+    guardar(items, "agencia")
+
+
+def cmd_servir(a) -> None:
+    import functools
+    import http.server
+    import webbrowser
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(RAIZ))
+    url = f"http://localhost:{a.puerto}/buscador/"
+    print(f"Buscador en {url}  (Ctrl+C para parar)")
+    try:
+        webbrowser.open(url)
+    except Exception:
+        pass
+    http.server.ThreadingHTTPServer(("127.0.0.1", a.puerto), handler).serve_forever()
+
+
 def cmd_resumen(_a) -> None:
     items = list(cargar().values())
     if not items:
@@ -350,6 +536,16 @@ def main() -> None:
     c.add_argument("fichero")
     c.add_argument("--fuente", default="Manual", help="nombre de la fuente si el fichero no lo indica")
     c.set_defaults(fn=cmd_csv)
+    g = sub.add_parser("agencia", help="Lee el catálogo de la web de la agencia colaboradora")
+    g.add_argument("--url", help="web de la agencia (solo la primera vez; se guarda en local)")
+    g.add_argument("--todas", action="store_true", help="incluye también poblaciones no configuradas")
+    g.add_argument("--sin-fichas", action="store_true", help="solo el listado, sin coordenadas ni todas las fotos")
+    g.add_argument("--pausa", type=float, default=2.0, help="segundos entre fichas (por defecto 2)")
+    g.add_argument("--refrescar", action="store_true", help="vuelve a descargar las fichas ya guardadas")
+    g.set_defaults(fn=cmd_agencia)
+    s2 = sub.add_parser("servir", help="Abre el buscador en el navegador con los datos locales")
+    s2.add_argument("--puerto", type=int, default=8000)
+    s2.set_defaults(fn=cmd_servir)
     r = sub.add_parser("resumen", help="Resumen por población")
     r.set_defaults(fn=cmd_resumen)
     a = p.parse_args()
