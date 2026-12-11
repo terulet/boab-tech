@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#231f20">
+  <meta name="robots" content="noindex">
+  <title>Procasa · Buscador de inmuebles</title>
+  <link rel="icon" href="../assets/logo.png">
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="vendor/MarkerCluster.css">
+  <link rel="stylesheet" href="vendor/MarkerCluster.Default.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="../assets/logo.png" alt="" width="32" height="32">
+      <div>
+        <strong>Buscador de inmuebles</strong>
+        <span>Alt Empordà · venta</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btn-fuentes" class="ghost">Buscar en portales</button>
+      <button id="btn-nuevo" class="ghost">+ Añadir inmueble</button>
+      <label class="ghost file">Importar CSV/JSON<input id="file-import" type="file" accept=".csv,.json,text/csv,application/json" hidden></label>
+      <div class="menu">
+        <button class="ghost" id="btn-menu" aria-haspopup="true">Exportar ▾</button>
+        <div class="menu-list" id="menu-list" hidden>
+          <button data-export="csv">Listado filtrado (CSV)</button>
+          <button data-export="json">Listado filtrado (JSON)</button>
+          <button data-export="elegidos">Elegidos para landing (JSON)</button>
+          <hr>
+          <button data-export="demo">Cargar ejemplos ficticios</button>
+          <button data-export="borrar-demo">Quitar ejemplos ficticios</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="towns" aria-label="Poblaciones">
+    <div id="town-chips" class="chips"></div>
+    <form id="town-add" class="town-add">
+      <input id="town-input" placeholder="Añadir otra población…" autocomplete="off">
+      <button type="submit" class="ghost small">Añadir</button>
+    </form>
+  </section>
+
+  <section class="filters" aria-label="Filtros">
+    <input id="f-texto" type="search" placeholder="Buscar texto, calle, referencia…">
+    <button id="f-more" type="button" class="ghost small">Filtros</button>
+    <select id="f-tipo"><option value="">Todos los tipos</option></select>
+    <input id="f-pmin" type="number" inputmode="numeric" placeholder="Precio mín €" min="0" step="10000">
+    <input id="f-pmax" type="number" inputmode="numeric" placeholder="Precio máx €" min="0" step="10000">
+    <input id="f-m2" type="number" inputmode="numeric" placeholder="m² mín" min="0" step="10">
+    <select id="f-hab">
+      <option value="">Habitaciones</option><option value="1">1+</option><option value="2">2+</option>
+      <option value="3">3+</option><option value="4">4+</option><option value="5">5+</option>
+    </select>
+    <select id="f-anunciante">
+      <option value="">Cualquier anunciante</option>
+      <option value="particular">Solo particulares</option>
+      <option value="agencia">Agencias</option>
+      <option value="banco">Bancos / servicers</option>
+      <option value="subasta">Subastas</option>
+    </select>
+    <select id="f-estado">
+      <option value="">Cualquier estado</option>
+      <option value="nuevo">Nuevo</option><option value="visto">Visto</option>
+      <option value="contactado">Contactado</option><option value="elegido">Elegido para landing</option>
+      <option value="descartado">Descartado</option>
+    </select>
+    <select id="f-orden">
+      <option value="fecha">Más recientes</option>
+      <option value="precio-asc">Precio ↑</option>
+      <option value="precio-desc">Precio ↓</option>
+      <option value="eurm2-asc">€/m² ↑ (oportunidades)</option>
+      <option value="m2-desc">Superficie ↓</option>
+      <option value="poblacion">Población</option>
+    </select>
+    <button id="f-reset" class="ghost small">Limpiar</button>
+  </section>
+
+  <section id="stats" class="stats" aria-live="polite"></section>
+
+  <main class="layout">
+    <div class="list-col">
+      <div id="list" class="list"></div>
+    </div>
+    <div class="map-col">
+      <div id="map" role="region" aria-label="Mapa de inmuebles"></div>
+    </div>
+  </main>
+
+  <nav class="mobile-switch" aria-label="Vista">
+    <button data-view="list" class="on">Listado</button>
+    <button data-view="map">Mapa</button>
+  </nav>
+
+  <!-- Panel de fuentes -->
+  <dialog id="dlg-fuentes" class="dlg">
+    <form method="dialog" class="dlg-head"><h2>Buscar en portales</h2><button class="ghost small">Cerrar</button></form>
+    <p class="hint">Cada enlace abre la búsqueda en tu navegador. Cuando encuentres un inmueble interesante, añádelo con <b>+ Añadir inmueble</b> (pegando el enlace) o importa un CSV. La herramienta no descarga datos de estos portales: sus condiciones de uso no lo permiten.</p>
+    <div id="fuentes-body"></div>
+  </dialog>
+
+  <!-- Alta / edición -->
+  <dialog id="dlg-edit" class="dlg">
+    <form id="form-edit" method="dialog">
+      <div class="dlg-head"><h2 id="edit-title">Añadir inmueble</h2><button value="cancel" class="ghost small" formnovalidate>Cerrar</button></div>
+      <div class="grid2">
+        <label class="span2">Enlace del anuncio<input name="url" type="url" placeholder="https://…"></label>
+        <label class="span2">Título<input name="titulo" required placeholder="Casa con vistas al mar en Canyelles"></label>
+        <label>Tipo<select name="tipo" required></select></label>
+        <label>Población<select name="poblacion" required></select></label>
+        <label>Precio (€)<input name="precio" type="number" min="0" step="any"></label>
+        <label>Superficie (m²)<input name="m2" type="number" min="0"></label>
+        <label>Parcela (m²)<input name="m2_parcela" type="number" min="0"></label>
+        <label>Habitaciones<input name="habitaciones" type="number" min="0"></label>
+        <label>Baños<input name="banos" type="number" min="0"></label>
+        <label>Anunciante<select name="tipo_anunciante">
+          <option value="">—</option><option value="particular">Particular</option><option value="agencia">Agencia</option>
+          <option value="banco">Banco / servicer</option><option value="subasta">Subasta</option></select></label>
+        <label class="span2">Nombre del anunciante<input name="anunciante" placeholder="Agencia X / Particular"></label>
+        <label class="span2">Dirección o zona<input name="direccion" placeholder="Carrer…, urbanización…"></label>
+        <label>Latitud<input name="lat" type="number" step="any"></label>
+        <label>Longitud<input name="lng" type="number" step="any"></label>
+        <p class="hint span2">Truco: pulsa sobre el mapa con este formulario abierto para fijar la ubicación. Sin coordenadas se coloca en el centro de la población como «ubicación aproximada».</p>
+        <label class="span2">Fotos (una URL por línea)<textarea name="fotos" rows="2"></textarea></label>
+        <label class="span2">Descripción<textarea name="descripcion" rows="3"></textarea></label>
+        <label>Estado<select name="estado">
+          <option value="nuevo">Nuevo</option><option value="visto">Visto</option><option value="contactado">Contactado</option>
+          <option value="elegido">Elegido para landing</option><option value="descartado">Descartado</option></select></label>
+        <label>Fuente<input name="fuente" placeholder="se detecta del enlace"></label>
+        <label class="span2">Notas internas<textarea name="notas" rows="2"></textarea></label>
+      </div>
+      <div class="dlg-foot">
+        <button id="btn-borrar" type="button" class="danger small" hidden>Borrar</button>
+        <span></span>
+        <button value="save" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="vendor/leaflet.js"></script>
+  <script src="vendor/leaflet.markercluster.js"></script>
+  <script src="poblaciones.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
