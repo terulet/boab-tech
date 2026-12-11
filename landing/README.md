@@ -48,3 +48,9 @@ Mientras carga se ven las fotos; la página avisa de que el recorrido está recr
 7. Abre `landing/?inmueble=<id>`.
 
 El inmueble `ejemplo-roses` es ficticio: precio, datos, agente y teléfono son inventados. La calculadora es orientativa.
+
+## Recorrido 2.5D solo con fotos reales (sin IA)
+
+`recorrido25d.py` genera el vídeo del recorrido a partir de las fotos del inmueble, sin inventar nada:
+cada foto se trata como suelo + fondo + techo y una cámara virtual avanza dentro de ella, con fundidos
+entre estancias. En los datos, `video_recorrido.aviso: "fotos"` muestra el aviso «hecho solo con las fotos reales».
