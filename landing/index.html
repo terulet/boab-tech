@@ -61,6 +61,22 @@
       <a class="scroll-hint" href="#enamorar" aria-label="Bajar"><span></span></a>
     </section>
 
+    <!-- CINE: el scroll es la cámara (recorrido continuo a pantalla completa por capítulos) -->
+    <section class="cine" id="cine" hidden aria-label="Recorrido">
+      <div class="cine-stage">
+        <div class="cine-frames" id="cine-frames"></div>
+        <div class="cine-vignette"></div><div class="cine-grain"></div>
+        <div class="cine-texts" id="cine-texts"></div>
+        <ol class="cine-index" id="cine-index"></ol>
+        <div class="cine-hud"><span id="cine-chapter"></span><div class="cine-progress"><span id="cine-bar"></span></div><span id="cine-hint"></span></div>
+        <button class="cine-edit" id="cine-edit" type="button" hidden>Elegir fotos</button>
+      </div>
+    </section>
+    <div class="picker" id="picker" hidden>
+      <div class="picker-head"><strong id="picker-title"></strong><span><button type="button" id="picker-copy" class="btn btn-small btn-orange">Copiar configuración</button> <button type="button" id="picker-close" class="btn btn-small btn-glass">Cerrar</button></span></div>
+      <div class="picker-grid" id="picker-grid"></div>
+    </div>
+
     <!-- VUELO 3D: las fotos flotan en el espacio y el scroll avanza la cámara -->
     <section class="fly" id="vuelo" aria-label="Recorrido">
       <div class="fly-stage" id="fly-stage">

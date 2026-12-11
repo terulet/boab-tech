@@ -8,6 +8,8 @@
 
   const I18N = {
     es: {
+      cine_edit: 'Elegir fotos',
+      cine_hint: 'Desliza: el scroll es la cámara',
       fly_hint: 'Desliza para recorrerla', fly_end: "Ven a verla en persona",
       nav_galeria: 'Galería', nav_vivienda: 'La casa', nav_entorno: 'Entorno', nav_numeros: 'Números',
       cta_visita: 'Reservar visita', cta_visita_corto: 'Visitar', compartir: 'Compartir', precio: 'Precio',
@@ -41,6 +43,8 @@
       foto_relleno: 'Foto de ejemplo', llamar: 'Llamar', mes: '/mes',
     },
     ca: {
+      cine_edit: 'Triar fotos',
+      cine_hint: 'Llisca: el scroll és la càmera',
       fly_hint: 'Llisca per recórrer-la', fly_end: "Vine a veure-la en persona",
       nav_galeria: 'Galeria', nav_vivienda: 'La casa', nav_entorno: 'Entorn', nav_numeros: 'Números',
       cta_visita: 'Reservar visita', cta_visita_corto: 'Visitar', compartir: 'Compartir', precio: 'Preu',
@@ -74,6 +78,8 @@
       foto_relleno: 'Foto d\'exemple', llamar: 'Trucar', mes: '/mes',
     },
     en: {
+      cine_edit: 'Choose photos',
+      cine_hint: 'Scroll: you are the camera',
       fly_hint: 'Scroll to walk through it', fly_end: "Come and see it in person",
       nav_galeria: 'Gallery', nav_vivienda: 'The house', nav_entorno: 'Area', nav_numeros: 'Numbers',
       cta_visita: 'Book a viewing', cta_visita_corto: 'Visit', compartir: 'Share', precio: 'Price',
@@ -107,6 +113,8 @@
       foto_relleno: 'Sample photo', llamar: 'Call', mes: '/month',
     },
     fr: {
+      cine_edit: 'Choisir les photos',
+      cine_hint: 'Faites défiler : le scroll est la caméra',
       fly_hint: 'Faites défiler pour la visiter', fly_end: "Venez la découvrir en vrai",
       nav_galeria: 'Galerie', nav_vivienda: 'La maison', nav_entorno: 'Environs', nav_numeros: 'Budget',
       cta_visita: 'Réserver une visite', cta_visita_corto: 'Visiter', compartir: 'Partager', precio: 'Prix',
@@ -251,7 +259,12 @@
   /* ---------- Render ---------- */
   function render() {
     document.documentElement.lang = lang;
-    document.querySelectorAll('[data-t]').forEach(n => { n.textContent = T(n.dataset.t); });
+    document.body.classList.toggle('theme-dark', D.tema === 'oscuro');
+    document.querySelectorAll('[data-t]').forEach(n => {
+      const v = T(n.dataset.t);
+      if (D.tema === 'oscuro' && n.tagName === 'H2') { const w = v.split(' '), k = Math.max(1, Math.round(w.length / 3)); n.innerHTML = `${esc(w.slice(0, -k).join(' '))} <em>${esc(w.slice(-k).join(' '))}</em>`; }
+      else n.textContent = v;
+    });
     document.querySelectorAll('.langs button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
 
     const u = D.ubicacion || {}, d = D.datos || {};
@@ -273,7 +286,8 @@
 
     // Hero
     $('#hero-eyebrow').textContent = `${tx(D.tipo)} · ${lugar} · ${u.comarca || ''}`.replace(/ · $/, '');
-    $('#hero-titulo').textContent = titulo;
+    if (D.tema === 'oscuro') { const w = titulo.split(' '), k = Math.max(1, Math.round(w.length / 3)); $('#hero-titulo').innerHTML = `${esc(w.slice(0, -k).join(' '))} <em>${esc(w.slice(-k).join(' '))}</em>`; }
+    else $('#hero-titulo').textContent = titulo;
     $('#hero-sub').textContent = tx(D.subtitulo);
     $('#hero-precio').textContent = money(D.precio);
     const stats = [[d.superficie_construida, 'm2'], [d.dormitorios, 'habs'], [d.banos, 'banos'], [d.parcela, 'parcela']].filter(s => s[0]);
@@ -322,7 +336,7 @@
 
     renderEntorno();
     renderCalc();
-    buildFly();
+    if (D.experiencia === 'cine' && (D.recorrido || []).length) { $('#vuelo').hidden = true; FLY.ready = false; buildCine(); } else { $('#cine').hidden = true; CINE.ready = false; buildFly(); }
 
     // Contacto
     const a = D.agente || {};
@@ -394,6 +408,110 @@
     $('#un-dia-titulo').textContent = T('un_dia', u.poblacion || '');
     $('#timeline').innerHTML = dia.map((m, i) => `<li class="reveal" style="transition-delay:${i * 80}ms"><time>${esc(m.hora)}</time><p>${esc(tx(m.texto))}</p></li>`).join('');
   }
+
+  /* ---------- Cine: el scroll es la cámara ----------
+   * Cada capítulo es una foto a pantalla completa. Al avanzar, la cámara se acerca
+   * al punto de interés ("foco") y atraviesa la imagen hacia la siguiente.
+   * Con ?editar=1 aparece un botón para elegir qué foto va en cada capítulo. */
+  const CINE = { ready: false, p: 0, target: 0, scenes: [] };
+  const rich = s => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  const editKey = () => `landing-recorrido-${D.id}`;
+  function recorrido() {
+    try { const saved = JSON.parse(localStorage.getItem(editKey()) || 'null'); if (saved && params.get('editar')) return D.recorrido.map((c, i) => ({ ...c, foto: saved[i] ?? c.foto })); } catch (_) {}
+    return D.recorrido;
+  }
+  function buildCine() {
+    const sec = $('#cine'), frames = $('#cine-frames'), texts = $('#cine-texts'), idx = $('#cine-index');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sec.hidden = false; frames.innerHTML = ''; texts.innerHTML = ''; idx.innerHTML = '';
+    CINE.scenes = recorrido().map((c, i) => {
+      const f = (D.fotos || [])[c.foto] || (D.fotos || [])[i] || {};
+      const fr = el('div', { class: 'cine-frame' }); fr.appendChild(mediaFor(f, 200 + i));
+      const [fx, fy] = c.foco || [50, 50]; fr.style.transformOrigin = `${fx}% ${fy}%`;
+      frames.appendChild(fr);
+      const tx_ = el('div', { class: 'cine-text' }, `<small>${String(i + 1).padStart(2, '0')} — ${esc(tx(c.etiqueta))}</small><h3 class="display">${rich(tx(c.titulo))}</h3>`);
+      texts.appendChild(tx_);
+      const li = el('li', {}, `<button type="button"><b>${String(i + 1).padStart(2, '0')}</b><span>${esc(tx(c.etiqueta))}</span></button>`);
+      li.querySelector('button').addEventListener('click', () => {
+        const run = sec.offsetHeight - innerHeight, n = CINE.scenes.length;
+        scrollTo({ top: sec.offsetTop + run * ((i + 0.35) / n), behavior: 'smooth' });
+      });
+      idx.appendChild(li);
+      return { fr, tx: tx_, li, c };
+    });
+    sec.style.height = `${CINE.scenes.length * 130 + 60}vh`;
+    $('#cine-hint').textContent = T('cine_hint');
+    $('#cine-edit').hidden = !params.get('editar');
+    $('#cine-edit').textContent = T('cine_edit') || 'Elegir fotos';
+    CINE.ready = true; CINE.reduce = reduce;
+    tickCine(true);
+  }
+  function tickCine(force) {
+    const sec = $('#cine'), r = sec.getBoundingClientRect(), run = sec.offsetHeight - innerHeight;
+    CINE.target = Math.min(1, Math.max(0, -r.top / Math.max(1, run)));
+    const now = performance.now(), dt = Math.min(100, now - (CINE.t || now)); CINE.t = now;
+    CINE.p += (CINE.target - CINE.p) * (force === true ? 1 : 1 - Math.exp(-dt / 120));
+    const n = CINE.scenes.length, s = CINE.p * (n - 0.15);
+    let active = 0;
+    CINE.scenes.forEach((sc, j) => {
+      const l = s - j; // 0..1 dentro del capítulo
+      let o = 0, scale = 1, blur = 0, dx = 0;
+      if (l >= -0.3 && l < 0) { o = (l + 0.3) / 0.3; scale = 1 + l * 0.25; }           // aparece desde dentro de la anterior
+      else if (l >= 0 && l <= 0.8) { o = 1; scale = 1 + l * 0.32; dx = (j % 2 ? -1 : 1) * l * 1.5; } // la cámara avanza
+      else if (l > 0.8 && l < 1.15) { const k = (l - 0.8) / 0.35; o = 1 - k; scale = 1.256 + k * 0.9; blur = k * 8; dx = (j % 2 ? -1 : 1) * (1.2 + k * 2); } // atraviesa
+      if (j === 0 && l < 0) { o = 1; scale = 1; }
+      if (j === n - 1 && l > 0.8) { o = 1; scale = 1 + Math.min(l, 1.2) * 0.32; blur = 0; }
+      if (CINE.reduce) { scale = 1; blur = 0; dx = 0; }
+      sc.fr.style.opacity = o.toFixed(3);
+      sc.fr.style.visibility = o > 0.005 ? 'visible' : 'hidden';
+      sc.fr.style.zIndex = String(n - j);
+      sc.fr.style.transform = `translate3d(${dx.toFixed(2)}%,0,0) scale(${scale.toFixed(4)})`;
+      sc.fr.style.filter = blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : 'none';
+      // Rótulo: entra desde abajo, se queda y se va hacia arriba
+      let to = 0, ty = 30;
+      if (l > 0.05 && l < 0.25) { to = (l - 0.05) / 0.2; ty = 30 * (1 - to); }
+      else if (l >= 0.25 && l <= 0.7) { to = 1; ty = 0; }
+      else if (l > 0.7 && l < 0.9) { to = 1 - (l - 0.7) / 0.2; ty = -40 * (1 - to); }
+      if (j === n - 1 && l >= 0.25) { to = 1; ty = 0; }
+      sc.tx.style.opacity = to.toFixed(3);
+      sc.tx.style.transform = `translate3d(0,${ty.toFixed(1)}px,0)`;
+      if (l >= -0.1) active = j;
+    });
+    CINE.scenes.forEach((sc, j) => sc.li.classList.toggle('on', j === active));
+    $('#cine-chapter').textContent = `${String(active + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
+    $('#cine-bar').style.width = (CINE.p * 100).toFixed(1) + '%';
+    $('#cine-hint').style.opacity = CINE.p < 0.02 ? 1 : 0;
+    $('#sticky-cta').classList.toggle('hide-fly', r.top <= 0 && r.bottom >= innerHeight);
+  }
+  (function loopCine() {
+    if (CINE.ready) { const r = $('#cine').getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) tickCine(); }
+    requestAnimationFrame(loopCine);
+  })();
+  // Editor: elegir la foto de cada capítulo (se guarda en este navegador y se puede copiar)
+  let pickFor = 0;
+  function openPicker() {
+    const n = CINE.scenes.length, cur = recorrido();
+    const act = CINE.scenes.findIndex(sc => sc.li.classList.contains('on')); pickFor = Math.max(0, act);
+    $('#picker-title').textContent = `Capítulo ${pickFor + 1} de ${n}: ${tx(cur[pickFor].etiqueta)} — pulsa la foto que le corresponde`;
+    const g = $('#picker-grid'); g.innerHTML = '';
+    (D.fotos || []).forEach((f, i) => {
+      const b = el('button', { type: 'button', class: cur[pickFor].foto === i ? 'on' : '' }); b.appendChild(mediaFor(f, 300 + i));
+      b.insertAdjacentHTML('beforeend', `<span>${i}</span>`);
+      b.addEventListener('click', () => {
+        const saved = recorrido().map(c => c.foto); saved[pickFor] = i;
+        localStorage.setItem(editKey(), JSON.stringify(saved));
+        $('#picker').hidden = true; buildCine();
+      });
+      g.appendChild(b);
+    });
+    $('#picker').hidden = false;
+  }
+  $('#cine-edit').addEventListener('click', openPicker);
+  $('#picker-close').addEventListener('click', () => { $('#picker').hidden = true; });
+  $('#picker-copy').addEventListener('click', async () => {
+    const txt = JSON.stringify(recorrido().map(c => c.foto));
+    try { await navigator.clipboard.writeText(txt); toast('Copiado: ' + txt); } catch (_) { prompt('Copia esto:', txt); }
+  });
 
   /* ---------- Vuelo 3D con scroll ----------
    * Cada foto es un plano en el espacio a distinta profundidad. El scroll de la
@@ -493,7 +611,7 @@
     requestAnimationFrame(loop);
   })();
   addEventListener('pointermove', e => { FLY.mx = e.clientX / innerWidth - .5; FLY.my = e.clientY / innerHeight - .5; }, { passive: true });
-  let flyResize; addEventListener('resize', () => { clearTimeout(flyResize); flyResize = setTimeout(() => D && buildFly(), 250); });
+  let flyResize; addEventListener('resize', () => { clearTimeout(flyResize); flyResize = setTimeout(() => { if (D && !$('#vuelo').hidden) buildFly(); }, 250); });
 
   /* ---------- Calculadora ---------- */
   const calcState = {};

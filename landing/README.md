@@ -21,6 +21,12 @@ Después conviene repasar el archivo y añadir a mano la traducción de la descr
 
 Los archivos generados (`landing/inmuebles/*.js`, salvo el ejemplo) **no se suben a GitHub** porque llevan fotos y textos de terceros y el repositorio es público.
 
+## Modo cine (el scroll es la cámara)
+
+Con `"experiencia": "cine"` y una lista `"recorrido"` en los datos, la portada da paso a un recorrido a pantalla completa por capítulos (llegada, entrada, salón…): la cámara avanza hacia el `"foco"` de cada foto y la atraviesa hacia la siguiente, con rótulos grandes (`*texto*` sale en cursiva). `"tema": "oscuro"` pone el resto de la página en estilo editorial oscuro.
+
+Para elegir qué foto va en cada capítulo, abre la landing con `&editar=1`, pulsa *Elegir fotos* en el capítulo que quieras y luego *Copiar configuración*: copia la lista de números de foto para pegarla en `"recorrido"`.
+
 ## Rellenarla a mano
 
 1. Copia `inmuebles/ejemplo-roses.js` como `inmuebles/<id>.js`.
