@@ -104,9 +104,11 @@ window.INMUEBLE = {
     { "hora": "17:00", "texto": { "es": "Ruta a pie por el Cap de Creus", "ca": "Ruta a peu pel Cap de Creus", "en": "A hike along Cap de Creus", "fr": "Randonnée au Cap de Creus" } },
     { "hora": "20:30", "texto": { "es": "Atardecer junto a la piscina", "ca": "Posta de sol al costat de la piscina", "en": "Sunset by the pool", "fr": "Coucher de soleil au bord de la piscine" } }
   ],
+  /* Marca opcional: { "nombre": "Mi agencia", "logo": "ruta/al/logo.png" }. Vacío = distintivo neutro. */
+  "marca": { "nombre": "", "logo": "" },
   "agente": {
     "nombre": "Agente de ejemplo",
-    "cargo": { "es": "Asesor inmobiliario · Procasa", "ca": "Assessor immobiliari · Procasa", "en": "Property advisor · Procasa", "fr": "Conseiller immobilier · Procasa" },
+    "cargo": { "es": "Asesor inmobiliario", "ca": "Assessor immobiliari", "en": "Property advisor", "fr": "Conseiller immobilier" },
     "telefono": "+34600000000",
     "whatsapp": "34600000000",
     "email": "info@example.com",

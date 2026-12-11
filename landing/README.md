@@ -13,6 +13,7 @@ Página de presentación de un inmueble para enviar a compradores. Funciona sin 
 3. Fotos: pon la URL o ruta en `"src"`. Sin `src` se muestra una ilustración marcada como "Foto de ejemplo".
 4. `video_url` y `tour_360_url` aceptan enlaces para incrustar (YouTube/Vimeo embed, Matterport, Kuula…).
 5. `entorno`: lugares con `lat`/`lng`. La distancia y el tiempo se calculan solos; se pueden fijar con `minutos_pie` o `minutos_coche`.
-6. Abre `landing/?inmueble=<id>`.
+6. Marca: `marca.nombre` y `marca.logo` son opcionales. Vacíos, la página no muestra ninguna marca, solo un distintivo neutro con la población.
+7. Abre `landing/?inmueble=<id>`.
 
 El inmueble `ejemplo-roses` es ficticio: precio, datos, agente y teléfono son inventados. La calculadora es orientativa.

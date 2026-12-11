@@ -1,4 +1,5 @@
-/* Landing de inmueble Procasa — plantilla rellenable.
+/* Landing de inmueble — plantilla rellenable.
+ * Marca opcional en los datos: "marca": { "nombre": "…", "logo": "ruta.png" }. Sin marca se muestra un distintivo neutro.
  * Datos: landing/inmuebles/<id>.js (define window.INMUEBLE).
  * Uso: landing/?inmueble=<id>&lang=fr   (por defecto: ejemplo-roses, idioma del navegador)
  */
@@ -29,7 +30,7 @@
       calc_aviso: 'Estimación sin valor contractual. ITP según tramos de Catalunya para vivienda de segunda mano; consulta tu caso con un asesor.',
       contacto_eyebrow: 'Contacto', contacto_titulo: 'Ven a verla en persona', contacto_lead: 'Te enseñamos la casa cuando te venga bien, también por videollamada si estás lejos.',
       f_nombre: 'Nombre', f_telefono: 'Teléfono', f_cuando: '¿Cuándo te va bien?', f_mensaje: 'Mensaje (opcional)',
-      f_privacidad: 'Acepto que Procasa use estos datos solo para contactarme sobre este inmueble.',
+      f_privacidad: 'Acepto que se usen estos datos solo para contactarme sobre este inmueble.',
       f_enviar_wa: 'Enviar por WhatsApp', f_enviar_email: 'Enviar por email',
       cuando: ['Esta semana', 'Este fin de semana', 'La semana que viene', 'Videollamada', 'Solo quiero más información'],
       f_error: 'Rellena nombre y teléfono y acepta la casilla de privacidad.',
@@ -61,7 +62,7 @@
       calc_aviso: 'Estimació sense valor contractual. ITP segons trams de Catalunya per a habitatge de segona mà; consulta el teu cas amb un assessor.',
       contacto_eyebrow: 'Contacte', contacto_titulo: 'Vine a veure-la en persona', contacto_lead: 'T\'ensenyem la casa quan et vagi bé, també per videotrucada si ets lluny.',
       f_nombre: 'Nom', f_telefono: 'Telèfon', f_cuando: 'Quan et va bé?', f_mensaje: 'Missatge (opcional)',
-      f_privacidad: 'Accepto que Procasa faci servir aquestes dades només per contactar-me sobre aquest immoble.',
+      f_privacidad: 'Accepto que es facin servir aquestes dades només per contactar-me sobre aquest immoble.',
       f_enviar_wa: 'Enviar per WhatsApp', f_enviar_email: 'Enviar per correu',
       cuando: ['Aquesta setmana', 'Aquest cap de setmana', 'La setmana que ve', 'Videotrucada', 'Només vull més informació'],
       f_error: 'Omple nom i telèfon i accepta la casella de privacitat.',
@@ -93,7 +94,7 @@
       calc_aviso: 'Non-binding estimate. ITP uses Catalonia\'s resale brackets; check your own case with an advisor.',
       contacto_eyebrow: 'Contact', contacto_titulo: 'Come and see it', contacto_lead: 'We\'ll show you around whenever suits you, or by video call if you\'re far away.',
       f_nombre: 'Name', f_telefono: 'Phone', f_cuando: 'When suits you?', f_mensaje: 'Message (optional)',
-      f_privacidad: 'I agree that Procasa may use these details only to contact me about this property.',
+      f_privacidad: 'I agree that these details may be used only to contact me about this property.',
       f_enviar_wa: 'Send via WhatsApp', f_enviar_email: 'Send by email',
       cuando: ['This week', 'This weekend', 'Next week', 'Video call', 'Just more information'],
       f_error: 'Please fill in name and phone and tick the privacy box.',
@@ -125,7 +126,7 @@
       calc_aviso: 'Estimation sans valeur contractuelle. ITP selon le barème catalan pour l\'ancien ; vérifiez votre cas avec un conseiller.',
       contacto_eyebrow: 'Contact', contacto_titulo: 'Venez la découvrir', contacto_lead: 'Nous vous la faisons visiter quand vous voulez, ou en visioconférence si vous êtes loin.',
       f_nombre: 'Nom', f_telefono: 'Téléphone', f_cuando: 'Quand êtes-vous disponible ?', f_mensaje: 'Message (facultatif)',
-      f_privacidad: 'J\'accepte que Procasa utilise ces données uniquement pour me contacter au sujet de ce bien.',
+      f_privacidad: 'J\'accepte que ces données soient utilisées uniquement pour me contacter au sujet de ce bien.',
       f_enviar_wa: 'Envoyer par WhatsApp', f_enviar_email: 'Envoyer par e-mail',
       cuando: ['Cette semaine', 'Ce week-end', 'La semaine prochaine', 'Visioconférence', 'Juste plus d\'informations'],
       f_error: 'Indiquez votre nom et téléphone et cochez la case de confidentialité.',
@@ -141,7 +142,7 @@
   const params = new URLSearchParams(location.search);
   const id = (params.get('inmueble') || 'ejemplo-roses').replace(/[^a-z0-9_-]/gi, '');
   const browserLang = (navigator.language || 'es').slice(0, 2);
-  let lang = params.get('lang') || localStorage.getItem('procasa-lang') || (LANGS.includes(browserLang) ? browserLang : 'es');
+  let lang = params.get('lang') || localStorage.getItem('landing-lang') || (LANGS.includes(browserLang) ? browserLang : 'es');
   if (!LANGS.includes(lang)) lang = 'es';
 
   const $ = s => document.querySelector(s);
@@ -248,7 +249,12 @@
     const u = D.ubicacion || {}, d = D.datos || {};
     const lugar = [u.zona, u.poblacion].filter(Boolean).join(', ');
     const titulo = tx(D.titulo);
-    document.title = `${titulo} · ${u.poblacion || ''} · Procasa`;
+    const marca = D.marca || {};
+    document.title = [titulo, u.poblacion, marca.nombre].filter(Boolean).join(' · ');
+    const brandHTML = marca.logo ? `<img src="${esc(marca.logo)}" alt="${esc(marca.nombre || '')}">`
+      : `<span class="mark">${icon('casa')}</span><span class="mark-text">${esc(marca.nombre || [u.poblacion, u.comarca].filter(Boolean).join(' · '))}</span>`;
+    $('#marca').innerHTML = brandHTML; $('#marca').setAttribute('aria-label', marca.nombre || titulo);
+    $('#marca-footer').innerHTML = brandHTML;
     setMeta('description', `${titulo} · ${lugar} · ${money(D.precio)}`);
     setMeta('og:title', `${titulo} · ${money(D.precio)}`, true);
 
@@ -452,7 +458,7 @@
 
   /* ---------- Idioma ---------- */
   document.querySelectorAll('.langs button').forEach(b => b.addEventListener('click', () => {
-    lang = b.dataset.lang; localStorage.setItem('procasa-lang', lang);
+    lang = b.dataset.lang; localStorage.setItem('landing-lang', lang);
     const p = new URLSearchParams(location.search); p.set('lang', lang); history.replaceState(null, '', '?' + p);
     render();
   }));
