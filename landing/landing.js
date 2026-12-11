@@ -8,6 +8,7 @@
 
   const I18N = {
     es: {
+      ia_aviso: "Recorrido recreado con IA a partir de las fotos reales: algunos detalles, como la fachada, son aproximados.",
       cine_edit: 'Elegir fotos',
       cine_hint: 'Desliza: el scroll es la cámara',
       fly_hint: 'Desliza para recorrerla', fly_end: "Ven a verla en persona",
@@ -43,6 +44,7 @@
       foto_relleno: 'Foto de ejemplo', llamar: 'Llamar', mes: '/mes',
     },
     ca: {
+      ia_aviso: "Recorregut recreat amb IA a partir de les fotos reals: alguns detalls, com la façana, són aproximats.",
       cine_edit: 'Triar fotos',
       cine_hint: 'Llisca: el scroll és la càmera',
       fly_hint: 'Llisca per recórrer-la', fly_end: "Vine a veure-la en persona",
@@ -78,6 +80,7 @@
       foto_relleno: 'Foto d\'exemple', llamar: 'Trucar', mes: '/mes',
     },
     en: {
+      ia_aviso: "Tour recreated with AI from the real photos: some details, such as the façade, are approximate.",
       cine_edit: 'Choose photos',
       cine_hint: 'Scroll: you are the camera',
       fly_hint: 'Scroll to walk through it', fly_end: "Come and see it in person",
@@ -113,6 +116,7 @@
       foto_relleno: 'Sample photo', llamar: 'Call', mes: '/month',
     },
     fr: {
+      ia_aviso: "Visite recréée par IA à partir des photos réelles : certains détails, comme la façade, sont approximatifs.",
       cine_edit: 'Choisir les photos',
       cine_hint: 'Faites défiler : le scroll est la caméra',
       fly_hint: 'Faites défiler pour la visiter', fly_end: "Venez la découvrir en vrai",
@@ -439,7 +443,25 @@
       idx.appendChild(li);
       return { fr, tx: tx_, li, c };
     });
-    sec.style.height = `${CINE.scenes.length * 130 + 60}vh`;
+    // Vídeo del recorrido (opcional): un clip por capítulo, encadenados; el scroll lo reproduce
+    CINE.video = null;
+    const vr = D.video_recorrido;
+    if (vr && vr.src && !reduce) {
+      const vsrc = innerWidth < 900 && vr.src_movil ? vr.src_movil : vr.src;
+      $('#cine-ia').textContent = T('ia_aviso'); $('#cine-ia').hidden = false;
+      const v = el('video', { class: 'cine-video', muted: '', playsinline: '', preload: 'auto', poster: vr.poster || '' });
+      v.muted = true; v.playsInline = true;
+      frames.appendChild(v);
+      const loadVideo = async () => {
+        try {
+          const res = await fetch(vsrc); if (!res.ok) throw new Error(res.status);
+          const blob = await res.blob(); v.src = URL.createObjectURL(blob);
+        } catch (_) { v.src = vsrc; } // file:// u otros: carga directa
+        v.addEventListener('loadedmetadata', () => { CINE.video = v; v.pause(); sec.classList.add('has-video'); }, { once: true });
+      };
+      loadVideo();
+    }
+    sec.style.height = `${CINE.scenes.length * (vr && vr.src ? 160 : 130) + 60}vh`;
     $('#cine-hint').textContent = T('cine_hint');
     $('#cine-edit').hidden = !params.get('editar');
     $('#cine-edit').textContent = T('cine_edit') || 'Elegir fotos';
@@ -451,7 +473,11 @@
     CINE.target = Math.min(1, Math.max(0, -r.top / Math.max(1, run)));
     const now = performance.now(), dt = Math.min(100, now - (CINE.t || now)); CINE.t = now;
     CINE.p += (CINE.target - CINE.p) * (force === true ? 1 : 1 - Math.exp(-dt / 120));
-    const n = CINE.scenes.length, s = CINE.p * (n - 0.15);
+    const n = CINE.scenes.length, s = CINE.p * (CINE.video ? n : n - 0.15);
+    if (CINE.video && CINE.video.duration) {
+      const want = Math.min(CINE.video.duration - 0.05, CINE.p * CINE.video.duration);
+      if (Math.abs(CINE.video.currentTime - want) > 0.03 && !CINE.video.seeking) CINE.video.currentTime = want;
+    }
     let active = 0;
     CINE.scenes.forEach((sc, j) => {
       const l = s - j; // 0..1 dentro del capítulo

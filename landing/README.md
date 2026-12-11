@@ -27,6 +27,16 @@ Con `"experiencia": "cine"` y una lista `"recorrido"` en los datos, la portada d
 
 Para elegir qué foto va en cada capítulo, abre la landing con `&editar=1`, pulsa *Elegir fotos* en el capítulo que quieras y luego *Copiar configuración*: copia la lista de números de foto para pegarla en `"recorrido"`.
 
+### Con vídeo generado por IA
+
+Añade `"video_recorrido": { "src": "videos/<id>.mp4", "src_movil": "videos/<id>-movil.mp4", "poster": "videos/<id>.jpg" }`. El vídeo son los clips de cada capítulo encadenados (uno por capítulo, misma duración) y el scroll lo reproduce adelante y atrás. Para que el avance sea fluido hay que codificarlo con keyframes muy seguidos:
+
+```bash
+ffmpeg -f concat -safe 0 -i lista.txt -an -c:v libx264 -preset slow -crf 28 -g 4 -keyint_min 4 -sc_threshold 0 -pix_fmt yuv420p -movflags +faststart videos/<id>.mp4
+```
+
+Mientras carga se ven las fotos; la página avisa de que el recorrido está recreado con IA. Los vídeos (`landing/videos/`) no se suben a GitHub.
+
 ## Rellenarla a mano
 
 1. Copia `inmuebles/ejemplo-roses.js` como `inmuebles/<id>.js`.
