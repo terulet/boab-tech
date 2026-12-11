@@ -8,6 +8,7 @@
 
   const I18N = {
     es: {
+      fly_hint: 'Desliza para recorrerla', fly_end: "Ven a verla en persona",
       nav_galeria: 'Galería', nav_vivienda: 'La casa', nav_entorno: 'Entorno', nav_numeros: 'Números',
       cta_visita: 'Reservar visita', cta_visita_corto: 'Visitar', compartir: 'Compartir', precio: 'Precio',
       m2: 'm² construidos', habs: 'dormitorios', banos: 'baños', parcela: 'm² de parcela',
@@ -40,6 +41,7 @@
       foto_relleno: 'Foto de ejemplo', llamar: 'Llamar', mes: '/mes',
     },
     ca: {
+      fly_hint: 'Llisca per recórrer-la', fly_end: "Vine a veure-la en persona",
       nav_galeria: 'Galeria', nav_vivienda: 'La casa', nav_entorno: 'Entorn', nav_numeros: 'Números',
       cta_visita: 'Reservar visita', cta_visita_corto: 'Visitar', compartir: 'Compartir', precio: 'Preu',
       m2: 'm² construïts', habs: 'dormitoris', banos: 'banys', parcela: 'm² de parcel·la',
@@ -72,6 +74,7 @@
       foto_relleno: 'Foto d\'exemple', llamar: 'Trucar', mes: '/mes',
     },
     en: {
+      fly_hint: 'Scroll to walk through it', fly_end: "Come and see it in person",
       nav_galeria: 'Gallery', nav_vivienda: 'The house', nav_entorno: 'Area', nav_numeros: 'Numbers',
       cta_visita: 'Book a viewing', cta_visita_corto: 'Visit', compartir: 'Share', precio: 'Price',
       m2: 'm² built', habs: 'bedrooms', banos: 'bathrooms', parcela: 'm² plot',
@@ -104,6 +107,7 @@
       foto_relleno: 'Sample photo', llamar: 'Call', mes: '/month',
     },
     fr: {
+      fly_hint: 'Faites défiler pour la visiter', fly_end: "Venez la découvrir en vrai",
       nav_galeria: 'Galerie', nav_vivienda: 'La maison', nav_entorno: 'Environs', nav_numeros: 'Budget',
       cta_visita: 'Réserver une visite', cta_visita_corto: 'Visiter', compartir: 'Partager', precio: 'Prix',
       m2: 'm² construits', habs: 'chambres', banos: 'salles de bains', parcela: 'm² de terrain',
@@ -318,6 +322,7 @@
 
     renderEntorno();
     renderCalc();
+    buildFly();
 
     // Contacto
     const a = D.agente || {};
@@ -389,6 +394,106 @@
     $('#un-dia-titulo').textContent = T('un_dia', u.poblacion || '');
     $('#timeline').innerHTML = dia.map((m, i) => `<li class="reveal" style="transition-delay:${i * 80}ms"><time>${esc(m.hora)}</time><p>${esc(tx(m.texto))}</p></li>`).join('');
   }
+
+  /* ---------- Vuelo 3D con scroll ----------
+   * Cada foto es un plano en el espacio a distinta profundidad. El scroll de la
+   * sección mueve la cámara hacia delante; la cámara se balancea hacia la foto
+   * que tiene más cerca y el ratón inclina ligeramente la escena. */
+  const FLY = { items: [], depth: 0, p: 0, target: 0, mx: 0, my: 0, camX: 0, camY: 0, ready: false };
+  function buildFly() {
+    const sec = $('#vuelo'), world = $('#fly-world');
+    const fotos = (D.fotos || []).slice(0, 14);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sec.hidden = fotos.length < 3;
+    if (sec.hidden) return;
+    world.innerHTML = ''; FLY.items = [];
+    const W = innerWidth, H = innerHeight, mobile = W < 700;
+    const cardW = mobile ? W * 0.7 : Math.min(W * 0.36, 560), cardH = cardW * 460 / 770;
+    const GAP = mobile ? 640 : 720, spread = mobile ? W * 0.2 : W * 0.3;
+    const textos = (D.destacados || []).map(d => tx(d.texto));
+    let z = -400, k = 0;
+    const add = (node, x, y, zz, ry, kind, meta = {}) => {
+      node.classList.add('fly-item'); world.appendChild(node);
+      FLY.items.push({ node, x, y, z: zz, ry, kind, ...meta });
+    };
+    // Título inicial
+    const t0 = el('div', { class: 'fly-text' }, `<p>${esc(tx(D.tipo))} · ${esc((D.ubicacion || {}).poblacion || '')}</p><h3>${esc(tx(D.titulo))}</h3>`);
+    add(t0, 0, -20, z, 0, 'text'); z -= GAP * 2.2;
+    fotos.forEach((f, i) => {
+      const side = i % 2 ? 1 : -1;
+      const fig = el('figure', { class: 'fly-photo' }); fig.style.width = cardW + 'px'; fig.style.height = cardH + 'px';
+      fig.appendChild(mediaFor(f, i + 100));
+      const x = side * spread * (0.8 + ((i * 37) % 10) / 25), y = ((i * 53) % 7 - 3) * (mobile ? 14 : 22);
+      add(fig, x, y, z, -side * (mobile ? 10 : 16), 'photo', { idx: i, w: cardW, h: cardH, titulo: tx(f.titulo) });
+      z -= GAP;
+      if (i % 3 === 2 && textos[k]) { z -= GAP * 0.5; add(el('div', { class: 'fly-text' }, `<h3>${esc(textos[k++])}</h3>`), 0, 0, z, 0, 'text'); z -= GAP * 1.6; }
+    });
+    // Tarjeta final con precio y llamada a la acción
+    const end = el('div', { class: 'fly-end' }, `<small>${esc(T('precio'))}</small><strong>${esc(money(D.precio))}</strong><span>${esc(T('fly_end'))}</span><a class="btn btn-orange" href="#contacto">${esc(T('cta_visita'))}</a>`);
+    end.style.pointerEvents = 'auto';
+    z -= GAP * 0.8;
+    add(end, 0, 0, z, 0, 'end');
+    FLY.depth = -z - 160;
+    // Partículas de luz para dar sensación de profundidad
+    for (let i = 0; i < (mobile ? 40 : 90); i++) {
+      const d = el('span', { class: 'fly-dot' });
+      add(d, (Math.random() - .5) * W * 1.6, (Math.random() - .5) * H * 1.4, -Math.random() * FLY.depth - 200, 0, 'dot');
+    }
+    sec.classList.toggle('static', reduce);
+    sec.style.height = reduce ? '' : `${Math.max(4, fotos.length * 0.7 + 2) * 100}vh`;
+    $('#fly-hint').textContent = T('fly_hint');
+    FLY.total = fotos.length; FLY.ready = !reduce;
+    tickFly(true);
+  }
+  function flyProgress() {
+    const sec = $('#vuelo'), r = sec.getBoundingClientRect(), run = sec.offsetHeight - innerHeight;
+    return Math.min(1, Math.max(0, -r.top / Math.max(1, run)));
+  }
+  function tickFly(force) {
+    if (!FLY.ready) return;
+    FLY.target = flyProgress();
+    const now = performance.now(), dt = Math.min(100, now - (FLY.t || now)); FLY.t = now;
+    FLY.p += (FLY.target - FLY.p) * (force === true ? 1 : 1 - Math.exp(-dt / 140));
+    const camZ = FLY.p * FLY.depth;
+    // La cámara se acerca lateralmente a la foto más próxima por delante
+    let near = null, best = Infinity;
+    for (const it of FLY.items) if (it.kind !== 'dot') { const d = -(it.z + camZ); if (d > 150 && d < best) { best = d; near = it; } }
+    const tx_ = near ? near.x * 0.28 : 0, ty_ = near ? near.y * 0.4 : 0;
+    const kc = force === true ? 1 : 1 - Math.exp(-dt / 400);
+    FLY.camX += (tx_ - FLY.camX) * kc; FLY.camY += (ty_ - FLY.camY) * kc;
+    const W = $('#fly-world');
+    W.style.transform = `rotateX(${(-FLY.my * 3).toFixed(2)}deg) rotateY(${(FLY.mx * 4).toFixed(2)}deg) translate3d(${(-FLY.camX).toFixed(1)}px, ${(-FLY.camY).toFixed(1)}px, ${camZ.toFixed(1)}px)`;
+    let cap = null, textD = null, textO = 0;
+    for (const it of FLY.items) if (it.kind === 'text') { const d = it.z + camZ; if (d > -1100 && d < 200) { textD = d; textO = Math.min(1, (200 - d) / 300) * Math.min(1, (d + 1100) / 500); } }
+    for (const it of FLY.items) {
+      const d = it.z + camZ; // < 0 delante de la cámara
+      let o;
+      if (d > 300) o = 0;                       // ya ha pasado
+      else if (d > -60) o = (300 - d) / 360;    // desvanece al atravesarla
+      else if (d < -5200) o = 0;                // demasiado lejos (niebla)
+      else if (d < -3200) o = (d + 5200) / 2000;
+      else o = 1;
+      if (it.kind === 'dot') o *= 0.7;
+      if (textD !== null && (it.kind === 'photo' || it.kind === 'end') && d < textD) o *= 1 - textO * 0.92; // despeja lo que queda detrás del texto
+      if (it.kind === 'text') o = d > -1100 && d < 200 ? Math.min(1, (200 - d) / 300) * Math.min(1, (d + 1100) / 500) : 0;
+      it.node.style.opacity = o.toFixed(3);
+      it.node.style.visibility = o < 0.01 ? 'hidden' : 'visible';
+      const w = it.w || it.node.offsetWidth, h = it.h || it.node.offsetHeight;
+      it.node.style.transform = `translate3d(${(it.x - w / 2).toFixed(1)}px, ${(it.y - h / 2).toFixed(1)}px, ${it.z}px) rotateY(${it.ry}deg)`;
+      if (it.kind === 'photo' && d < -100 && d > -1400 && (!cap || d > cap.d)) cap = { it, d };
+    }
+    if (cap) { $('#fly-count').textContent = `${String(cap.it.idx + 1).padStart(2, '0')} / ${String(FLY.total).padStart(2, '0')}`; $('#fly-caption').textContent = cap.it.titulo; }
+    $('#fly-bar').style.width = (FLY.p * 100).toFixed(1) + '%';
+    $('#fly-hint').style.opacity = FLY.p < 0.03 ? .75 : 0;
+    const r = $('#vuelo').getBoundingClientRect();
+    $('#sticky-cta').classList.toggle('hide-fly', r.top <= 0 && r.bottom >= innerHeight);
+  }
+  (function loop() {
+    if (FLY.ready) { const r = $('#vuelo').getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) tickFly(); }
+    requestAnimationFrame(loop);
+  })();
+  addEventListener('pointermove', e => { FLY.mx = e.clientX / innerWidth - .5; FLY.my = e.clientY / innerHeight - .5; }, { passive: true });
+  let flyResize; addEventListener('resize', () => { clearTimeout(flyResize); flyResize = setTimeout(() => D && buildFly(), 250); });
 
   /* ---------- Calculadora ---------- */
   const calcState = {};

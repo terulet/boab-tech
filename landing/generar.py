@@ -55,7 +55,7 @@ EN = {'es': 'en', 'ca': 'a', 'en': 'in', 'fr': 'à'}
 EQUIPAMIENTO = [
     (r'vistas? (al|a la|sobre el) mar|vista mar|vistes al mar|vue mer|sea view', 'mar', {'es': 'Vistas al mar', 'ca': 'Vistes al mar', 'en': 'Sea views', 'fr': 'Vue mer'}),
     (r'primera l[ií]nea', 'mar', {'es': 'Primera línea de mar', 'ca': 'Primera línia de mar', 'en': 'Beachfront', 'fr': 'Front de mer'}),
-    (r'amarre|amarratge|canal', 'mar', {'es': 'Amarre o salida al canal', 'ca': 'Amarratge o sortida al canal', 'en': 'Mooring or canal access', 'fr': 'Anneau ou accès au canal'}),
+    (r'amarre|amarratge|amarrage|pantal[aá]n', 'mar', {'es': 'Amarre o salida al canal', 'ca': 'Amarratge o sortida al canal', 'en': 'Mooring or canal access', 'fr': 'Anneau ou accès au canal'}),
     (r'piscina|piscine', 'piscina', {'es': 'Piscina', 'ca': 'Piscina', 'en': 'Swimming pool', 'fr': 'Piscine'}),
     (r'jard[ií]n|jard[ií]', 'jardin', {'es': 'Jardín', 'ca': 'Jardí', 'en': 'Garden', 'fr': 'Jardin'}),
     (r'terraza|terrassa|terrasse|solarium|solàrium', 'sol', {'es': 'Terraza', 'ca': 'Terrassa', 'en': 'Terrace', 'fr': 'Terrasse'}),
