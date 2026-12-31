@@ -60,7 +60,7 @@ const TABLAP = [   // la vuelta Pesadilla: rivales mucho mejores, otro orden y u
   [['duelo', 3, 'canon', 'corta+xxl+pilares'], ['caza', 1, 'embes', 'turbo+embudo'], ['demolicion', 0, 'limite', 'corta'], ['patata', 4, 'pases', 'patin+turbo'], ['solo', 5, 'canon', 'xxl+cuello'], ['jefe', 0, 'espalda', 'corta']],
 ];
 // medido con pruebas/afina.mjs: [nivel del rival o meta de daño, número de la tercera estrella]. Un piloto de nivel medio gana del 93 % al 65 %, bajando poco a poco; en Pesadilla, uno algo mejor, del 67 % al 45 %
-const AJ = [[.04, 3], [48, 7], [.36, 7], [-.13, 6], [.05, 2], [.64, 4], [.05, 2], [.83, 3], [-.21, 5], [44, 4], [.44, 1], [.1, 3], [42, 2], [.04, 1], [.9, 1], [.03, 1], [-.15, 6], [.18, 8], [.29, 7], [.04, 2], [-.28, 4], [.03, 3], [1.03, 2], [2.9, 5], [.03, 1], [.28, 4], [54, 4], [.78, 1], [.05, 1], [.33, 2], [.43, 4], [.16, 4], [-.17, 7], [1.03, 1], [74, 3], [.95, 4], [.2, 3], [1.03, 7], [.03, 1], [57, 6], [1.08, 1], [.8, 3], [.27, 2], [-.16, 6], [.83, 3], [.94, 2], [.34, 2], [2.08, 4], [161, 3], [1.03, 4], [.18, 2], [-.21, 5], [.29, 4], [2.51, 7], [.25, 4], [1.03, 3], [114, 3], [1.09, 6], [.43, 3], [.14, 4]];
+const AJ = [[.04, 3], [46, 7], [.71, 6], [-.46, 6], [.03, 2], [.33, 4], [.09, 3], [.97, 4], [-.46, 4], [46, 4], [.83, 1], [.06, 3], [51, 1], [.03, 1], [.98, 1], [-.02, 1], [-.34, 6], [.6, 9], [.56, 7], [.09, 2], [-.42, 5], [.05, 4], [1, 2], [1.2, 3], [.04, 1], [.43, 4], [51, 4], [.83, 1], [.04, 1], [1.6, 2], [.29, 4], [.22, 4], [-.15, 7], [1.07, 1], [68, 3], [1.42, 4], [.22, 3], [.83, 7], [.04, 1], [51, 6], [.83, 1], [.64, 3], [.22, 2], [-.23, 6], [.83, 3], [.83, 2], [.07, 3], [2.67, 4], [161, 3], [1.03, 4], [.28, 2], [-.21, 6], [.31, 4], [2.2, 6], [.27, 3], [.83, 3], [114, 3], [1.08, 6], [.46, 3], [.3, 4]];
 const fila = (k, i, pes) => { const [modo, rival, e, regla] = (pes ? TABLAP : TABLA)[k][i], id = k * 6 + i + (pes ? 30 : 0), [aj, m3] = AJ[id]; return { id, estadio: k, i, modo, rival, e: [e, m3], regla, n: modo === 'demolicion' ? .1 + .12 * k + (pes ? .3 : 0) : aj, meta: modo === 'demolicion' ? aj : modo === 'caza' ? 3 + (k > 1 ? 1 : 0) + (pes ? 1 : 0) : undefined, cor: modo === 'patata' ? 4 : undefined, rivales: modo === 'patata' ? 2 + (k > 1 || pes ? 1 : 0) : modo === 'caza' ? 2 + (k > 2 || pes ? 1 : 0) : undefined, pes: pes ? 1 : 0 }; };
 export const LIGA = [0, 1].flatMap(p => ESTADIOS.flatMap((_, k) => TABLA[k].map((_, i) => fila(k, i, p))));
 export const partida = m => ({ modo: m.modo, estadio: m.estadio, nivel: m.n, meta: m.meta, rivales: m.rivales, rival: m.rival, regla: m.regla, pes: m.pes, cor: m.cor });
@@ -85,7 +85,13 @@ export const PRUEBAS = [
   [['resiste', 1, 0, -.05], ['equipo', 2, 3, .2, 'xxl'], ['jefe', 1, 0, .8]],
   [['solo', 4, 1, .02, 'xxl'], ['duelo', 2, 4, .35, 'corta'], ['jefe', 4, 0, 2]],
 ], PREM_P = [150, 250, 400];
-export const ABRE = [0, 8, 19, 31, 43];   // estrellas para abrir cada estadio
+// Sin fin: cada cinco rondas hay un jefe y el orden de modos va cambiando, para que no se repita la misma vuelta
+const RSF = [['duelo', 'caza', 'solo', 'patata'], ['resiste', 'duelo', 'caza', 'demolicion'], ['patata', 'solo', 'equipo', 'caza'], ['duelo', 'demolicion', 'resiste', 'solo']], NSF = { duelo: r => -.04 + r * .023, equipo: r => -.04 + r * .023, solo: r => -.04 + r * .014, caza: r => -.12 + r * .055, jefe: r => r * .05, patata: r => -.16 + r * .03, resiste: r => -.36 + r * .03, demolicion: () => .3 };
+export function rondaSF(r) {
+  const b = Math.floor((r - 1) / 5), k = (r - 1) % 5, modo = k === 4 ? 'jefe' : RSF[b % 4][k];
+  return { modo, estadio: k === 4 ? b % 5 : (k + Math.floor(r / 5)) % 5, meta: modo === 'caza' ? 3 + Math.min(3, r / 10 | 0) : modo === 'demolicion' ? Math.round(40 + r * 3) : undefined, rivales: 2, nivel: Math.min(1.1, NSF[modo](r)), tiempo: { jefe: 100, caza: 80, demolicion: 75, patata: undefined }[modo] ?? (modo === 'patata' ? undefined : 60), rival: r % 6, regla: r > 5 && r % 2 && modo !== 'resiste' ? ['corta', 'xxl', 'luna', 'turbo', 'patin'][r * 3 % 5] : null, vidas: r > 10 && (modo === 'duelo' || modo === 'equipo') ? [100, 100 + (r - 10) * 9] : null };
+}
+export const ABRE = [0, 9, 21, 34, 48];   // estrellas para abrir cada estadio
 export const RACHA = [100, 150, 200, 250, 300, 400, 600];   // premio de cada día seguido; el séptimo trae además una pintura que no se vende
 export const ENCARGOS = [['canon', 8], ['plenos', 6], ['ko', 3], ['sup', 3], ['limite', 2], ['embes', 4], ['armas', 6], ['gana', 3], ['toques', 40]];
 export const METAS = [['ko', 40], ['canon', 80], ['plenos', 60], ['gana', 20], ['sup', 30], ['embes', 35], ['armas', 60], ['limite', 15]];   // metas de la semana: tres, largas

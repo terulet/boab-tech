@@ -1,6 +1,6 @@
 // Dibujo base: posproceso con brillo, cielo y luz por estadio, partículas, escombros y marcas permanentes en el suelo.
 import * as T from './three.module.min.js'; import { tex, detalle, vivas } from './malla.js';
-export const U = { t: { value: 0 }, sol: { value: new T.Vector3(.5, .7, .4) }, solc: { value: new T.Color(3, 3, 3) }, nie: { value: new T.Color(.5, .5, .5) }, amb: { value: new T.Color(.4, .45, .5) }, gr: { value: new T.Vector4(.6, 1, 1.1, 0) }, kf: { value: 1 } };   // gr: brillo, exposición, saturación, viraje frío
+export const U = { t: { value: 0 }, px: { value: new T.Vector4(0, 0, 0, 0) }, sol: { value: new T.Vector3(.5, .7, .4) }, solc: { value: new T.Color(3, 3, 3) }, nie: { value: new T.Color(.5, .5, .5) }, amb: { value: new T.Color(.4, .45, .5) }, gr: { value: new T.Vector4(.6, 1, 1.1, 0) }, kf: { value: 1 } };   // gr: brillo, exposición, saturación, viraje frío
 export const RUIDO = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fb(vec3 p){return n3(p)*.5+n3(p*2.1+3.)*.27+n3(p*4.3+7.)*.15+n3(p*8.7)*.08;}`;
@@ -32,9 +32,9 @@ export const pideFoto = n => FO[n] ??= Promise.all([tex('t_' + n + '_c.webp', 1,
 export const pideCielo = i => i > 3 ? null : FO['cielo' + i] ??= tex('cielo' + i + '.webp').then(t => { t.wrapS = T.RepeatWrapping; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return fotos['cielo' + i] = t; }).catch(e => { delete FO['cielo' + i]; throw e; });
 export function sueltaFotos(no) { for (const n in fotos) if (!no.has(n)) { [fotos[n]].flat().forEach(t => { vivas.delete(t); t.dispose(); }); delete fotos[n]; delete FO[n]; } }
 // material con foto proyectada por la cara que mire: sirve para cualquier geometría sin coordenadas. loc: la foto viaja con la pieza
-export function matF(n, o = {}, tile = 4, rel = 1, loc = 0) {
+export function matF(n, o = {}, tile = 4, rel = 1, loc = 0, hue = 0) {
   const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0, vertexColors: true, ...o }), [c, r] = fotos[n];
-  m.onBeforeCompile = s => { s.uniforms.fC = { value: c }; s.uniforms.fN = { value: r };
+  m.onBeforeCompile = s => { if (hue) { s.uniforms.uPx = U.px; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uPx;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(uPx.z>0.&&gl_FragCoord.z<uPx.w&&fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.0671106,.0058372))))<.8*smoothstep(uPx.z,uPx.z*.55,distance(gl_FragCoord.xy,uPx.xy)))discard;'); } s.uniforms.fC = { value: c }; s.uniforms.fN = { value: r };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ,vR;').replace('#include <begin_vertex>', `#include <begin_vertex>
       {vec4 w=vec4(transformed,1.);vec3 q=objectNormal;
       #ifdef USE_INSTANCING
@@ -47,7 +47,7 @@ export function matF(n, o = {}, tile = 4, rel = 1, loc = 0) {
       vec3 vb=max(vColor.rgb-1.,0.);diffuseColor.rgb*=min(vColor.rgb,1.)*textureGrad(fC,u,ux,uy).rgb/.3*(.75+.4*texture2D(fC,u*.21).g/.3*.6);totalB=vb;}`).replace('uniform vec3 diffuse;', 'uniform vec3 diffuse;vec3 totalB;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(.5-fH)*.3,.05,1.);')
       .replace('#include <normal_fragment_maps>', loc ? '' : 'normal=normalize(normal+mat3(viewMatrix)*fD);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=totalB;'); };
-  m.customProgramCacheKey = () => 'f' + tile + '_' + rel + '_' + loc; return m;
+  m.customProgramCacheKey = () => 'f' + tile + '_' + rel + '_' + loc + hue; return m;
 }
 
 // ---- cielos fotografiados (el quinto es espacio, pintado); el mismo cielo ilumina las chapas
@@ -76,11 +76,11 @@ export function escena(ren) {
 export class Particulas {
   constructor(esc, n = 900) {
     this.n = n; this.i = 0; const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.D = [0, 1, 2, 3].map(i => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4).fill(i ? 0 : -1e6), 4); a.setUsage(T.DynamicDrawUsage); g.setAttribute('a' + i, a); return a; }); g.instanceCount = n;
-    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uT: U.t, uF: U.nie, uA: U.amb, uSc: U.solc, kf: U.kf },
-      vertexShader: `uniform float uT;attribute vec4 a0,a1,a2,a3;varying vec2 u;varying float k,l,sd;varying vec3 co;
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uT: U.t, uF: U.nie, uA: U.amb, uSc: U.solc, kf: U.kf, uYo: { value: new T.Vector4() } },
+      vertexShader: `uniform float uT;uniform vec4 uYo;attribute vec4 a0,a1,a2,a3;varying vec2 u;varying float k,l,sd;varying vec3 co;
       void main(){float ag=uT-a0.w;l=ag/a1.w;k=a2.z;u=position.xy;sd=fract(a0.x*7.3+a0.z*3.1+a1.x);co=a3.rgb;if(ag<0.||l>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
       if(k>5.5){vec4 mv=viewMatrix*vec4(a0.xyz,1.);vec3 vv=mat3(viewMatrix)*a1.xyz;float ln=max(length(vv.xy),.01),s=mix(a2.x,a2.y,l);vec2 dv=vv.xy/ln;mv.xyz+=vv*position.y*(1.+a2.w*s/ln);mv.xy+=vec2(dv.y,-dv.x)*position.x*s;gl_Position=projectionMatrix*mv;return;}
-      float dr=a2.w;vec3 p=a0.xyz+a1.xyz*(1.-exp(-dr*ag))/dr;p.y-=.5*a3.w*ag*ag;p.y=max(p.y,.12);float s=mix(a2.x,a2.y,1.-pow(1.-l,2.5));
+      float dr=a2.w;vec3 p=a0.xyz+a1.xyz*(1.-exp(-dr*ag))/dr;p.y-=.5*a3.w*ag*ag;p.y=max(p.y,.12);float s=mix(a2.x,a2.y,1.-pow(1.-l,2.5));if(uYo.w>.5&&a2.y>1.2&&k<1.5){vec3 r=normalize(cameraPosition-uYo.xyz),q=p-uYo.xyz;float e=dot(q,r);s*=mix(.42,1.,max(smoothstep(1.8,4.6,length(q-r*e)),step(e,-3.)));}
       if(k>2.5&&k<3.5){vec4 w=viewMatrix*vec4(p+vec3(position.x*s,.08,position.y*s),1.);w.z+=.3;gl_Position=projectionMatrix*w;return;}
       vec4 mv=viewMatrix*vec4(p,1.);if(k>1.5&&k<2.5){vec3 vv=mat3(viewMatrix)*(a1.xyz*exp(-dr*ag)-vec3(0.,a3.w*ag,0.));vec2 dv=vv.xy/max(length(vv.xy),.01);float el=1.+min(length(vv.xy)*.12,6.);s=a2.x*(1.-l*.8);mv.xy+=dv*position.y*s*el+vec2(dv.y,-dv.x)*position.x*s;}
       else{float an=sd*6.28+ag*(sd-.5)*1.6;mv.xy+=mat2(cos(an),sin(an),-sin(an),cos(an))*position.xy*s;mv.z+=s*.4;co*=1.;if(k<.5||k>4.5)l=max(l,1.-smoothstep(5.,17.,-mv.z));else if(k<1.5)l=max(l,.75*(1.-smoothstep(5.,19.,-mv.z)));}gl_Position=projectionMatrix*mv;}`,
@@ -146,5 +146,5 @@ export class Post {
   sombras() { const s = this.r.shadowMap; if (s === this.sm) return; this.sm = s; const f = s.render, L = []; s.render = (luces, esc, cam) => { if (luces.length) esc.traverseVisible(o => { const l = o.castShadow && o.geometry?.userData.sombra; if (l) { L.push(o, o.geometry); o.geometry = l; } }); f.call(s, luces, esc, cam); for (let i = 0; i < L.length; i += 2) L[i].geometry = L[i + 1]; L.length = 0; }; }
   pasa(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.s, this.cam); }
   borra(a, b, k) { const { t, d } = this.bl.uniforms; t.value = a.texture; d.value.set(k / a.width, 0); this.pasa(this.bl, b); t.value = b.texture; d.value.set(0, k / a.height); this.pasa(this.bl, a); }
-  pinta(esc, cam) { const r = this.r, B = this.b; this.sombras(); esc.updateMatrixWorld(); cam.updateMatrixWorld(); detalle(esc, cam, this.main.height * (CAL.autos > 3 ? .5 : 1), CAL.bajo); r.setRenderTarget(this.main); r.render(esc, cam); const au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; this.br.uniforms.t.value = this.main.texture; this.br.uniforms.p.value.set(1 / this.main.width, 1 / this.main.height); this.pasa(this.br, B[0]); this.borra(B[0], B[1], 1); this.bl.uniforms.t.value = B[0].texture; this.bl.uniforms.d.value.set(1 / B[0].width, 0); this.pasa(this.bl, B[2]); this.borra(B[2], B[3], 1); this.borra(B[2], B[3], 2); this.u.t.value = this.main.texture; this.u.b1.value = B[0].texture; this.u.b2.value = B[2].texture; this.pasa(this.fin, null); r.shadowMap.autoUpdate = au; }
+  pinta(esc, cam) { const r = this.r, B = this.b; this.sombras(); esc.updateMatrixWorld(); cam.updateMatrixWorld(); detalle(esc, cam, this.main.height * (CAL.autos > 3 ? .5 : 1), CAL.bajo, CAL.autos > 3 && cam.aspect > 1); r.setRenderTarget(this.main); r.render(esc, cam); const au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; this.br.uniforms.t.value = this.main.texture; this.br.uniforms.p.value.set(1 / this.main.width, 1 / this.main.height); this.pasa(this.br, B[0]); this.borra(B[0], B[1], 1); this.bl.uniforms.t.value = B[0].texture; this.bl.uniforms.d.value.set(1 / B[0].width, 0); this.pasa(this.bl, B[2]); this.borra(B[2], B[3], 1); this.borra(B[2], B[3], 2); this.u.t.value = this.main.texture; this.u.b1.value = B[0].texture; this.u.b2.value = B[2].texture; this.pasa(this.fin, null); r.shadowMap.autoUpdate = au; }
 }

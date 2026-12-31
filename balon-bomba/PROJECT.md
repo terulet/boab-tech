@@ -57,7 +57,7 @@
 - **Patata caliente con círculo que se cierra**: no se puede ir a esconder, la mecha es más corta, quien lleva la bomba corre cada vez más y estar cerca recarga turbo y súper.
 - La bomba vuelve a caer en menos de un segundo tras una mecha y en 1,2 tras un gol; un anillo y la flecha dicen dónde cae.
 - **Golpe perfecto**: turbo justo antes de tocar la bomba da más fuerza, puntos y turbo.
-- Retos con nombre y marcador contra cada amigo (guardado en el móvil, cada código cuenta una vez). Sin fin mezcla duelo, caza, solo contra dos y un jefe distinto por tramo.
+- Retos con nombre y marcador contra cada amigo (guardado en el móvil, cada código cuenta una vez). Sin fin trae un jefe distinto por tramo.
 - Repetición encuadrada en el hueco que deja el resultado, con tu coche siempre dentro. En apaisado la cámara enseña la puerta rival, y contra jefes se abre para que se vea la bomba.
 - Un enlace de reto roto, un guardado cortado, quedarse sin red al cargar o no tener 3D enseñan un aviso; ninguno deja la pantalla en negro. Una pausa pedida mientras carga se cumple al terminar.
 - El resultado no se puede cerrar sin querer si estabas pulsando al acabar. El calendario aguanta cambios de fecha sin pagar dos veces ni perder la racha.
@@ -105,7 +105,14 @@
 - **Bomba lejos**: en duelo, equipo y solo contra dos, si se te va lejos cae otra a tu lado.
 - **Dos en un móvil, parejo**: el rojo carga turbo y súper igual que el azul y de frente gana quien llega más rápido (`pruebas/reglas.mjs` lo vigila).
 - **Retos justos**: cuenta el primer intento con nombre o sin él, y repetir un reto propio cambia de partida. Un nombre raro ya no cuelga el resultado.
-- Jefes: a cada derrota se quedan con menos vida (84, 72, 64 y 58 %). La copa y Sin fin suben más suave.
+- Jefes: a cada derrota se quedan con menos vida (82, 68, 57 y 48 %; los dos últimos, 78, 60, 46 y 36 %). La copa y Sin fin suben más suave.
+- **Cada jefe con su guion** (`GUION` en `sim.js`): Triturador embiste y atrae; Quitanieves barre el campo por carriles y deja un hueco, y tras la ventisca queda agotado; Espectro solo carga saliendo de un portal; Magmatron salta encima y deja fuego; Devorador ya no embiste: traga y escupe.
+- **Aporrear no renta**: con el motor ahogado, durante 0,7 s se empuja y se choca más flojo, no se pasa la patata y el súper pierde carga (pasadas las primeras victorias). Dar turbo dos veces seguidas sin tocar nada quita el golpe perfecto siguiente. La ayuda por derrota frena al rival y protege tu base, pero ya no corrige la puntería.
+- **Sin fin con siete modos** (`rondaSF` en `datos.js`): el orden cambia en cada tramo.
+- **Menos ratos lejos**: otra bomba cae a tu lado antes, y en Resiste cae una suelta en cada respiro. En patata y caza el hielo te para 0,6 s y no pueden pasarle la bomba a un coche congelado.
+- **Tu coche siempre visible**: el fuego y el humo se encogen entre tu coche y la cámara, y las rocas grandes se abren en hueco. Los coches congelados conservan su color. Grietas del Volcán más oscuras.
+- Arreglado: al aterrizar de un salto faltaban el polvo y el sonido (dos sucesos se llamaban igual).
+- Arreglado: en dos en un móvil, tumbarlo, pausar y ponerlo de pie dejaba la pantalla bloqueada (`pruebas/toques.mjs` lo mide). Quien no hable ninguno de los siete idiomas ve el juego en inglés. Adelantar el reloj paga como mucho cuatro días sin cerrar el juego. Al seguir tras la pausa la pantalla no se apaga. La portada de arranque pesa 1 MB en vez de 7,8.
 
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.
@@ -117,11 +124,11 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
-- Habilidad (30 partidas por misión, sin la ayuda de las primeras partidas): misiones 1 a 4, quien persigue y aporrea gana el 51 % y el piloto medio el 89 %; de la 5 a la 30, 36 y 70 %; en Pesadilla, 19 y 49 %. Donde más renta aún aporrear: pruebas 2, 6 y 10 (entre 63 y 70 %).
-- Sin fin (24 partidas por piloto): aporreando se cae en la ronda 1, flojo en la 2, medio en la 4 y muy bueno en la 8 (medianas).
-- Retos con la misma semilla (40 parejas): el muy bueno gana al que aporrea el 88 % en duelo, 95 % en caza y 83 % en demolición; al medio, el 70, 75 y 63 %.
+- Habilidad (30 partidas por misión, sin la ayuda de las primeras partidas), quien aporrea / flojo / medio / bueno: misiones 1 a 5, 60 / 60 / 76 / 94 %; de la 6 a la 30, 38 / 41 / 72 / 87 %; en Pesadilla, 23 / 29 / 48 / 74 %.
+- Sin fin (40 partidas por piloto): aporreando se cae en la ronda 2, flojo en la 2, medio en la 3 y muy bueno en la 6 (medianas).
+- Retos con la misma semilla (90 parejas): el muy bueno gana al que aporrea el 90 % en duelo, 100 % en caza y 89 % en demolición; al medio, el 67, 76 y 66 %.
 - Dos personas con la misma semilla ven las bombas en el mismo sitio el 95-100 % de las veces (antes el 9 %).
-- Con el piloto medio, el quinto estadio se abre a los 37-39 minutos (antes 22-25) y las 60 misiones se ganan en 2 horas y media largas, sin contar copa, sin fin ni pruebas de coche.
+- Una hora desde cero (3 veces por piloto): el medio gana las 30 pruebas normales y abre el quinto estadio a los 30-38 minutos; el flojo y el que aporrea se quedan entre 22 y 24.
 - La bomba más cercana queda fuera de la pantalla entre el 1 y el 8 % del tiempo (antes hasta el 17 %).
 - Móvil simulado que no aguanta: entre 2 y 8 cambios de calidad en 10 minutos (antes unos 70).
 - Liga: las 60 misiones acaban siempre. El mismo piloto medio gana sobre el 85-95 % al principio, el 55-80 % al final de la liga normal y del 85 % al 30 % en Pesadilla (`pruebas/liga.mjs`, 40 partidas por prueba; error de unos 8 puntos). Sin contar la ayuda de las primeras partidas.
@@ -129,9 +136,9 @@
 - Sin tocar nada se gana como mucho un 20 % de las veces en una misión (Resiste: entre 0 y 15 %, 40 partidas por misión).
 - Copa (`pruebas/copa.mjs`): un piloto bueno gana la copa el 85 % de las veces en la división 1, el 35 % en la 6 y el 3 % en la 20 (12 partidas por prueba: cifras orientativas).
 - Habilidad en Pesadilla (60 partidas): piloto flojo, medio y bueno ganan 35, 52 y 62 % en la prueba 54 (mecha corta y bomba gigante) y 38, 48 y 77 % en la 46.
-- Los seis coches en duelo (60 partidas cada uno): ganan entre el 48 % (Cometa) y el 63 % (Topadora y Yunque); Avispa, 50 %.
+- Los seis coches en duelo (120 partidas cada uno): ganan entre el 47 % (Tiburón) y el 62 % (Yunque).
 - Tras una explosión se vuelve a tocar la bomba en unos 2,1 s de mediana (antes de 3,5 a 4,2). En patata, lejos de la bomba o sin ella un tercio del tiempo (antes la mitad).
-- Triángulos por fotograma, sombra incluida, a calidad máxima: hasta 263.000 en vertical y 350.000 en apaisado (cuatro coches y rocas en Desguace); hasta 128 dibujos. Con cuatro coches se usan antes los modelos ligeros.
+- Triángulos por fotograma, sombra incluida, a calidad máxima: hasta 263.000 en vertical y 324.000 en apaisado (cuatro coches y rocas en Desguace); hasta 128 dibujos. Con cuatro coches se usan antes los modelos ligeros y, en apaisado, también el decorado ligero.
 - Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del tercero, poco a poco.
 - En la calidad mínima, 2 contra 2 en Desguace: hasta 197.000 triángulos en apaisado, sombra incluida; el decorado repetido ya no da sombra en los niveles 5 a 7.
 - Caza: el rato más largo sin que te pase nada baja a unos 5 s de mediana (antes entre 6 y 14).

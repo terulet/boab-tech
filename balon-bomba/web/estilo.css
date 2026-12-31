@@ -125,7 +125,7 @@ body:has(.ba.hay) #guia{max-width:min(calc(100vw - 226px),300px)}
 .tres .vie{opacity:.4}@media (orientation:landscape){.dos .ests button{min-width:44px}}
 #apodo{-webkit-user-select:text;user-select:text;width:100%;min-height:48px;padding:8px 14px;border:0;border-left:5px solid var(--ama);background:#0009;color:#fff;font:600 20px/1.2 Bar;border-radius:0;outline-offset:-2px}#apodo::placeholder{color:#fff8}
 .vsn{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr);gap:10px;align-items:center;background:#ffffff12;padding:8px 14px;font-size:19px}.vsn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vsn span:last-child{text-align:right}.vsn b{font:italic 900 34px/1 Bar;color:var(--azul)}.vsn i{font-style:normal;opacity:.6}.vsn i+b{color:var(--rojo)}
-@media (orientation:landscape){#hud:not(.local) #marca{justify-content:space-between}#hud:not(.local) .vida{flex:0 1 25vw}#hud:not(.local) .rojo{margin-right:52px}#hud:not(.local) #reloj{font-size:26px;min-width:44px;margin-right:auto;text-align:left}#bpausa{top:calc(4px + var(--t))!important}#aviso:not(.cu){transform-origin:0 50%;left:calc(12px + var(--l));right:auto;top:66px;max-width:38vw;padding:0;text-align:left;font-size:clamp(24px,7vmin,38px)!important}}
+@media (orientation:landscape){#hud:not(.local) #marca{justify-content:space-between}#hud:not(.local) .vida{flex:0 1 25vw}#hud:not(.local) .rojo{margin-right:52px}#hud:not(.local) #reloj{font-size:26px;min-width:44px;margin-right:auto;text-align:left}#bpausa{top:calc(4px + var(--t))!important}#aviso:not(.cu){transform-origin:0 50%;left:calc(12px + var(--l));right:auto;top:84px;max-width:38vw;padding:0;text-align:left;font-size:clamp(24px,7vmin,38px)!important}}
 #cifra.dosn{display:grid;justify-items:center;gap:52px;font-size:28px}#cifra.dosn::before{content:attr(data-n);transform:rotate(180deg)}
 h2:focus,#capa>:focus{outline:0}.carga{padding:0 20px;text-align:center}.lenta{min-height:56px}
 @media (orientation:landscape){.fin .ext{padding-top:2px;padding-bottom:2px;min-height:0;margin-bottom:3px}}
@@ -158,3 +158,5 @@ body.grande #capa :is(small,p,.ayu,.reg,.mot,.enc span,.sup span,.sup em,.lo,.ca
 .jug .nom{pointer-events:none}@media (orientation:portrait) and (max-height:640px){.res.mi{max-height:100dvh;overflow-y:auto}.res.mi>.b.p:last-child,.res.mi .bts{position:sticky;bottom:0;z-index:2}}
 @media (orientation:landscape) and (max-width:620px){.dosb .b{font-size:14px;gap:5px;padding:4px 8px}.dosb .b b{font-size:15px;flex:none}.dosb .b span{min-width:0}.dos .med .f3 .b{font-size:13px;padding-inline:2px}}
 body.grande .vida b{font-size:18px}body.grande #sub{font-size:22px}body.grande #racha{font-size:26px}body.grande .bt span{font-size:25px}body.grande .med p{font-size:18px}
+
+@media (orientation:landscape) and (max-width:620px){.prub b{display:none}.res .dat em{display:none}}

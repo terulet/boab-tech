@@ -69,7 +69,7 @@ function une(a, b) { if (Array.isArray(a) || typeof a !== 'object' || a === null
 
 // ---- idiomas: textos = { es: {...}, en: {...} }; <b data-t="jugar"></b> se rellena solo. t('oleada', { n: 3 })
 export function idiomas(textos, base = 'es', clave = 'idioma') {
-  let g; try { g = localStorage.getItem(clave); } catch {} const pide = [g, ...(navigator.languages || [navigator.language])].filter(Boolean).map(l => l.toLowerCase().split('-')[0]); let act = pide.find(l => textos[l]) || base;
+  let g; try { g = localStorage.getItem(clave); } catch {} const pide = [g, ...(navigator.languages || [navigator.language])].filter(Boolean).map(l => l.toLowerCase().split('-')[0]); let act = pide.find(l => textos[l]) || (textos.en ? 'en' : base);   // quien no hable ninguno de los siete, en inglés
   const t = (k, v = {}) => ((+v.n === 1 ? textos[act][k + '_1'] : undefined) ?? textos[act][k] ?? textos[base][k] ?? k).replace(/\{(\w+)\}/g, (_, q) => v[q] ?? '');
   const pinta = (r = document) => { document.documentElement.lang = act; r.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); }); };
   const faltan = () => Object.fromEntries(Object.keys(textos).map(l => [l, Object.keys(textos[base]).filter(k => !(k in textos[l]))]).filter(([, f]) => f.length));   // para las pruebas: debe salir {}
