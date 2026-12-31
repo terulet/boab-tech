@@ -63,7 +63,7 @@ export function temblor(max = .5, baja = 1.6) { let t = 0, r = 0; return { sumar
 export function combo({ dura = 2.6, escalones = [0, 5, 12, 25, 45] } = {}) { const c = { n: 0, t: 0, x: 1, mejor: 0, suma(k = 1) { c.n += k; c.t = dura; c.mejor = Math.max(c.mejor, c.n); const x = escalones.filter(e => c.n >= e).length, sube = x > c.x; c.x = x; return sube; }, paso(dt) { if (c.t > 0 && (c.t -= dt) <= 0) { const n = c.n; c.n = 0; c.x = 1; c.alCortar?.(n); } }, get queda() { return Math.max(0, c.t / dura); } }; return c; }
 
 // ---- guardado con versión: nunca borra lo de una versión anterior, lo completa
-export function guardado(clave, nuevo) { let d = structuredClone(nuevo); try { const v = JSON.parse(localStorage.getItem(clave)); if (v && typeof v === 'object') d = une(d, v); } catch {} return { d, guarda() { try { localStorage.setItem(clave, JSON.stringify(d)); return true; } catch { return false; } } }; }
+export function guardado(clave, nuevo) { let d = JSON.parse(JSON.stringify(nuevo)); try { const v = JSON.parse(localStorage.getItem(clave)); if (v && typeof v === 'object') d = une(d, v); } catch {} return { d, guarda() { try { localStorage.setItem(clave, JSON.stringify(d)); return true; } catch { return false; } } }; }
 function une(a, b) { if (Array.isArray(a) || typeof a !== 'object' || a === null) return typeof b === typeof a && b !== null ? b : a; const o = { ...a }; for (const k in b) if (k !== '__proto__') o[k] = k in a ? une(a[k], b[k]) : b[k]; return o; }
 
 // ---- idiomas: textos = { es: {...}, en: {...} }; <b data-t="jugar"></b> se rellena solo. t('oleada', { n: 3 })

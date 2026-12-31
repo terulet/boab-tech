@@ -7,7 +7,7 @@
 ## Hecho
 - 5 estadios con lugar, luz, mecánica y jefe propios: Desguace (rampas), Banquisa (resbala), Azotea Neón (portales), Volcán (lava y géiseres), Órbita (poca gravedad, dos bombas, vórtice).
 - 9 modos: duelo, 2 contra 2, solo contra dos, caza (sin puertas: gana quien revienta coches), demolición, patata caliente, resiste, jefe y dos en el mismo móvil. Liga de 60 misiones: 30 normales y 30 de Pesadilla, cada una con su rival, su reto y a veces una regla (mecha corta, bombas enormes, luna, hielo, turbo libre, dos bombas).
-- 6 coches con habilidad propia, 12 pinturas (cromo y lava solo se ganan jugando), 5 estelas. Las pinturas y estelas no dan ventaja.
+- 6 coches con habilidad propia, 15 pinturas y 6 estelas; seis premios no se venden, solo se ganan, y hay además una pintura distinta cada temporada de cuatro semanas (se gana con dos copas). Las pinturas y estelas no dan ventaja.
 - 6 armas. Repetición de la mejor jugada. Monedas solo jugando: no hay compras.
 - Reto a un amigo sin servidor: código `BB1.` con semilla, daño y recorrido (sale su fantasma).
 - Segunda versión del arte, aspecto adulto: 6 coches, 5 jefes y la bomba rehechos de cero (coches 11.000 a 15.000 triángulos; jefes 15.000 a 18.000). Pintura a dos tonos con brillo metálico, dorsales, faros, remaches y desgaste.
@@ -42,6 +42,13 @@
 - Sin fin guarda cada ronda ganada. Pausa con cuenta atrás al volver, aviso si no se puede guardar, opción para zurdos, y copia del guardado fuera de la web en la app (sin compilar).
 - Cielos, fotos de los estadios, Espectro y rocas del terremoto rehechos; en apaisado la cámara va más cerca.
 
+- **Primeras partidas más amables**: en las tres primeras victorias de liga (y tras cada derrota) se frena el toque hacia tu propia puerta, tu base aguanta más y el rival corre menos. La guía ya no se atasca y recuerda el súper hasta que lo usas.
+- **Al marcar, la explosión te devuelve volando al campo**; si revientas dos veces en 14 s, vuelves con más protección y medio súper.
+- **Dos en el mismo móvil**: cada uno elige coche (los seis, aunque no los tengas), duelo, caza o patata, estadio y al mejor de tres con tanteo. Marcador en el lateral y avisos del derecho para cada jugador.
+- **Garaje nuevo**: nave oscura con plataforma, luces y reflejos. Coches repintados a doble resolución. Bomba y fortaleza se vuelven translúcidas con una trama limpia. Público desenfocado de cerca.
+- Tras cada partida sale cuánto falta para el siguiente coche. Precios: 400, 1.200, 3.000, 6.000 y 10.000.
+- Salir no evita perder: la copa y el sin fin cuentan la partida empezada (un reintento), y cambiar la fecha del móvil no vuelve a pagar premios.
+
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.
 - Cámara fija detrás de tu lado; no gira nunca.
@@ -52,10 +59,12 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
-- Liga: las 60 misiones acaban siempre. El mismo piloto medio gana del 95 % al principio al 62 % al final de la liga normal, y del 70 % al 33 % en Pesadilla (`pruebas/afina.mjs`; error de unos 8 puntos). Sin tocar nada se gana como mucho un 20 % de las veces en una misión.
-- Copa (`pruebas/copa.mjs`): un piloto medio gana la copa el 82 % de las veces en la división 1, el 26 % en la 6 y el 2 % en la 20 (12 partidas por prueba: cifras orientativas).
-- Los seis coches en duelo (60 partidas cada uno): ganan entre el 52 % y el 75 %.
-- Triángulos por fotograma, sombra incluida: hasta 201.000 en duelo y 256.000 en 2 contra 2; hasta 101 dibujos.
+- Liga: las 60 misiones acaban siempre. El mismo piloto medio gana del 93 % al principio al 65 % al final de la liga normal; en Pesadilla, uno algo mejor, del 67 % al 45 % (`pruebas/afina.mjs`; error de unos 8 puntos). Sin contar la ayuda de las primeras partidas.
+- Primera misión con un jugador simulado que solo persigue la bomba: gana el 90 % con la ayuda (32 % sin ella).
+- Sin tocar nada se gana como mucho un 20 % de las veces en una misión.
+- Copa (`pruebas/copa.mjs`): un piloto bueno gana la copa el 94 % de las veces en la división 1, el 41 % en la 6 y el 9 % en la 20 (8 partidas por prueba: cifras muy orientativas).
+- Los seis coches en duelo (60 partidas cada uno): ganan entre el 55 % y el 70 %.
+- Triángulos por fotograma, sombra incluida: hasta 201.000 en duelo y 257.000 en 2 contra 2; hasta 101 dibujos.
 - Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del cuarto.
 - El juego se recupera si iOS le quita los gráficos (comprobado forzándolo en el simulador).
 
@@ -65,14 +74,13 @@
 - La dificultad se ha medido con pilotos automáticos, no con personas.
 
 ## Siguiente paso
-0. Detalles de pintura por pulir: aletas del Bruto y el texto de la puerta del Yunque.
 1. Que lo juegues en tu iPhone y digas qué falla.
 2. TestFlight desde el Mac: `cd iphone && python3 monta.py ../web && ./subir.sh TEAM_ID`.
 3. Clasificación mundial y avisos: Game Center, necesita tu cuenta de Apple. No empezado.
 4. En directo por internet: hace falta servidor (tiene coste). No empezado.
 
 ## Pruebas
-`bash pruebas/liga.sh 40 .5` equilibrio · `bash pruebas/todo.sh` 60 misiones en navegador · `node pruebas/reglas.mjs` reglas y ataques de jefe · `node pruebas/fallos.mjs` guardados dañados, coches fantasma, códigos · `node pruebas/afina.mjs ESTADIO` ajusta la dificultad · `node pruebas/diario.mjs` racha, encargos, tienda y sin fin · `node pruebas/copa.mjs` copa semanal · `node pruebas/peso.mjs` triángulos y contexto gráfico · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
+`bash pruebas/liga.sh 40 .5` equilibrio · `bash pruebas/todo.sh` 60 misiones en navegador · `node pruebas/reglas.mjs` reglas y ataques de jefe · `node pruebas/fallos.mjs` guardados dañados, coches fantasma, códigos · `node pruebas/afina.mjs ESTADIO` ajusta la dificultad · `node pruebas/diario.mjs` racha, encargos, tienda y sin fin · `node pruebas/copa.mjs` copa semanal · `node pruebas/trampas.mjs` salir a medias, fechas y dos jugadores · `node pruebas/peso.mjs` triángulos y contexto gráfico · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
 
 ## Licencias
 - Three.js 0.170: MIT. Letra Barlow Condensed: OFL 1.1 (`web/letra/LICENSE-OFL.txt`).

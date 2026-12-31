@@ -6,4 +6,4 @@ def dibuja(k):   # fauces y ojo de caza de la Segunda Guerra Mundial, número y 
     k.pin(p*(np.abs(ax)<.30)*(y>1.1)*(z<-.9)*(ax>.0)*(z>-2.1),ne); k.pin(k.letra('66',p*(ax>.75)*(np.abs(z+.15)<.5),np.where(x>0,-1,1)*(z+.15)/.62+.5,(1.10-y)/.36,640,380),bl)
     k.pin(k.letra('66',p*(y>1.68)*(ax<.6),x/.9+.5,(z-.02)/.42,700,360),bl); k.pin(p*(ax>.8)*(np.abs(y-.62)<.02),bl); k.hollin=k.ss(.5,.9,z)*k.es('cromo')*.8
     # dos tonos: aletas en negro mate con filo claro y bajos oscuros
-    ax=np.abs(x); al=p*(ax>0.9)*((np.hypot(z-(-1.5),y-0.5)<0.86)|(np.hypot(z-(1.42),y-0.5)<0.86)); k.pin(al,[.030,.030,.033]); k.pin(p*(ax>.7)*(ax<.9)*(y<.60),[.030,.030,.033])
+    ax=np.abs(x); al=p*(ax>0.9)*((np.hypot(z-(-1.5),y-0.5)<0.86)|(np.hypot(z-(1.42),y-0.5)<0.86)); k.pin(al,[.030,.030,.033],0); k.pin(p*(ax>.7)*(ax<.9)*(y<.60),[.030,.030,.033],0)

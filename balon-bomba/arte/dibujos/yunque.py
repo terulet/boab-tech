@@ -4,4 +4,4 @@ def dibuja(k):   # plantillas militares y franjas de peligro en la defensa
     k.pin(k.es('acero')*(z<-2.45)*(np.abs(y-.7)<.14)*k.franja(x+y,.30),[.60,.30,.015]); k.pin(k.es('acero')*(z<-2.45)*(np.abs(y-.7)<.14)*(1-k.franja(x+y,.30)),[.02,.02,.022]); k.pin(p*(np.abs(y-1.355)<.02)*(z>-1),bl)
     k.hollin=k.ss(1.9,2.4,y)*(np.abs(x)>1.0)
     # dos tonos: aletas en negro mate con filo claro y bajos oscuros
-    ax=np.abs(x); al=p*(ax>0.86)*((np.hypot(z-(-1.42),y-0.56)<0.92)|(np.hypot(z-(1.3),y-0.56)<0.92)); k.pin(al,[.030,.030,.033]); k.pin(p*(ax<.9)*(y<.80),[.030,.030,.033])
+    ax=np.abs(x); al=p*(ax>0.86)*((np.hypot(z-(-1.42),y-0.56)<0.92)|(np.hypot(z-(1.3),y-0.56)<0.92)); k.pin(al,[.030,.030,.033],0); k.pin(p*(ax<.9)*(y<.80),[.030,.030,.033],0)

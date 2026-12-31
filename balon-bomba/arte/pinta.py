@@ -24,7 +24,7 @@ def pinta(n,a):
     k.es=es=lambda *a:np.isin(i,[IDS.index(m) for m in a if m in IDS]); f=1/a.escala
     k.n1=n1=rui(p,.9*f,4); k.n2=n2=rui(p,3.3*f,4,1); k.n3=n3=rui(p,11*f,3,2); k.n4=n4=rui(p,30*f,2,3); k.hil=hil=rui((x*9*f,y*.9*f,z*9*f),1,3,4); arr=rui((x*2.2*f+y*7*f,y*30*f,z*2.4*f),1,2,5)
     k.parte=np.round(x/PASO).astype(int); k.lx=x-k.parte*PASO; viejo=ss(-.85,-.5,n3+n2*.5)   # la pintura de los dibujos también se gasta
-    def pin(q,col): k.c=mezcla(k.c,q*viejo,col)
+    def pin(q,col,gasta=1): k.c=mezcla(k.c,Gf(np.broadcast_to(np.asarray(q,np.float32),x.shape),1.1)*(viejo if gasta else 1),col)   # borde suave; gasta=0: pintura entera, sin que asome la de abajo
     k.pin=pin; k.letra=lambda t,m,U,V,w=900,h=300:m*pon(texto(t,w,h,.86),U,V); k.franja=lambda s,paso=.6:((s/paso)%1<.5)*1.
     for d in(f'dibujos/{n}.py',os.path.join(os.path.dirname(__file__),'dibujos',f'{n}.py')):
         if os.path.exists(d): e=importlib.util.spec_from_file_location('dib',d); m=importlib.util.module_from_spec(e); e.loader.exec_module(m); m.dibuja(k); break

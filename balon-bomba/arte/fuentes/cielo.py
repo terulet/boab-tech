@@ -1,6 +1,6 @@
 import numpy as np; from PIL import Image
 D='../mod'; W,H=2048,1024; yy,xx=np.mgrid[0:H,0:W]; el=(.5-(yy+.5)/H)*180; az=(xx+.5)/W*360
-def pon(n,a,rot=0): a=np.roll(a,int(rot/360*W),1)[:H//2+48]; np.nan_to_num(a,copy=False,nan=0,posinf=12); Image.fromarray((np.cbrt(np.clip(a/8,0,1))*255+np.random.rand(*a.shape[:2],1)*1.2).clip(0,255).astype(np.uint8)).save(f'{D}/{n}.webp',quality=97,method=6); m=a[:H//2]; print(n,'media',m.mean((0,1)).round(3),'horizonte',a[H//2-30:H//2-4].mean((0,1)).round(3))
+def pon(n,a,rot=0): a=np.roll(a,int(rot/360*W),1)[:H//2+48]; np.nan_to_num(a,copy=False,nan=0,posinf=12); Image.fromarray((np.cbrt(np.clip(a/8,0,1))*255+np.random.rand(*a.shape[:2],1)).clip(0,255).astype(np.uint8)).save(f'{D}/{n}.webp',**(dict(lossless=True) if n in('cielo1','cielo3') else dict(quality=97)),method=6)   # los cielos lisos, sin pérdida: si no, salen cuadros; m=a[:H//2]; print(n,'media',m.mean((0,1)).round(3),'horizonte',a[H//2-30:H//2-4].mean((0,1)).round(3))
 L=lambda n:np.nan_to_num(np.load(f'hn/{n}.npy').astype(np.float32),posinf=60000)
 def norm(a,m,tope=12): a=np.minimum(a,np.percentile(a,99.93)*3); return np.clip(a*m/np.median(a[:H//2].mean(-1)),0,tope)
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); lum=lambda a:a@np.array([.3,.59,.11],np.float32)

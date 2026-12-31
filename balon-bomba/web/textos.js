@@ -164,6 +164,27 @@ pint_esmeralda: Pintura nueva: esmeralda|Pintura nova: maragda|New paint: emeral
 pr_copa: Llega a la división 5|Arriba a la divisió 5|Reach division 5|Atteins la division 5|Erreiche Division 5|Arriva in divisione 5|Chegue à divisão 5
 l_copa: Gana una copa semanal|Guanya una copa setmanal|Win a Weekly Cup|Gagne une coupe de la semaine|Gewinne einen Wochenpokal|Vinci una coppa settimanale|Ganhe uma copa semanal
 l_copa5: Gana 5 copas semanales|Guanya 5 copes setmanals|Win 5 Weekly Cups|Gagne 5 coupes de la semaine|Gewinne 5 Wochenpokale|Vinci 5 coppe settimanali|Ganhe 5 copas semanais
+e_armas_1: Usa un arma|Fes servir una arma|Use a weapon|Utilise une arme|Setze eine Waffe ein|Usa un'arma|Use uma arma
+racha_dia_1: Primer día de racha|Primer dia de ratxa|Streak: day 1|Série : 1er jour|Serie: Tag 1|Primo giorno di serie|Primeiro dia da sequência
+sf_sale: Si sales o reinicias, solo puedes repetir esta ronda una vez|Si surts o reinicies, només pots repetir aquesta ronda un cop|If you quit or restart, you can replay this round only once|Si tu quittes ou recommences, tu ne peux rejouer cette manche qu'une fois|Bei Abbruch oder Neustart kannst du diese Runde nur einmal wiederholen|Se esci o ricominci, puoi ripetere questo round una sola volta|Se sair ou reiniciar, só pode repetir esta rodada uma vez
+sf_ult: Si sales o reinicias ahora, pierdes la ronda|Si surts o reinicies ara, perds la ronda|Quit or restart now and you lose the round|Quitter ou recommencer maintenant fait perdre la manche|Abbruch oder Neustart kostet dich jetzt die Runde|Se esci o ricominci ora, perdi il round|Se sair ou reiniciar agora, perde a rodada
+golpe_final: El golpe final|El cop final|The final blow|Le coup final|Der letzte Treffer|Il colpo finale|O golpe final
+ya_compra: ¡Ya puedes comprar {n}!|Ja pots comprar {n}!|You can buy {n} now!|Tu peux acheter {n} !|{n} ist jetzt drin!|Puoi comprare {n}!|Já pode comprar {n}!
+nueva_est: Estela nueva: {n}|Estela nova: {n}|New trail: {n}|Nouvelle traînée : {n}|Neue Spur: {n}|Nuova scia: {n}|Novo rastro: {n}
+nueva_pin: Pintura nueva: {n}|Pintura nova: {n}|New paint: {n}|Nouvelle peinture : {n}|Neuer Lack: {n}|Nuova vernice: {n}|Nova pintura: {n}
+c_campeon: Campeón|Campió|Champion|Champion|Champion|Campione|Campeão
+c_zafiro: Zafiro|Safir|Sapphire|Saphir|Saphir|Zaffiro|Safira
+c_leyenda: Leyenda|Llegenda|Legend|Légende|Legende|Leggenda|Lenda
+c_temp: Temporada {n}|Temporada {n}|Season {n}|Saison {n}|Saison {n}|Stagione {n}|Temporada {n}
+pr_temp: Gana 2 copas esta temporada|Guanya 2 copes aquesta temporada|Win 2 cups this season|Gagne 2 coupes cette saison|Gewinne 2 Pokale in dieser Saison|Vinci 2 coppe in questa stagione|Ganhe 2 copas nesta temporada
+pr_copa10: Llega a la división 10|Arriba a la divisió 10|Reach division 10|Atteins la division 10|Erreiche Division 10|Arriva in divisione 10|Chegue à divisão 10
+pr_copa15: Llega a la división 15|Arriba a la divisió 15|Reach division 15|Atteins la division 15|Erreiche Division 15|Arriva in divisione 15|Chegue à divisão 15
+pr_copa20: Llega a la división 20|Arriba a la divisió 20|Reach division 20|Atteins la division 20|Erreiche Division 20|Arriva in divisione 20|Chegue à divisão 20
+al_mejor: al mejor de 3|al millor de 3|best of 3|en 2 manches gagnantes|zwei Siege zählen|al meglio di 3|melhor de 3
+d_local: Mete la bomba en la puerta del otro|Fica la bomba a la porta de l'altre|Push the bomb into the other gate|Pousse la bombe dans la porte adverse|Bombe ins Tor des anderen|Spingi la bomba nella porta avversaria|Empurre a bomba para o portão do outro
+d_caza2: Sin puertas: revienta el otro coche 3 veces|Sense portes: rebenta l'altre cotxe 3 cops|No gates: wreck the other car 3 times|Sans portes : détruis l'autre voiture 3 fois|Ohne Tore: Schrotte das andere Auto dreimal|Senza porte: distruggi l'altra auto 3 volte|Sem portões: destrua o outro carro 3 vezes
+sig_ronda: Siguiente ronda|Següent ronda|Next round|Manche suivante|Nächste Runde|Prossimo round|Próxima rodada
+cambiar: Cambiar|Canviar|Change|Changer|Ändern|Cambia|Mudar
 anterior: Anterior|Anterior|Previous|Précédent|Zurück|Precedente|Anterior
 fallo: No se ha podido abrir|No s'ha pogut obrir|Could not open|Ouverture impossible|Start fehlgeschlagen|Impossibile aprire|Não foi possível abrir
 otra_vez: Probar otra vez|Torna-ho a provar|Try again|Réessayer|Nochmal versuchen|Riprova|Tentar de novo
@@ -256,7 +277,7 @@ racha_falta: Juega una partida para cobrar el de hoy.|Juga una partida per cobra
 racha_dia: Día {n} seguido|Dia {n} seguit|Day {n} in a row|{n}e jour de suite|Tag {n} in Folge|Giorno {n} di fila|Dia {n} seguido
 primera_dia: Primera victoria del día|Primera victòria del dia|First win of the day|Première victoire du jour|Erster Sieg des Tages|Prima vittoria del giorno|Primeira vitória do dia
 encargos: Encargos de hoy|Encàrrecs d'avui|Today's jobs|Missions du jour|Aufträge für heute|Incarichi di oggi|Tarefas de hoje
-en_canon: Da {n} cañonazos|Fes {n} canonades|Land {n} cannon shots|Fais {n} boulets|Lande {n} Kanonenschüsse|Fai {n} cannonate|Dê {n} canhonaços
+en_canon: Da {n} cañonazos|Fes {n} canonades|Land {n} power shots|Fais {n} coups de canon|Schaffe {n} Kanonenschüsse|Fai {n} cannonate|Dê {n} canhonaços
 en_plenos: Mete {n} bombas|Fica {n} bombes|Score {n} bombs|Marque {n} bombes|Triff {n}-mal ins Tor|Segna {n} bombe|Marque {n} bombas
 en_ko: Revienta {n} coches|Rebenta {n} cotxes|Wreck {n} cars|Détruis {n} voitures|Zerstöre {n} Autos|Distruggi {n} auto|Destrua {n} carros
 en_sup: Usa {n} súper|Fes servir {n} súpers|Use {n} supers|Utilise {n} supers|Nutze {n} Supers|Usa {n} super|Use {n} supers
@@ -275,7 +296,7 @@ contra: contra {n}|contra {n}|vs {n}|contre {n}|gegen {n}|contro {n}|contra {n}
 limite: ¡Al límite! ×1,5|Al límit! ×1,5|Last second! ×1.5|À la limite ! ×1,5|Letzte Sekunde! ×1,5|Al limite! ×1,5|No limite! ×1,5
 roce: + súper|+ súper|+ super|+ super|+ Super|+ super|+ super
 traga: ¡Se la ha tragado!|Se l'ha empassada!|It swallowed the bomb!|Il l'a avalée !|Er hat sie verschluckt!|L'ha ingoiata!|Engoliu!
-t_tripa: ¡Embístelo con turbo y le explota dentro!|Envesteix-lo amb turbo i li explota a dins!|Ram it with turbo and it blows up inside!|Percute-le au turbo : elle explose dedans !|Ramm ihn mit Turbo, dann knallt sie in ihm!|Speronalo col turbo e gli esplode dentro!|Bata nele com turbo e exploda lá dentro!
+t_tripa: ¡Embístelo con turbo y le explota dentro!|Envesteix-lo amb turbo i li explota a dins!|Ram it with boost and it blows up inside!|Percute-le au turbo : elle explose dedans !|Ramm ihn mit Turbo, dann knallt sie in ihm!|Speronalo col turbo e gli esplode dentro!|Bata nele com turbo e exploda lá dentro!
 t_mecha: ¡Va a explotar! Que no te pille en tu lado|Explotarà! Que no t'enxampi al teu costat|It's about to blow! Get it off your side|Elle va exploser ! Pas de ton côté !|Gleich knallt es! Nicht auf deiner Seite!|Sta per esplodere! Via dalla tua metà!|Vai explodir! Tire-a do seu lado!
 t_suelta: ¡La tienes! Apunta y toca otra vez|La tens! Apunta i torna a tocar|Got it! Aim and tap again|Tu l'as ! Vise et touche encore|Du hast sie! Zielen, nochmal tippen|Presa! Mira e tocca ancora|Você pegou! Aponte e toque de novo
 j_triturador: ¡Imán gigante!|Imant gegant!|Giant magnet!|Aimant géant !|Riesenmagnet!|Magnete gigante!|Ímã gigante!
