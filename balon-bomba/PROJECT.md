@@ -38,12 +38,12 @@
 - Las dos primeras tandas de ideas. Quiere géneros muy vendibles: coches, deporte, guerra, plataformas y piques.
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
-## Medido (simulador, 40 partidas por misión, piloto medio)
-- Gana entre 35 % y 98 %; dura entre 39 y 102 s. Sin tocar nada: 0 a 15 %. Las 30 misiones acaban siempre.
-- Los seis coches en duelo (60 partidas): ganan entre 43 % y 78 %; 1,5 súper por partida y entre 0,4 y 1,4 coches reventados. El Cometa es el más flojo.
-- Con el arte nuevo: hasta 91 dibujos y 235.000 a 476.000 triángulos por fotograma (lo más cargado: Desguace, y 2 contra 2 en apaisado). Se pasa del objetivo de 350.000 en parte: si un iPhone va justo, bajar primero el público y las grúas.
-- Las 30 misiones seguidas: sin errores y memoria estable (30 a 52 texturas).
-- Carpeta `web/`: unos 26 MB.
+## Medido (simulador, piloto medio)
+- Liga: las 60 misiones acaban siempre. Normales: gana entre 33 % y 100 %; Pesadilla: entre 21 % y 100 % (24 partidas por misión). Duran entre 24 y 119 s.
+- Los seis coches en duelo (60 partidas): ganan entre 62 % y 70 %.
+- Triángulos por fotograma, sombra incluida: hasta 222.000 en duelo y 268.000 en 2 contra 2; hasta 93 dibujos. Antes llegaba a 550.000.
+- Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del cuarto.
+- El juego se recupera si iOS le quita los gráficos (comprobado forzándolo en el simulador).
 
 ## Sin comprobar
 - Nada se ha probado en un iPhone real: fluidez, calor, tacto, vibración y volumen del sonido.
@@ -58,7 +58,7 @@
 3. En directo por internet: hace falta servidor (tiene coste). No empezado.
 
 ## Pruebas
-`bash pruebas/liga.sh 40 .5` equilibrio · `node pruebas/todo.mjs` 30 misiones en navegador · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
+`bash pruebas/liga.sh 40 .5` equilibrio · `bash pruebas/todo.sh` 60 misiones en navegador · `node pruebas/reglas.mjs` reglas y ataques de jefe · `node pruebas/diario.mjs` racha, encargos, tienda y sin fin · `node pruebas/peso.mjs` triángulos y contexto gráfico · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
 
 ## Licencias
 - Three.js 0.170: MIT. Letra Barlow Condensed: OFL 1.1 (`web/letra/LICENSE-OFL.txt`).
@@ -66,4 +66,4 @@
 - Todo lo demás (modelos, sonidos, textos) está hecho para este juego.
 
 ## Taller de arte
-Modelo: `arte/<nombre>.py` esculpe, `hornea.py` hornea en Blender (bpy), `pinta.py` pinta con `arte/dibujos/<nombre>.py`. Las fotos se bajan con `arte/fuentes/baja.py` y `baja2.py` (no se guardan en Git); `texturas.py` y `cielo.py` las preparan.
+Modelo: `arte/<nombre>.py` esculpe, `hornea.py` hornea en Blender (bpy), `pinta.py` pinta con `arte/dibujos/<nombre>.py`. Si se vuelve a hornear un modelo: `sh arte/ligeros/todos.sh RUTA_COMPLETA/web/mod` (versiones ligeras para sombras y lejos). Las fotos se bajan con `arte/fuentes/baja.py` y `baja2.py` (no se guardan en Git); `texturas.py` y `cielo.py` las preparan.
