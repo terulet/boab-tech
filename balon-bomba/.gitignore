@@ -1,3 +1,6 @@
 node_modules
 fotos
 dist
+iphone/www
+iphone/ios/App/App/public
+iphone/build
