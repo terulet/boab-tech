@@ -4,96 +4,125 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Generador de objetos 3D</title>
-<meta name="claude:search" content="Generador de objetos 3D: subes la imagen de un personaje, objeto o accesorio y sale un modelo 3D con malla y textura, o describes una pieza y la IA escribe su código. Se gira en pantalla y se descarga en GLB, OBJ y STL. Convierte imagen a 3D, parecido a Meshy o Tripo, y modela por código como OpenSCAD.">
+<meta name="claude:search" content="Generador de modelos 3D hechos con código: subes fotos de un objeto o personaje, o lo describes con palabras, y sale un modelo con malla, textura, materiales, piezas móviles y esqueleto con animaciones. Se gira, se edita tocando cada pieza y se descarga en GLB, USDZ para iPhone, OBJ y STL. Convierte imagen o texto a 3D, parecido a Meshy o Tripo.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Disposición: panel de control a la izquierda, mesa de trabajo 3D a la derecha; en móvil, la mesa arriba. */
+/* Disposición: la mesa 3D es la protagonista; el panel va a la izquierda y, en el móvil, debajo de una mesa que no se va. */
 :root{
-  --fondo:#eef1f2; --panel:#ffffff; --tinta:#16242b; --suave:#5a6b73; --linea:#d3dbdf;
+  --fondo:#eef1f2; --panel:#ffffff; --tinta:#16242b; --suave:#5a6b73; --linea:#d3dbdf; --tenue:#e3f0f1;
   --acento:#0d6e78; --sobre-acento:#ffffff; --mal:#a8321f; --mesa:#e2e8ea; --rejilla:#b4c0c6; --pieza:#e8772e;
   --texto:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     color-scheme:dark;
-    --fondo:#10181c; --panel:#172329; --tinta:#e6eef1; --suave:#98abb3; --linea:#2b3c44;
+    --fondo:#10181c; --panel:#172329; --tinta:#e6eef1; --suave:#98abb3; --linea:#2b3c44; --tenue:#17333a;
     --acento:#4fc0c9; --sobre-acento:#062326; --mal:#ff9380; --mesa:#0c1316; --rejilla:#2f434c; --pieza:#f08a42;
   }
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --fondo:#10181c; --panel:#172329; --tinta:#e6eef1; --suave:#98abb3; --linea:#2b3c44;
+  --fondo:#10181c; --panel:#172329; --tinta:#e6eef1; --suave:#98abb3; --linea:#2b3c44; --tenue:#17333a;
   --acento:#4fc0c9; --sobre-acento:#062326; --mal:#ff9380; --mesa:#0c1316; --rejilla:#2f434c; --pieza:#f08a42;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{background:var(--fondo);color:var(--tinta);font:15px/1.45 var(--texto)}
-main{display:grid;grid-template-columns:minmax(320px,400px) 1fr;height:100%}
-#panel{background:var(--panel);border-right:1px solid var(--linea);overflow:auto;padding:20px;display:flex;flex-direction:column;gap:18px}
-h1{font-size:20px;margin:0;font-weight:600}
-h2{font-size:14px;margin:0;font-weight:600}
+body{background:var(--fondo);color:var(--tinta);font:16px/1.45 var(--texto);-webkit-text-size-adjust:100%}
+main{display:grid;grid-template-columns:minmax(340px,410px) minmax(0,1fr);height:100%}
+#panel{background:var(--panel);border-right:1px solid var(--linea);overflow:auto;padding:20px;display:flex;flex-direction:column;gap:20px;min-width:0}
+h1{font-size:22px;margin:0;font-weight:700;letter-spacing:-.01em}
+h2{font-size:15px;margin:0;font-weight:600}
 p{margin:0}
-[role=tablist]{display:flex;border-bottom:1px solid var(--linea);gap:4px}
-[role=tab]{border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 10px;color:var(--suave)}
-[role=tab][aria-selected=true]{color:var(--tinta);border-bottom-color:var(--acento)}
-.modo{display:flex;flex-direction:column;gap:18px}
-#zona{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center;border:1.5px dashed var(--linea);border-radius:8px;padding:12px}
-#zona.encima{border-color:var(--acento);background:var(--fondo)}
-#recorte{width:120px;height:120px;border-radius:6px;background:repeating-conic-gradient(var(--linea) 0 25%,transparent 0 50%) 0 0/16px 16px}
-.archivo{position:relative;display:inline-block;font-weight:500;font-size:14px;border:1px solid var(--linea);border-radius:6px;padding:8px 14px;cursor:pointer}
+summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:8px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:8px;height:8px;border:solid var(--suave);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-3px);margin-left:auto;margin-right:6px}
+details[open]>summary::after{transform:rotate(-135deg) translateY(-3px)}
+details{border-top:1px solid var(--linea);padding-top:12px}
+.nota{color:var(--suave);font-size:14px}
+.grupo{display:flex;flex-direction:column;gap:10px;min-width:0}
+.fila{display:flex;flex-wrap:wrap;gap:8px}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+.dos label,.uno{font-size:14px;display:flex;flex-direction:column;gap:4px;justify-content:flex-end}
+textarea,select,input[type=number]{font:inherit;color:inherit;background:var(--fondo);border:1px solid var(--linea);border-radius:8px;padding:9px 11px;width:100%;min-width:0}
+textarea{resize:vertical}
+select{appearance:none;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--suave) 50%),linear-gradient(135deg,var(--suave) 50%,transparent 50%);background-size:6px 6px;background-position:calc(100% - 16px) 50%,calc(100% - 10px) 50%;background-repeat:no-repeat}
+button,.archivo{font:500 15px var(--texto);color:var(--tinta);background:transparent;border:1px solid var(--linea);border-radius:8px;padding:0 14px;min-height:42px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+button.principal,.archivo.principal{background:var(--acento);border-color:var(--acento);color:var(--sobre-acento);font-weight:600}
+button:disabled,.archivo:has(input:disabled){opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.archivo{position:relative}
 .archivo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .archivo:focus-within{outline:2px solid var(--acento);outline-offset:2px}
-.archivo.puesta{border-color:var(--acento);color:var(--acento)}
-.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.dos label{font-size:13px;display:flex;flex-direction:column;gap:4px}
-.barra{font-size:13px;display:grid;gap:2px}
-.barra input{width:100%;accent-color:var(--acento)}
-#cola{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:264px;overflow:auto}
-#cola li{display:grid;grid-template-columns:1fr auto;align-items:center;border:1px solid var(--linea);border-radius:6px}
-#cola li.actual{border-color:var(--acento);box-shadow:inset 3px 0 0 var(--acento)}
-#cola .ver{display:grid;grid-template-columns:40px minmax(0,1fr);gap:2px 10px;align-items:center;text-align:left;border:0;padding:6px 8px;min-width:0}
-#cola img{width:40px;height:40px;object-fit:contain;grid-row:1/3}
-#cola .nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#cola .est{font-size:12px;font-weight:400;color:var(--suave)}
-#cola .est.listo{color:var(--acento)} #cola .est.error{color:var(--mal)}
-#cola .quitar{border:0;padding:8px 12px;color:var(--suave)}
-#tomas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
-#tomas li{position:relative;border:1px solid var(--linea);border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:6px;min-width:0}
-#tomas img{width:100%;height:72px;object-fit:contain}
-#tomas span{font-size:12px;color:var(--suave)}
-#tomas button{position:absolute;top:2px;right:2px;border:0;padding:6px 9px;color:var(--suave)}
-#vistas{position:absolute;top:16px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
-#vistas>*{pointer-events:auto;background:var(--panel);font-size:13px;padding:6px 10px;border:1px solid var(--linea);border-radius:6px}
-#vistas label{display:flex;gap:6px;align-items:center;cursor:pointer}
-.nota{color:var(--suave);font-size:13px}
-.grupo{display:flex;flex-direction:column;gap:8px}
-.fila{display:flex;flex-wrap:wrap;gap:8px}
-textarea,select,input[type=number]{font:inherit;color:inherit;background:var(--fondo);border:1px solid var(--linea);border-radius:6px;padding:8px 10px;width:100%}
-#pedido{min-height:84px;resize:vertical}
-#codigo{font:12px/1.55 var(--mono);min-height:260px;resize:vertical;white-space:pre;tab-size:2}
-button{font:500 14px var(--texto);color:var(--tinta);background:transparent;border:1px solid var(--linea);border-radius:6px;padding:8px 14px;cursor:pointer}
-button.principal,.archivo.principal{background:var(--acento);border-color:var(--acento);color:var(--sobre-acento)}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
-.medida{display:grid;grid-template-columns:1fr 84px;gap:2px 10px;align-items:center}
-.medida label{grid-column:1/-1;font-size:13px}
-.medida input[type=range]{width:100%;accent-color:var(--acento)}
-.medida input[type=number]{font:13px var(--mono);padding:4px 8px}
-#estado{font-size:13px;min-height:19px}
+input[type=range]{width:100%;accent-color:var(--acento);height:28px;margin:0}
+input[type=checkbox]{accent-color:var(--acento);width:18px;height:18px;margin:0}
+
+[role=tablist]{display:grid;grid-template-columns:repeat(3,auto);background:var(--fondo);border-radius:10px;padding:3px;gap:2px}
+[role=tab]{border:0;border-radius:8px;min-height:38px;padding:0 6px;font-size:14px;color:var(--suave)}
+[role=tab][aria-selected=true]{color:var(--tinta);background:var(--panel);font-weight:600;box-shadow:0 1px 3px rgb(0 0 0/.14)}
+.modo{display:flex;flex-direction:column;gap:20px}
+#zona{border:1.5px dashed var(--linea);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+#zona.encima{border-color:var(--acento);background:var(--tenue)}
+.fichas{display:flex;flex-wrap:wrap;gap:6px}
+.fichas button{min-height:36px;padding:0 12px;border-radius:18px;font-size:14px}
+#estado{font-size:14px} #estado:empty{display:none}
 #estado.error{color:var(--mal);white-space:pre-wrap}
-#mesa{position:relative;background:var(--mesa);min-height:0;min-width:0}
+
+#cola{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:330px;overflow:auto}
+#cola li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border:1px solid var(--linea);border-radius:10px}
+#cola li.actual{border-color:var(--acento);background:var(--tenue)}
+#cola .ver{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 12px;align-items:center;justify-content:stretch;text-align:left;border:0;padding:6px 8px;min-width:0}
+#cola img{width:52px;height:52px;object-fit:contain;grid-row:1/3;border-radius:6px}
+#cola .nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;align-self:end}
+#cola .est{font-size:13px;font-weight:400;color:var(--suave);align-self:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cola .est.error{color:var(--mal)}
+#cola .quitar{border:0;width:44px;min-height:44px;padding:0;color:var(--suave)}
+#tomas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+#tomas li{position:relative;border:1px solid var(--linea);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0}
+#tomas img{width:100%;height:72px;object-fit:contain}
+#tomas span{font-size:13px;color:var(--suave)}
+#tomas button{position:absolute;top:0;right:0;border:0;min-height:36px;width:36px;padding:0;color:var(--suave)}
+.medida{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:0 12px;align-items:center}
+.medida label{grid-column:1/-1;font-size:14px}
+.medida input[type=number]{font:14px var(--mono);padding:6px 8px}
+#programa,#codigo{font:13px/1.55 var(--mono);min-height:280px;white-space:pre;tab-size:2}
+
+#mesa{position:relative;background:var(--mesa);min-height:0;min-width:0;overflow:hidden}
 #lienzo{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
-#ficha{position:absolute;left:16px;bottom:16px;right:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;pointer-events:none}
-#datos{font:12px var(--mono);background:var(--panel);border:1px solid var(--linea);border-radius:6px;padding:8px 10px;font-variant-numeric:tabular-nums}
-#descargar{pointer-events:auto}
+#vistas{position:absolute;top:12px;left:0;right:0;padding:0 12px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#vistas::-webkit-scrollbar{display:none}
+#vistas>*{flex:none;background:var(--panel);font-size:14px;min-height:36px;padding:0 12px;border:1px solid var(--linea);border-radius:18px;width:auto}
+#vistas select{padding-right:28px}
+#vistas label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+#ficha{position:absolute;left:12px;bottom:12px;right:12px;display:flex;gap:10px;align-items:end;justify-content:space-between;pointer-events:none}
+#datos{font-size:13px;line-height:1.4;color:var(--suave);font-variant-numeric:tabular-nums;min-width:0}
+#ficha .fila{flex-wrap:nowrap;flex:none}
+#ficha button{pointer-events:auto}
+#ampliar{background:var(--panel);width:42px;padding:0}
+#referencia{position:absolute;top:60px;left:12px;width:92px;height:92px;padding:4px;background:var(--panel);border-radius:10px}
+#referencia img{width:100%;height:100%;object-fit:contain}
+#progreso{position:absolute;left:12px;right:12px;bottom:66px;max-width:460px;background:var(--panel);border:1px solid var(--linea);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+#progreso b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#progreso span{font-size:13px;color:var(--suave);font-variant-numeric:tabular-nums}
+#progreso button{grid-row:1/3;grid-column:2}
+#progreso i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--linea);margin-top:6px;overflow:hidden}
+#progreso i::before{content:"";display:block;height:100%;width:var(--va,0%);background:var(--acento);transition:width .6s}
+#tarjeta{position:absolute;right:12px;top:60px;width:min(272px,calc(100% - 24px));background:var(--panel);border:1px solid var(--linea);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;box-shadow:0 6px 24px rgb(0 0 0/.16)}
+#tarjeta b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tarjeta .ancho{grid-column:1/-1}
+#tarjeta input[type=color]{width:52px;height:42px;padding:3px;border:1px solid var(--linea);border-radius:8px;background:var(--fondo)}
+#cerrarTarjeta{border:0;width:36px;min-height:36px;padding:0;color:var(--suave)}
+body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
 @media (max-width:760px){
   html,body{height:auto}
   main{display:flex;flex-direction:column;height:auto}
-  #mesa{order:-1;height:55vh;min-height:320px}
-  #panel{border-right:0;border-top:1px solid var(--linea)}
+  #mesa{order:-1;height:52vh;height:52svh;min-height:300px;position:sticky;top:0;z-index:3;border-bottom:1px solid var(--linea)}
+  #panel{border-right:0;overflow:visible;padding:18px 16px 40px}
+  #tarjeta{top:auto;bottom:62px;left:12px;right:12px;width:auto;gap:8px}
+  #referencia{width:70px;height:70px;top:56px}
 }
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -102,1371 +131,160 @@ button:disabled{opacity:.45;cursor:default}
     <header class="grupo">
       <h1>Generador de objetos 3D</h1>
       <div role="tablist" aria-label="Cómo crear">
-        <button role="tab" id="tabImagen" aria-controls="modoImagen" aria-selected="true">Desde una imagen</button>
+        <button role="tab" id="tabImagen" aria-controls="modoImagen" aria-selected="true">Con fotos</button>
         <button role="tab" id="tabTexto" aria-controls="modoTexto" aria-selected="false">Con palabras</button>
+        <button role="tab" id="tabPieza" aria-controls="modoPieza" aria-selected="false">Pieza exacta</button>
       </div>
     </header>
 
-    <p id="sinIA" class="nota" hidden>La IA solo responde al abrir esta página como artifact en claude.ai. Aquí el volumen sale solo de la silueta.</p>
+    <p id="sinIA" class="nota" hidden>La IA solo responde al abrir esta página en claude.ai. Aquí puedes ver los ejemplos, editarlos y descargarlos.</p>
     <p id="estado" role="status"></p>
 
     <div id="modoImagen" class="modo" role="tabpanel" aria-labelledby="tabImagen">
       <div id="zona">
-        <canvas id="recorte" width="240" height="240" aria-label="Objeto recortado"></canvas>
-        <div class="grupo">
-          <label class="archivo principal">Subir fotos de un objeto<input type="file" id="fotoFrente" accept="image/*" multiple></label>
-          <p class="nota">Una o varias tomas, desde donde quieras. Con una sola, el lado que no se ve se copia del otro; con más, sale como es.</p>
-          <label class="archivo">Varios objetos, una foto de cada<input type="file" id="fotoVarios" accept="image/*" multiple></label>
-        </div>
+        <label class="archivo principal">Subir fotos de un objeto<input type="file" id="fotoFrente" accept="image/*" multiple></label>
+        <p class="nota">Una foto basta. Con varias tomas del mismo objeto, desde donde quieras, sale igual por todos los lados.</p>
+        <label class="archivo">Varios objetos, una foto de cada uno<input type="file" id="fotoVarios" accept="image/*" multiple></label>
       </div>
+    </div>
+
+    <div id="modoTexto" class="modo" role="tabpanel" aria-labelledby="tabTexto" hidden>
+      <div class="grupo">
+        <label for="idea"><h2>Qué quieres crear</h2></label>
+        <textarea id="idea" rows="3" placeholder="Ej.: un dragón pequeño sentado sobre un montón de monedas"></textarea>
+        <div class="fila"><button id="crearIdea" class="principal" disabled>Crear en 3D</button></div>
+      </div>
+      <div class="grupo">
+        <h2>Prueba uno ya hecho</h2>
+        <div class="fichas" id="ejemplos"></div>
+      </div>
+    </div>
+
+    <div id="taller" class="modo">
       <div class="grupo" id="cajaCola" hidden>
         <h2>Tus modelos</h2>
         <ul id="cola"></ul>
         <div class="fila">
-          <button id="parar3d" hidden>Parar</button>
           <button id="continuar" hidden>Continuar</button>
           <button id="descargarTodo" hidden>Descargar todos</button>
         </div>
       </div>
+      <div class="grupo" id="cajaCambiar" hidden>
+        <label for="correccion"><h2>Cambia lo que quieras</h2></label>
+        <textarea id="correccion" rows="2" placeholder="Ej.: ponle un casco azul y haz las ruedas más grandes"></textarea>
+        <div class="fila"><button id="corregir" class="principal" disabled>Cambiar con la IA</button><button id="anterior3d" disabled>Deshacer</button><button id="crear3d" disabled>Hacer de nuevo</button></div>
+        <p class="nota">También puedes tocar una pieza del modelo para cambiar su color o su material, o quitarla.</p>
+      </div>
+      <div class="grupo" id="cajaMedidas" hidden>
+        <h2>Medidas</h2>
+        <div id="medidas" class="grupo"></div>
+      </div>
       <div class="grupo" id="cajaTomas" hidden>
-        <h2>Tomas de este objeto</h2>
+        <h2>Fotos de este objeto</h2>
         <ul id="tomas"></ul>
-        <label class="archivo" id="cajaMas"><span>Añadir tomas</span><input type="file" id="fotoMas" accept="image/*" multiple></label>
+        <label class="archivo"><span>Añadir tomas</span><input type="file" id="fotoMas" accept="image/*" multiple></label>
         <p class="nota" id="notaTomas"></p>
       </div>
-      <div class="grupo">
-        <label for="correccion"><h2>Corregir el que estás viendo</h2></label>
-        <textarea id="correccion" rows="2" placeholder="Ej.: la mochila debe ir detrás y ser más gorda"></textarea>
-        <div class="fila"><button id="corregir" disabled>Corregir con la IA</button><button id="crear3d" disabled>Rehacer entero</button><button id="anterior3d" disabled>Versión anterior</button></div>
-      </div>
-      <details>
-        <summary><h2 style="display:inline">Ajustes</h2></summary>
+      <details id="cajaAjustes">
+        <summary><h2>Calidad y ajustes</h2></summary>
         <div class="grupo" style="margin-top:10px">
           <div class="dos">
-            <label>Detalle al esculpir<select id="detalle"><option value="90">Bajo (rápido)</option><option value="140">Medio</option><option value="170" selected>Alto</option><option value="210">Máximo (lento)</option></select></label>
-            <label>Altura final (mm)<input type="number" id="altura" min="5" max="5000" value="100"></label>
-            <label>Triángulos del modelo<select id="triangulos"><option value="5000">5.000 (móvil)</option><option value="10000">10.000</option><option value="20000" selected>20.000 (juego)</option><option value="60000">60.000 (primer plano)</option><option value="0">Todos</option></select></label>
-            <label>Textura<select id="textura"><option value="1024">2048 (móvil)</option><option value="1536" selected>3072 (nítida)</option><option value="2048">4096 (máxima)</option></select></label>
+            <label>Esfuerzo de la IA<select id="esfuerzo"><option value="rapido">Rápido</option><option value="normal" selected>Completo</option><option value="maximo">Máximo (tarda más)</option></select></label>
+            <label>Acabado<select id="detalle"><option value="0.6">Rápido</option><option value="1" selected>Alto</option><option value="1.6">Máximo (lento)</option></select></label>
+            <label>Triángulos<select id="triangulos"><option value="5000">5.000 (móvil)</option><option value="10000">10.000</option><option value="20000">20.000 (juego)</option><option value="40000" selected>40.000 (detalle)</option><option value="100000">100.000 (primer plano)</option><option value="0">Todos</option></select></label>
+            <label>Textura<select id="textura"><option value="1024">1024 (móvil)</option><option value="2048" selected>2048 (nítida)</option><option value="4096">4096 (máxima)</option></select></label>
+            <label>Altura real (cm)<input type="number" id="altura" min="0.5" max="5000" step="any" value="20"></label>
+            <label>Altura al imprimir (mm)<input type="number" id="impresion" min="5" max="2000" value="100"></label>
           </div>
-          <div class="barra"><label for="grosor">Grosor</label><input type="range" id="grosor" min="0.4" max="1.8" step="0.05" value="1"></div>
-          <div class="barra"><label for="tolerancia">Recorte del fondo (se elige solo): súbelo si queda fondo, bájalo si se come el objeto</label>
-            <input type="range" id="tolerancia" min="6" max="120" value="36"></div>
+          <label class="uno" id="cajaLuces">Luces y sombras de la foto<select id="luces"><option value="quitar" selected>Quitarlas (como los juegos)</option><option value="suavizar">Suavizarlas</option><option value="dejar">Dejarlas como están</option></select></label>
+          <label class="uno" id="cajaGrosor">Grosor<input type="range" id="grosor" min="0.4" max="1.8" step="0.05" value="1"></label>
+          <label class="uno" id="cajaTolerancia">Recorte del fondo: súbelo si queda fondo, bájalo si se come el objeto<input type="range" id="tolerancia" min="6" max="120" value="36"></label>
+        </div>
+      </details>
+      <details id="cajaCodigo" hidden>
+        <summary><h2>Código del modelo</h2></summary>
+        <div class="grupo" style="margin-top:10px">
+          <label for="programa" class="nota">Es JavaScript. Puedes editarlo a mano.</label>
+          <textarea id="programa" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+          <div class="fila"><button id="ejecutarPrograma">Aplicar cambios</button><button id="copiarPrograma">Copiar código</button></div>
         </div>
       </details>
     </div>
 
-    <div id="modoTexto" class="modo" role="tabpanel" aria-labelledby="tabTexto" hidden>
-    <p class="nota">Describe una pieza. La IA escribe su código y aquí se construye. Medidas en milímetros.</p>
-
-    <div class="grupo">
-      <label for="pedido"><h2>Qué quieres crear o cambiar</h2></label>
-      <textarea id="pedido" placeholder="Ej.: un portalápices hexagonal con 7 huecos · hazle la base más gruesa"></textarea>
-      <div class="fila">
-        <button id="crear" class="principal" disabled>Crear objeto nuevo</button>
-        <button id="modificar" disabled>Cambiar el actual</button>
-        <button id="deshacer" disabled>Deshacer</button>
-        <button id="parar" hidden>Parar</button>
-      </div>
-    </div>
-
-    <div class="grupo">
-      <h2>Medidas</h2>
-      <div id="medidas" class="grupo"></div>
-    </div>
-
-    <div class="grupo">
-      <label for="ejemplo"><h2>Ejemplos</h2></label>
-      <select id="ejemplo">
-        <option value="">Elige un ejemplo…</option>
-        <option value="engranaje">Engranaje</option>
-        <option value="soporte">Soporte de móvil</option>
-        <option value="maceta">Maceta con desagüe</option>
-      </select>
-    </div>
-
-    <details>
-      <summary><h2 style="display:inline">Código del objeto</h2></summary>
-      <div class="grupo" style="margin-top:10px">
-        <label for="codigo" class="nota">JavaScript con la librería JSCAD. Puedes editarlo a mano.</label>
-        <textarea id="codigo" spellcheck="false" wrap="off"></textarea>
+    <div id="modoPieza" class="modo" role="tabpanel" aria-labelledby="tabPieza" hidden>
+      <p class="nota">Para imprimir en 3D: piezas de un color con medidas exactas en milímetros. La IA escribe su código y aquí se construye.</p>
+      <div class="grupo">
+        <label for="pedido"><h2>Qué quieres crear o cambiar</h2></label>
+        <textarea id="pedido" rows="3" placeholder="Ej.: un portalápices hexagonal con 7 huecos"></textarea>
         <div class="fila">
-          <button id="ejecutar">Aplicar cambios</button>
-          <button id="copiar">Copiar código</button>
+          <button id="crear" class="principal" disabled>Crear pieza nueva</button>
+          <button id="modificar" disabled>Cambiar la actual</button>
+          <button id="deshacer" disabled>Deshacer</button>
+          <button id="parar" hidden>Parar</button>
         </div>
       </div>
-    </details>
+      <div class="grupo">
+        <h2>Medidas</h2>
+        <div id="medidasPieza" class="grupo"></div>
+      </div>
+      <label class="uno" for="ejemplo"><h2>Ejemplos</h2>
+        <select id="ejemplo">
+          <option value="">Elige un ejemplo…</option>
+          <option value="engranaje">Engranaje</option>
+          <option value="soporte">Soporte de móvil</option>
+          <option value="maceta">Maceta con desagüe</option>
+        </select>
+      </label>
+      <details>
+        <summary><h2>Código de la pieza</h2></summary>
+        <div class="grupo" style="margin-top:10px">
+          <label for="codigo" class="nota">JavaScript con la librería JSCAD. Puedes editarlo a mano.</label>
+          <textarea id="codigo" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+          <div class="fila"><button id="ejecutar">Aplicar cambios</button><button id="copiar">Copiar código</button></div>
+        </div>
+      </details>
     </div>
   </section>
 
   <section id="mesa" aria-label="Vista 3D">
-    <canvas id="lienzo" tabindex="0" aria-label="Objeto 3D. Arrastra o usa las flechas para girar; rueda, pellizco o + y − para acercar."></canvas>
+    <canvas id="lienzo" tabindex="0" aria-label="Modelo 3D. Arrastra o usa las flechas para girar; rueda, pellizco o + y − para acercar; toca una pieza para editarla."></canvas>
     <div id="vistas">
-      <button data-v="0,0.08">Frente</button><button data-v="0.7,0.25">Tres cuartos</button><button data-v="1.5708,0.05">Lado</button><button data-v="3.1416,0.08">Detrás</button>
-      <label>Ver <select id="verComo"><option value="final">Acabado</option><option value="color">Solo color</option><option value="volumen">Sin textura</option><option value="alambre">Malla</option></select></label>
-      <label hidden><input type="checkbox" id="moverPiezas"> Mover piezas</label>
+      <select id="animacion" aria-label="Animación" hidden></select>
+      <label id="cajaMover" hidden><input type="checkbox" id="moverPiezas"> Mover piezas</label>
+      <select id="verComo" aria-label="Cómo verlo"><option value="final">Acabado</option><option value="color">Solo color</option><option value="volumen">Sin textura</option><option value="alambre">Malla</option></select>
+      <button data-v="0,0.08">Frente</button><button data-v="0.7,0.25">Tres cuartos</button><button data-v="1.5708,0.05">Lado</button><button data-v="3.1416,0.08">Detrás</button><button data-v="0,1.35">Arriba</button>
     </div>
+    <button id="referencia" aria-label="Ver el modelo como en la foto" hidden><img alt=""></button>
+    <div id="tarjeta" hidden>
+      <b id="nombrePieza"></b><button id="cerrarTarjeta" aria-label="Cerrar">✕</button>
+      <select id="materialPieza" aria-label="Material"></select><input type="color" id="colorPieza" aria-label="Color">
+      <div class="fila ancho"><button id="pedirPieza">Pedir un cambio</button><button id="quitarPieza">Quitar</button></div>
+    </div>
+    <div id="progreso" hidden><b id="paso"></b><span id="pasoDatos"></span><button id="parar3d">Parar</button><i id="pasoBarra"></i></div>
     <div id="ficha">
       <span id="datos">Construyendo…</span>
-      <button id="descargar" class="principal" disabled>Descargar</button>
+      <span class="fila"><button id="ampliar" aria-label="Pantalla completa"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 7V2h5M11 2h5v5M16 11v5h-5M7 16H2v-5"/></svg></button><button id="descargar" class="principal" disabled>Descargar</button></span>
     </div>
   </section>
 </main>
 
+<script src="motor-formas.js"></script>
+<script src="motor-acabado.js"></script>
+<script src="esqueleto.js"></script>
 <script src="motor-imagen.js"></script>
+<script src="taller.js"></script>
+<script src="visor.js"></script>
+<script src="archivos.js"></script>
 <script src="instrucciones-imagen.js"></script>
+<script src="instrucciones-texto.js"></script>
 <script src="ejemplo-imagen.js"></script>
+<script src="ejemplos-texto.js"></script>
+<script src="pasadas.js"></script>
+<script src="app.js"></script>
+<script src="pieza-exacta.js"></script>
 <script>
-"use strict";
-const LIBRERIA = "https://cdn.jsdelivr.net/npm/@jscad/modeling@2.13.0/dist/jscad-modeling.min.js";
-const $ = id => document.getElementById(id);
-
-const EJEMPLOS = {
-engranaje:
-`const { polygon, cylinder } = jscad.primitives
-const { extrudeLinear } = jscad.extrusions
-const { subtract } = jscad.booleans
-const { translate } = jscad.transforms
-
-const dientes = medida('Número de dientes', 18, 8, 60)
-const modulo  = medida('Tamaño del diente (módulo)', 3, 1, 6)
-const grosor  = medida('Grosor', 8, 2, 30)
-const eje     = medida('Diámetro del eje', 8, 2, 30)
-
-const paso = modulo * dientes / 2
-const fuera = paso + modulo, dentro = paso - 1.25 * modulo
-const puntos = []
-for (let i = 0; i < dientes; i++) {
-  for (const [f, r] of [[0, dentro], [0.25, fuera], [0.5, fuera], [0.75, dentro]]) {
-    const a = (i + f) / dientes * Math.PI * 2
-    puntos.push([r * Math.cos(a), r * Math.sin(a)])
-  }
-}
-const rueda = extrudeLinear({ height: grosor }, polygon({ points: puntos }))
-const radioEje = Math.min(eje / 2, dentro - 2)
-const hueco = translate([0, 0, grosor / 2], cylinder({ radius: radioEje, height: grosor + 2, segments: 48 }))
-return subtract(rueda, hueco)`,
-soporte:
-`const { polygon, cuboid } = jscad.primitives
-const { extrudeLinear } = jscad.extrusions
-const { subtract } = jscad.booleans
-const { rotateX, translate } = jscad.transforms
-
-const ancho = medida('Ancho', 75, 40, 120)
-const alto  = medida('Altura del respaldo', 90, 40, 140)
-const incl  = medida('Inclinación (grados)', 20, 5, 40)
-const hueco = medida('Hueco para el móvil', 13, 8, 25)
-const t     = medida('Grosor', 6, 3, 10)
-
-const dx = alto * Math.tan(incl * Math.PI / 180)
-const x = t + hueco            // donde empieza el respaldo
-const fondo = x + t + dx + 8
-const perfil = polygon({ points: [
-  [0, 0], [fondo, 0], [fondo, t],
-  [x + t, t], [x + t + dx, t + alto], [x + dx, t + alto], [x, t],
-  [t, t], [t, t + 12], [0, t + 12]
-] })
-let pieza = rotateX(Math.PI / 2, extrudeLinear({ height: ancho }, perfil))
-pieza = translate([-fondo / 2, ancho / 2, 0], pieza)
-// ranura para el cable de carga
-const ranura = cuboid({ size: [x, 14, t + 26], center: [-fondo / 2 + x / 2 - 0.5, 0, (t + 26) / 2 - 1] })
-return subtract(pieza, ranura)`,
-maceta:
-`const { polygon, cylinder } = jscad.primitives
-const { extrudeRotate } = jscad.extrusions
-const { subtract } = jscad.booleans
-
-const boca    = medida('Diámetro de la boca', 90, 40, 180)
-const base    = medida('Diámetro de la base', 62, 30, 160)
-const alto    = medida('Altura', 80, 30, 180)
-const pared   = medida('Grosor de la pared', 3, 1.2, 8)
-const desague = medida('Diámetro del desagüe', 12, 0, 25)
-const lados   = medida('Lados', 12, 5, 64, 1)
-
-const perfil = polygon({ points: [
-  [0, 0], [base / 2, 0], [boca / 2, alto],
-  [boca / 2 - pared, alto], [base / 2 - pared, pared], [0, pared]
-] })
-let maceta = extrudeRotate({ segments: lados }, perfil)
-if (desague > 0) {
-  maceta = subtract(maceta, cylinder({ radius: desague / 2, height: pared * 4, segments: 32 }))
-}
-return maceta`
-};
-
-/* ───── Ejecución del código: en un Worker aislado, con límite de tiempo ───── */
-
-const PRELUDIO = `importScripts(${JSON.stringify(LIBRERIA)});`;
-const MOTOR = `
-/* Suelda vértices y parte los triángulos donde queda una unión en T, para que la malla cierre. */
-function cerrar(poligonos) {
-  const TOL = 2e-3, celdas = new Map(), v = [];
-  const indice = p => {
-    const c = p.map(n => Math.floor(n / TOL));
-    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
-      for (const i of celdas.get((c[0]+x) + ',' + (c[1]+y) + ',' + (c[2]+z)) || []) {
-        if (Math.hypot(v[i][0]-p[0], v[i][1]-p[1], v[i][2]-p[2]) < TOL) return i;
-      }
-    }
-    const k = c.join();
-    if (!celdas.has(k)) celdas.set(k, []);
-    celdas.get(k).push(v.length);
-    return v.push(p) - 1;
-  };
-  let tris = [];
-  for (const { vertices } of poligonos) {
-    const q = vertices.map(indice);
-    for (let i = 1; i < q.length - 1; i++) tris.push([q[0], q[i], q[i + 1]]);
-  }
-  const valido = t => t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2];
-  tris = tris.filter(valido);
-  let abiertas;
-  for (let pasada = 0; pasada < 300; pasada++) {
-    const saldo = new Map();
-    for (const t of tris) for (let j = 0; j < 3; j++) {
-      const a = t[j], b = t[(j + 1) % 3], k = a < b ? a + ',' + b : b + ',' + a;
-      saldo.set(k, (saldo.get(k) || 0) + (a < b ? 1 : -1));
-    }
-    const sueltos = new Set();
-    abiertas = 0;
-    for (const [k, n] of saldo) if (n) { abiertas++; for (const i of k.split(',')) sueltos.add(+i); }
-    if (!abiertas) break;
-    let cambios = 0;
-    const siguientes = [];
-    for (const t of tris) {
-      let corte = null;
-      for (let j = 0; j < 3 && !corte; j++) {
-        const a = t[j], b = t[(j + 1) % 3], c = t[(j + 2) % 3];
-        if (!saldo.get(a < b ? a + ',' + b : b + ',' + a)) continue;
-        const A = v[a], d = [v[b][0]-A[0], v[b][1]-A[1], v[b][2]-A[2]], l = d[0]*d[0] + d[1]*d[1] + d[2]*d[2];
-        let mejor = 1;
-        for (const p of sueltos) {
-          if (p === a || p === b || p === c) continue;
-          const P = v[p], u = ((P[0]-A[0])*d[0] + (P[1]-A[1])*d[1] + (P[2]-A[2])*d[2]) / l;
-          if (u <= 0 || u >= mejor) continue;
-          if (Math.hypot(P[0]-A[0]-u*d[0], P[1]-A[1]-u*d[1], P[2]-A[2]-u*d[2]) < TOL) { mejor = u; corte = [a, p, b, c]; }
-        }
-      }
-      if (corte) { const [a, p, b, c] = corte; siguientes.push(...[[a, p, c], [p, b, c]].filter(valido)); cambios++; }
-      else siguientes.push(t);
-    }
-    tris = siguientes;
-    if (!cambios) break;
-  }
-  return { puntos: tris.flatMap(t => t.flatMap(i => v[i])), cerrado: !abiertas };
-}
-
-onmessage = ({ data: valores }) => {
-  const medidas = [];
-  function medida(nombre, inicial, min, max, paso) {
-    min = Number.isFinite(min) ? min : 0;
-    max = Number.isFinite(max) ? max : inicial * 3;
-    paso = paso > 0 ? paso : (Number.isInteger(inicial) && Number.isInteger(min) && Number.isInteger(max) ? 1 : 0.1);
-    let v = Object.prototype.hasOwnProperty.call(valores, nombre) ? valores[nombre] : inicial;
-    v = Math.min(max, Math.max(min, v));
-    medidas.push({ nombre: String(nombre), valor: v, min, max, paso });
-    return v;
-  }
-  try {
-    const jscad = jscadModeling;
-    const { geom3 } = jscad.geometries;
-    const solidos = [__objeto(jscad, medida)].flat(Infinity).filter(Boolean);
-    if (!solidos.length) throw new Error('El código no devuelve ningún objeto (falta return).');
-    const puntos = [];
-    let cerrado = true;
-    for (let s of solidos) {
-      if (!geom3.isA(s)) throw new Error('El código devuelve una forma plana u otra cosa que no es un sólido.');
-      const malla = cerrar(geom3.toPolygons(s));
-      for (const n of malla.puntos) puntos.push(n);
-      if (!malla.cerrado) cerrado = false;
-    }
-    if (!puntos.length) throw new Error('El objeto ha quedado vacío.');
-    const datos = new Float32Array(puntos);
-    if (!datos.every(Number.isFinite)) throw new Error('Hay medidas que no son números.');
-    postMessage({ datos, medidas, cerrado }, [datos.buffer]);
-  } catch (e) {
-    postMessage({ error: String(e && e.message || e) });
-  }
-};`;
-
-let trabajador = null, anularTrabajo = null;
-function construir(codigo, valores) {
-  if (anularTrabajo) anularTrabajo();
-  const fuente = PRELUDIO + "\nfunction __objeto(jscad, medida) {\n" + codigo + "\n}\n" + MOTOR;
-  const url = URL.createObjectURL(new Blob([fuente], { type: "text/javascript" }));
-  return new Promise((bien, mal) => {
-    const w = trabajador = new Worker(url);
-    const fin = () => { clearTimeout(reloj); w.terminate(); URL.revokeObjectURL(url); anularTrabajo = null; };
-    const reloj = setTimeout(() => { fin(); mal(new Error("El código tarda demasiado (más de 20 s). Simplifica el objeto.")); }, 20000);
-    anularTrabajo = () => { fin(); mal({ anulado: true }); };
-    w.onmessage = ({ data }) => { fin(); data.error ? mal(new Error(data.error)) : bien(data); };
-    w.onerror = e => {
-      e.preventDefault(); fin();
-      const linea = e.lineno > 2 ? ` (línea ${e.lineno - 2})` : "";
-      mal(new Error((e.message || "No se pudo cargar la librería 3D.") + linea));
-    };
-    w.postMessage(valores);
-  });
-}
-
-/* ───── Vista 3D (WebGL). Las mallas llegan con Z hacia arriba y el frente hacia −Y ───── */
-
-const lienzo = $("lienzo");
-const gl = lienzo.getContext("webgl", { antialias: true });
-let vista = { giro: 0.5, alza: 0.25, zoom: 1 }, malla = null, programa, bufPieza, bufRejilla, bufAlambre, texPieza, U = {};
-/** Espera a tener gráfica: sin ella, la IA compararía la foto con una imagen vacía. */
-async function graficaLista() { for (let i = 0; i < 60 && gl?.isContextLost(); i++) await new Promise(r => setTimeout(r, 500)); }
-function iniciarGL() {
-  const sombreador = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); return s; };
-  programa = gl.createProgram();
-  gl.attachShader(programa, sombreador(gl.VERTEX_SHADER, `
-    attribute vec3 p, n; attribute vec2 t; attribute vec4 g; uniform mat3 r; uniform vec3 c, pv; uniform vec4 gira; uniform vec2 e; uniform float d; varying vec3 vn, vg, vb; varying vec2 vt;
-    vec3 rota(vec3 v){ float s = sin(gira.w), k = cos(gira.w); return v * k + cross(gira.xyz, v) * s + gira.xyz * dot(gira.xyz, v) * (1.0 - k); }
-    void main(){ vec3 q = r * (rota(p - pv) + pv - c); vn = r * rota(n); vg = r * rota(g.xyz); vb = cross(vn, vg) * g.w; vt = t; float w = (d - q.z) / d;
-      gl_Position = vec4(q.x * e.x, q.y * e.y, -q.z / (d * .9) * w, w); }`));
-  gl.attachShader(programa, sombreador(gl.FRAGMENT_SHADER, `
-    precision highp float; uniform vec3 color; uniform float plano, conTex, acabado; uniform sampler2D tex, nrm, mr; varying vec3 vn, vg, vb; varying vec2 vt;
-    // un estudio de fotos: cielo suave, suelo oscuro y dos focos grandes; cuanto más rugoso, más borroso
-    vec3 estudio(vec3 d, float r){ float a = .25 + r;
-      vec3 c = mix(vec3(.2, .19, .18), vec3(.6, .64, .7), smoothstep(-a, a, d.y));
-      float f = dot(d, normalize(vec3(-.5, .62, .6))), h = dot(d, normalize(vec3(.85, .15, .35))), b = .05 + r * .75;
-      return c + vec3(1.0, .97, .92) * smoothstep(.86 - b, .9 + b * .1, f) * mix(3.2, .45, sqrt(r)) + vec3(.75, .85, 1.0) * smoothstep(.9 - b, .94 + b * .06, h) * mix(1.6, .2, sqrt(r)); }
-    void main(){ vec3 n = normalize(vn + vec3(0.0, 0.0, 1e-5));
-      float k = max(dot(n, normalize(vec3(-.4, .6, .7))), 0.0), l = .55 + .42 * k + .16 * max(dot(n, vec3(.8, -.1, .5)), 0.0);
-      vec3 b = mix(color, texture2D(tex, vt).rgb, conTex);
-      if (acabado < .5) { gl_FragColor = vec4(b * mix(mix(l, .74 + .3 * k, conTex), 1.0, plano), 1.0); return; }
-      vec3 m = texture2D(nrm, vt).xyz * 2.0 - 1.0, q = texture2D(mr, vt).rgb;
-      n = normalize(vg * m.x + vb * m.y + n * m.z);
-      float r = clamp(q.g, .05, 1.0), met = q.b * .85, nv = max(n.z, .02);
-      vec3 alb = pow(b, vec3(2.2)), f0 = mix(vec3(.014), alb, met), R = reflect(vec3(0.0, 0.0, -1.0), n);
-      vec3 F = f0 + (max(vec3(1.0 - r) * mix(.35, 1.0, met), f0) - f0) * pow(1.0 - nv, 5.0);      // la foto ya trae parte del brillo: los negros no deben velarse
-      k = max(dot(n, normalize(vec3(-.4, .6, .7))), 0.0);
-      vec3 luz = alb * (1.0 - met) * (.62 + .22 * n.y + .55 * k) + estudio(R, r) * F * mix(1.0, 1.35, met);
-      gl_FragColor = vec4(pow(luz / (1.0 + luz * .12), vec3(1.0 / 2.2)), 1.0); }`));
-  gl.linkProgram(programa);
-  gl.useProgram(programa);
-  for (const u of ["r", "c", "e", "d", "color", "plano", "conTex", "tex", "nrm", "mr", "acabado", "pv", "gira"]) U[u] = gl.getUniformLocation(programa, u);
-  bufPieza = gl.createBuffer(); bufRejilla = gl.createBuffer(); bufAlambre = gl.createBuffer();
-  texPieza = [0, 1, 2].map(i => {
-    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-    gl.uniform1i(U[["tex", "nrm", "mr"][i]], i); return t;
-  });
-  gl.enable(gl.DEPTH_TEST);
-}
-if (gl) {
-  iniciarGL();
-  // el móvil puede quitarle la gráfica a la página al cambiar de aplicación: se vuelve a montar
-  lienzo.addEventListener("webglcontextlost", e => e.preventDefault());
-  lienzo.addEventListener("webglcontextrestored", () => { iniciarGL(); if (modo === "imagen" && actual?.modelo) cargarModelo(actual.modelo); else if (malla) cargarMalla(malla.datos); });
-}
-
-const rgb = nombre => {
-  const h = getComputedStyle(document.documentElement).getPropertyValue(nombre).trim().slice(1);
-  return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) / 255);
-};
-
-/** datos: triángulos sueltos (x,y,z). extra: { nor, uv, tan, tex, nrm, mr, tw, th, grupos } si lleva textura. */
-function cargarMalla(datos, extra) {
-  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < datos.length; i++) { const e = i % 3; min[e] = Math.min(min[e], datos[i]); max[e] = Math.max(max[e], datos[i]); }
-  const tam = max.map((v, e) => v - min[e]);
-  malla = { datos, min, tam, centro: min.map((v, e) => v + tam[e] / 2), radio: Math.hypot(...tam) / 2 || 1, conTex: !!extra, grupos: extra?.grupos || [{ desde: 0, n: datos.length / 3, pivote: [0, 0, 0], eje: [0, 0, 1], giro: 0 }], alambre: 0 };
-  if (!gl) return;
-  const n = datos.length / 3, v = new Float32Array(n * 12);
-  for (let i = 0; i < n; i++) {
-    const nn = extra ? extra.nor.subarray(i * 3, i * 3 + 3) : i % 3 ? null : normal(datos, i * 3);
-    v.set(datos.subarray(i * 3, i * 3 + 3), i * 12);
-    if (nn) v.set(nn, i * 12 + 3); else v.copyWithin(i * 12 + 3, i * 12 - 9, i * 12 - 6);
-    if (extra) { v[i * 12 + 6] = extra.uv[i * 2]; v[i * 12 + 7] = extra.uv[i * 2 + 1]; v.set(extra.tan.subarray(i * 4, i * 4 + 4), i * 12 + 8); }
-  }
-  gl.bindBuffer(gl.ARRAY_BUFFER, bufPieza);
-  gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
-  if (extra) {
-    [extra.tex, extra.nrm, extra.mr].forEach((t, i) => {
-      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texPieza[i]);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, extra.tw, extra.th, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(t.buffer));
-      for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
-    });
-  }
-  const mayor = Math.max(...tam), paso = mayor > 1500 ? 100 : 10, ext = Math.max(5, Math.ceil(Math.max(tam[0], tam[1]) * 0.8 / paso)) * paso, l = [];
-  const [cx, cy] = malla.centro, z = min[2] - mayor * 0.0005;
-  for (let i = -ext; i <= ext; i += paso) for (const a of [[i, -ext], [i, ext], [-ext, i], [ext, i]]) l.push(cx + a[0], cy + a[1], z, 0, 0, 1, 0, 0, 0, 0, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, bufRejilla);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(l), gl.STATIC_DRAW);
-  malla.lineas = l.length / 12;
-  pintar();
-}
-
-function normal(d, t) {
-  const u = [d[t+3]-d[t], d[t+4]-d[t+1], d[t+5]-d[t+2]], w = [d[t+6]-d[t], d[t+7]-d[t+1], d[t+8]-d[t+2]];
-  const n = [u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]];
-  const m = Math.hypot(...n) || 1;
-  return n.map(x => x / m);
-}
-
-function escena(an, al, v, sinSuelo) {
-  gl.viewport(0, 0, an, al);
-  gl.clearColor(...rgb("--mesa"), 1);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  const cg = Math.cos(v.giro), sg = Math.sin(v.giro), ca = Math.cos(v.alza), sa = Math.sin(v.alza);
-  // columnas: ejes X, Y, Z del objeto vistos desde la cámara
-  gl.uniformMatrix3fv(U.r, false, [cg, -sg*sa, sg*ca, sg, cg*sa, -cg*ca, 0, ca, sa]);
-  gl.uniform3fv(U.c, malla.centro);
-  const k = v.zoom / (malla.radio * 1.25), lado = Math.min(an, al);
-  gl.uniform2f(U.e, k * lado / an, k * lado / al);
-  gl.uniform1f(U.d, malla.radio * 8);
-  const lugares = [["p", 3, 0], ["n", 3, 12], ["t", 2, 24], ["g", 4, 32]].map(([a, n, o]) => [gl.getAttribLocation(programa, a), n, o]);
-  const dibuja = (buf, modo, num, color, plano, conTex, acabado = 0) => {
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    for (const [l, n, o] of lugares) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 48, o); }
-    gl.uniform3fv(U.color, color); gl.uniform1f(U.plano, plano); gl.uniform1f(U.conTex, conTex); gl.uniform1f(U.acabado, acabado);
-    if (typeof num === "number") { gl.uniform3f(U.pv, 0, 0, 0); gl.uniform4f(U.gira, 0, 0, 1, 0); gl.drawArrays(modo, 0, num); return; }
-    for (const k of num) { gl.uniform3fv(U.pv, k.pivote); gl.uniform4f(U.gira, ...k.eje, sinSuelo ? 0 : anguloDe(k)); gl.drawArrays(modo, k.desde * (modo === gl.LINES ? 2 : 1), k.n * (modo === gl.LINES ? 2 : 1)); }
-  };
-  if (!sinSuelo) dibuja(bufRejilla, gl.LINES, malla.lineas, rgb("--rejilla"), 1, 0);
-  const ver = sinSuelo ? "color" : $("verComo").value, conTex = malla.conTex && (ver === "final" || ver === "color") ? 1 : 0;
-  if (ver === "alambre") { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); }
-  dibuja(bufPieza, gl.TRIANGLES, malla.grupos, rgb("--pieza"), 0, conTex, conTex && ver === "final" ? 1 : 0);
-  gl.disable(gl.POLYGON_OFFSET_FILL);
-  if (ver === "alambre") {
-    if (!malla.alambre) {
-      const n = malla.datos.length / 3, v = new Float32Array(n * 24); malla.alambre = 1;
-      for (let i = 0; i < n; i++) for (let e = 0; e < 2; e++) { const j = e ? i - i % 3 + (i + 1) % 3 : i; v.set(malla.datos.subarray(j * 3, j * 3 + 3), (i * 2 + e) * 12); v[(i * 2 + e) * 12 + 5] = 1; }
-      gl.bindBuffer(gl.ARRAY_BUFFER, bufAlambre); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
-    }
-    dibuja(bufAlambre, gl.LINES, malla.grupos, [.13, .1, .08], 1, 0);
-  }
-}
-
-/* Piezas móviles: vueltas enteras o abrir y cerrar */
-let reloj = 0;
-const anguloDe = k => !k.giro || !$("moverPiezas").checked ? 0 : k.giro >= 360 ? reloj * 2.4 : (.5 - .5 * Math.cos(reloj * 1.6)) * k.giro * Math.PI / 180;
-$("moverPiezas").onchange = () => {
-  let antes = performance.now();
-  const paso = t => { if (!$("moverPiezas").checked) { reloj = 0; pintar(); return; } reloj += Math.min(.1, Math.max(0, t - antes) / 1000); antes = t; pintar(); requestAnimationFrame(paso); };
-  requestAnimationFrame(paso);
-};
-
-function pintar() {
-  if (!gl || !malla || gl.isContextLost()) return;
-  const escala = Math.min(devicePixelRatio || 1, 2);
-  const an = Math.round(lienzo.clientWidth * escala), al = Math.round(lienzo.clientHeight * escala);
-  if (lienzo.width !== an || lienzo.height !== al) { lienzo.width = an; lienzo.height = al; }
-  escena(an, al, vista);
-}
-
-/** Cuatro vistas en una imagen, para que la IA revise el resultado. */
-function cuatroVistas() {
-  const L = 512, c = document.createElement("canvas"), g = c.getContext("2d");
-  c.width = c.height = L * 2;
-  lienzo.width = lienzo.height = L;
-  [[0, .05], [.75, .3], [Math.PI / 2, .05], [Math.PI, .05]].forEach(([giro, alza], i) => {
-    escena(L, L, { giro, alza, zoom: 1.2 }, true);
-    g.drawImage(lienzo, (i % 2) * L, (i >> 1) * L);
-  });
-  pintar();
-  return new Promise(r => c.toBlob(r, "image/jpeg", .9));
-}
-$("verComo").onchange = pintar;
-$("vistas").onclick = e => { if (e.target.dataset.v) { const [g, a] = e.target.dataset.v.split(","); vista.giro = +g; vista.alza = +a; pintar(); } };
-
-function mover(dg, da, z) {
-  vista.giro += dg;
-  vista.alza = Math.max(-1.5, Math.min(1.5, vista.alza + da));
-  vista.zoom = Math.max(0.3, Math.min(6, vista.zoom * z));
-  pintar();
-}
-const dedos = new Map();
-lienzo.addEventListener("pointerdown", e => { lienzo.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); });
-for (const t of ["pointerup", "pointercancel"]) lienzo.addEventListener(t, e => dedos.delete(e.pointerId));
-lienzo.addEventListener("pointermove", e => {
-  const antes = dedos.get(e.pointerId);
-  if (!antes) return;
-  const distancia = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]); };
-  if (dedos.size === 2) {
-    const d0 = distancia(); dedos.set(e.pointerId, [e.clientX, e.clientY]); mover(0, 0, distancia() / (d0 || 1));
-  } else {
-    dedos.set(e.pointerId, [e.clientX, e.clientY]); mover((e.clientX - antes[0]) * 0.01, (e.clientY - antes[1]) * 0.01, 1);
-  }
-});
-lienzo.addEventListener("wheel", e => { e.preventDefault(); mover(0, 0, Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
-lienzo.addEventListener("keydown", e => {
-  const m = { ArrowLeft: [-.15,0,1], ArrowRight: [.15,0,1], ArrowUp: [0,-.15,1], ArrowDown: [0,.15,1], "+": [0,0,1.15], "-": [0,0,1/1.15] }[e.key];
-  if (m) { e.preventDefault(); mover(...m); }
-});
-new ResizeObserver(pintar).observe(lienzo);
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", pintar);
-new MutationObserver(pintar).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-
-/* ───── Estado de la página ───── */
-
-let codigo = EJEMPLOS.engranaje, valores = {}, historial = [], modo = "imagen";
-
-function decir(texto, error) {
-  $("estado").textContent = texto;
-  $("estado").classList.toggle("error", !!error);
-}
-function guardar() {
-  try { localStorage.setItem("generador3d", JSON.stringify({ codigo, valores, pedido: $("pedido").value })); } catch {}
-}
-function instantanea() {
-  return { codigo, valores, historial, pedido: $("pedido").value, modo, correccion: $("correccion").value, ajustes: AJUSTES.map(i => $(i).value) };
-}
-
-function pintarMedidas(medidas) {
-  const caja = $("medidas");
-  const firma = JSON.stringify(medidas.map(m => [m.nombre, m.min, m.max, m.paso]));
-  if (caja.dataset.firma === firma) return;   // no recrear mientras se arrastra
-  caja.dataset.firma = firma;
-  caja.replaceChildren();
-  if (!medidas.length) { const p = document.createElement("p"); p.className = "nota"; p.textContent = "Este objeto no tiene medidas ajustables."; caja.append(p); }
-  medidas.forEach((m, i) => {
-    const fila = document.createElement("div"); fila.className = "medida";
-    const nombre = document.createElement("label"); nombre.textContent = m.nombre; nombre.htmlFor = "medida" + i;
-    const barra = document.createElement("input"), num = document.createElement("input");
-    barra.type = "range"; num.type = "number"; barra.id = "medida" + i; num.id = "numero" + i;
-    num.setAttribute("aria-label", m.nombre);
-    for (const c of [barra, num]) Object.assign(c, { min: m.min, max: m.max, step: m.paso, value: m.valor });
-    const cambiar = (origen, otro) => {
-      const v = Number(origen.value);
-      if (origen.value === "" || !Number.isFinite(v)) return;
-      otro.value = v; valores[m.nombre] = v; programar();
-    };
-    barra.addEventListener("input", () => cambiar(barra, num));
-    num.addEventListener("change", () => cambiar(num, barra));
-    fila.append(nombre, barra, num);
-    caja.append(fila);
-  });
-}
-
-let espera;
-function programar() { clearTimeout(espera); espera = setTimeout(actualizar, 90); }
-
-/** Construye el objeto del código actual. Devuelve null si va bien, o el mensaje de error. */
-async function actualizar() {
-  $("codigo").value = codigo;
-  try {
-    const r = await construir(codigo, valores);
-    if (modo !== "texto") return null;
-    cargarMalla(r.datos);
-    pintarMedidas(r.medidas);
-    const [x, y, z] = malla.tam.map(n => n.toFixed(1));
-    $("datos").textContent = `${x} × ${y} × ${z} mm · ${r.datos.length / 9} triángulos · ${r.cerrado ? "malla cerrada" : "malla abierta: revisar antes de imprimir"}`;
-    $("descargar").disabled = false;
-    decir(gl ? "" : "Este navegador no puede mostrar 3D (sin WebGL), pero la descarga funciona.", !gl);
-    guardar();
-    return null;
-  } catch (e) {
-    if (e.anulado) return null;
-    decir("No se pudo construir: " + e.message, true);
-    $("descargar").disabled = true;
-    $("datos").textContent = "Sin objeto válido";
-    return e.message;
-  }
-}
-
-function sustituir(nuevo) {
-  historial = [...historial.slice(-19), { codigo, valores }];
-  codigo = nuevo; valores = {};
-  $("medidas").dataset.firma = "";
-  $("deshacer").disabled = false;
-}
-
-/* ───── IA ───── */
-
-const GUIA = `Eres el motor de un generador de objetos 3D. Escribes JavaScript que usa JSCAD (@jscad/modeling v2).
-El código es el CUERPO de una función que ya recibe \`jscad\` y \`medida\`, y termina con \`return\` de un sólido o un array de sólidos.
-No uses import, require, console ni nada del navegador.
-
-medida(nombre, inicial, min, max, paso?) crea un control deslizante y devuelve su valor. Úsalo para las 3 a 7 medidas importantes, con nombres en español. Cualquier combinación dentro de los rangos debe dar un objeto válido (limita valores dependientes con Math.min y Math.max).
-
-API disponible:
-jscad.primitives: cuboid({size:[x,y,z],center}), roundedCuboid({size,roundRadius,segments}), cylinder({radius,height,segments,center}), cylinderElliptic({height,startRadius:[r,r],endRadius:[r,r]}), sphere({radius,segments}), ellipsoid({radius:[x,y,z]}), torus({innerRadius,outerRadius}) (innerRadius es el radio del tubo), polygon({points}), circle({radius,segments}), rectangle({size}), roundedRectangle({size,roundRadius}), star({vertices,outerRadius,innerRadius})
-jscad.extrusions: extrudeLinear({height,twistAngle,twistSteps}, forma2D), extrudeRotate({segments}, forma2D con x>=0; la y pasa a ser la altura Z)
-jscad.booleans: union, subtract, intersect
-jscad.transforms: translate([x,y,z],g), rotate([rx,ry,rz],g), rotateX, rotateY, rotateZ (radianes), scale([x,y,z],g), mirror({normal},g)
-jscad.hulls: hull, hullChain
-jscad.expansions: offset({delta,corners:'round'}, forma2D), expand
-jscad.text: vectorText({height}, 'texto') devuelve listas de puntos; para letras con volumen haz hullChain de círculos a lo largo de cada trazo y luego extrudeLinear.
-
-Reglas:
-- Milímetros. El eje Z es la altura y el objeto se apoya en z=0. cuboid, cylinder y sphere se crean CENTRADOS en el origen: trasládalos.
-- El resultado debe poder imprimirse en 3D: une con union las partes que se tocan, haz que se solapen al menos 0.2 mm, paredes de 1.2 mm como mínimo, nada flotando. Los huecos con subtract deben sobresalir 1 mm de la superficie.
-- Usa segments entre 24 y 96 y evita cientos de operaciones booleanas.
-Responde solo con un bloque \`\`\`js, sin explicaciones.`;
-
-const extraer = t => (t.match(/```(?:js|javascript)?\s*\n([\s\S]*?)(?:```|$)/) || [, t])[1].trim();
-let sample = null, corte = null;
-
-function ocupado(si) {
-  for (const id of ["crear", "modificar", "ejemplo", "ejecutar", "deshacer", "codigo"]) $(id).disabled = si || (!sample && (id === "crear" || id === "modificar")) || (id === "deshacer" && !historial.length);
-  $("parar").hidden = !si;
-}
-
-const MENSAJES = {
-  rate_limited: "Has llegado al límite de peticiones por ahora. Espera un poco y vuelve a intentarlo.",
-  not_granted: "No se ha dado permiso para usar la IA en esta página.",
-  refused: "La IA no ha querido crear eso. Prueba a describirlo de otra forma.",
-  session_expired: "La sesión ha caducado. Vuelve a iniciar sesión."
-};
-
-async function generar(cambiar) {
-  const pedido = $("pedido").value.trim();
-  if (!pedido) { decir("Escribe primero qué quieres crear.", true); $("pedido").focus(); return; }
-  const base = cambiar
-    ? `\n\nCódigo actual:\n\`\`\`js\n${codigo}\n\`\`\`\nValores elegidos en los controles: ${JSON.stringify(valores)}\nAplica este cambio, usando esos valores como iniciales, y devuelve el código completo: ${pedido}`
-    : `\n\nCrea este objeto: ${pedido}`;
-  const turnos = [{ role: "user", content: GUIA + base }];
-  corte = new AbortController();
-  const anterior = codigo;
-  ocupado(true);
-  try {
-    for (let intento = 0; intento < 2; intento++) {
-      decir(intento ? "El primer código falló. La IA lo está corrigiendo…" : "La IA está escribiendo el código… puede tardar un minuto.");
-      const { text, truncated } = await sample(turnos, {
-        model: MODELO_IA, modelTier: "complex", signal: corte.signal, cache: false,
-        onText: ({ text }) => { $("codigo").value = extraer(text); }
-      });
-      if (truncated) throw { message: "La respuesta se ha cortado. Pide un objeto más sencillo." };
-      const nuevo = extraer(text);
-      if (intento === 0) sustituir(nuevo); else { codigo = nuevo; }
-      decir("Construyendo el objeto…");
-      const error = await actualizar();
-      if (!error || corte.signal.aborted) return;
-      turnos.push({ role: "assistant", content: text }, { role: "user", content: `Ese código da este error: ${error}\nCorrígelo y devuelve el código completo.` });
-    }
-  } catch (e) {
-    codigo = codigo || anterior;
-    $("codigo").value = codigo;
-    if (e.code === "cancelled") decir("Generación detenida.");
-    else decir(MENSAJES[e.code] || (e.code ? "La IA no ha respondido. Vuelve a intentarlo." : e.message), true);
-  } finally {
-    ocupado(false);
-  }
-}
-
-/* ───── Botones ───── */
-
-$("crear").onclick = () => generar(false);
-$("modificar").onclick = () => generar(true);
-$("parar").onclick = () => corte?.abort();
-$("ejecutar").onclick = () => {
-  const nuevo = $("codigo").value;
-  if (nuevo !== codigo) sustituir(nuevo);
-  ocupado(false);
-  actualizar();
-};
-$("deshacer").onclick = () => {
-  const previo = historial.pop();
-  if (!previo) return;
-  ({ codigo, valores } = previo);
-  $("medidas").dataset.firma = "";
-  ocupado(false);
-  actualizar();
-};
-$("ejemplo").onchange = e => {
-  if (!e.target.value) return;
-  sustituir(EJEMPLOS[e.target.value]);
-  ocupado(false);
-  e.target.value = "";
-  actualizar();
-};
-$("copiar").onclick = async () => {
-  try { await navigator.clipboard.writeText($("codigo").value); decir("Código copiado."); }
-  catch { $("codigo").select(); decir("Selecciona el texto y cópialo a mano."); }
-};
-$("pedido").addEventListener("input", guardar);
-
-function stl(d) {
-  const n = d.length / 9, v = new DataView(new ArrayBuffer(84 + n * 50));
-  v.setUint32(80, n, true);
-  for (let t = 0, o = 84; t < d.length; t += 9, o += 2) {
-    for (const x of [...normal(d, t), ...d.subarray(t, t + 9)]) { v.setFloat32(o, x, true); o += 4; }
-  }
-  return new Blob([v.buffer]);
-}
-
-/* Archivos del modelo con textura */
-const imagenDe = (px, m, tipo = "image/png") => new Promise(r => {
-  const c = document.createElement("canvas"); c.width = m.tw; c.height = m.th;
-  c.getContext("2d").putImageData(new ImageData(px, m.tw, m.th), 0, 0);
-  c.toBlob(async b => r(new Uint8Array(await b.arrayBuffer())), tipo, .93);
-});
-/** Color, relieve y material en un solo archivo; cada pieza móvil es un nodo con su centro de giro. */
-function glb(m, im, escala, nombre) {
-  const trozos = [], vistas = [], accessors = []; let o = 0;
-  const mete = (a, target) => { const t = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); trozos.push(t); vistas.push({ buffer: 0, byteOffset: o, byteLength: t.length, ...(target && { target }) }); o += (t.length + 3) & ~3; return vistas.length - 1; };
-  const da = (a, n, target, tipo = 5126, mas = {}) => { accessors.push({ bufferView: mete(a, target), componentType: tipo, count: a.length / n, type: ["SCALAR", "", "VEC2", "VEC3", "VEC4"][n === 1 ? 0 : n], ...mas }); return accessors.length - 1; };
-  const nodes = [{ name: nombre, children: [] }], meshes = [];
-  for (const g of gruposDe(m)) {
-    const idx = m.idx.subarray(g.desde, g.desde + g.n); let a = 1/0, b = 0; for (const i of idx) { if (i < a) a = i; if (i > b) b = i; }
-    const pos = m.pos.slice(a * 3, (b + 1) * 3), min = [1/0, 1/0, 1/0], max = [-1/0, -1/0, -1/0];
-    for (let i = 0; i < pos.length; i++) { const e = i % 3; pos[i] = (pos[i] - g.pivote[e]) * escala; min[e] = Math.min(min[e], pos[i]); max[e] = Math.max(max[e], pos[i]); }
-    meshes.push({ name: g.nombre || nombre, primitives: [{ material: 0, attributes: { POSITION: da(pos, 3, 34962, 5126, { min, max }), NORMAL: da(m.nor.subarray(a * 3, (b + 1) * 3), 3, 34962), TANGENT: da(m.tan.subarray(a * 4, (b + 1) * 4), 4, 34962), TEXCOORD_0: da(m.uv.subarray(a * 2, (b + 1) * 2), 2, 34962) }, indices: da(idx.map(i => i - a), 1, 34963, 5125) }] });
-    nodes[0].children.push(nodes.length);
-    nodes.push({ name: g.nombre || "cuerpo", mesh: meshes.length - 1, translation: g.pivote.map(x => x * escala) });
-  }
-  const fuentes = im.map(({ d, t }) => ({ bufferView: mete(d), mimeType: t }));
-  let json = JSON.stringify({
-    asset: { version: "2.0", generator: "Generador de objetos 3D" }, scene: 0, scenes: [{ nodes: [0] }], nodes, meshes,
-    materials: [{ name: "material", pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicRoughnessTexture: { index: 2 }, metallicFactor: .85, roughnessFactor: 1 }, normalTexture: { index: 1 }, extensions: { KHR_materials_specular: { specularFactor: .35 } } }], extensionsUsed: ["KHR_materials_specular"],
-    textures: fuentes.map((_, i) => ({ source: i, sampler: 0 })), samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }], images: fuentes,
-    accessors, bufferViews: vistas, buffers: [{ byteLength: o }]
-  });
-  const cab = new TextEncoder().encode(json), largo = (cab.length + 3) & ~3, sal = new Uint8Array(28 + largo + o), v = new DataView(sal.buffer);
-  [0x46546C67, 2, sal.length, largo, 0x4E4F534A].forEach((x, i) => v.setUint32(i * 4, x, true));
-  sal.fill(32, 20, 20 + largo); sal.set(cab, 20);
-  v.setUint32(20 + largo, o, true); v.setUint32(24 + largo, 0x004E4942, true);
-  trozos.forEach((t, i) => sal.set(t, 28 + largo + vistas[i].byteOffset));
-  return sal;
-}
-function obj(m, escala) {
-  const l = ["mtllib modelo.mtl"], f = x => x.toFixed(4);
-  for (let i = 0; i < m.pos.length; i += 3) l.push(`v ${f(m.pos[i] * escala)} ${f(m.pos[i + 1] * escala)} ${f(m.pos[i + 2] * escala)}`);
-  for (let i = 0; i < m.uv.length; i += 2) l.push(`vt ${m.uv[i].toFixed(5)} ${(1 - m.uv[i + 1]).toFixed(5)}`);
-  for (let i = 0; i < m.nor.length; i += 3) l.push(`vn ${f(m.nor[i])} ${f(m.nor[i + 1])} ${f(m.nor[i + 2])}`);
-  for (const g of gruposDe(m)) { l.push("o " + nombreArchivo(g.nombre || "cuerpo"), "usemtl textura"); for (let t = g.desde; t < g.desde + g.n; t += 3) l.push("f " + [0, 1, 2].map(e => { const k = m.idx[t + e] + 1; return `${k}/${k}/${k}`; }).join(" ")); }
-  return new TextEncoder().encode(l.join("\n"));
-}
-const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
-/** ZIP sin comprimir. */
-function zip(archivos) {
-  const partes = [], indice = [];
-  let o = 0, total = 0;
-  for (const [nombre, d] of Object.entries(archivos)) {
-    let c = -1; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8);
-    const nb = new TextEncoder().encode(nombre), comun = v => { v.u16(20); v.u16(0); v.u16(0); v.u16(0); v.u16(33); v.u32(~c >>> 0); v.u32(d.length); v.u32(d.length); v.u16(nb.length); v.u16(0); };
-    const cab = escribe(30), idx = escribe(46);
-    cab.u32(0x04034b50); comun(cab);
-    idx.u32(0x02014b50); idx.u16(20); comun(idx); idx.u16(0); idx.u16(0); idx.u16(0); idx.u32(0); idx.u32(o);
-    partes.push(cab.b, nb, d); indice.push(idx.b, nb);
-    o += 30 + nb.length + d.length; total += 46 + nb.length;
-  }
-  const n = Object.keys(archivos).length, fin = escribe(22);
-  fin.u32(0x06054b50); fin.u16(0); fin.u16(0); fin.u16(n); fin.u16(n); fin.u32(total); fin.u32(o); fin.u16(0);
-  return new Blob([...partes, ...indice, fin.b], { type: "application/zip" });
-}
-function escribe(n) {
-  const b = new Uint8Array(n), v = new DataView(b.buffer); let p = 0;
-  return { b, u16(x) { v.setUint16(p, x, true); p += 2; }, u32(x) { v.setUint32(p, x, true); p += 4; } };
-}
-/** Todos los archivos de un modelo: juego, móvil, otros programas e impresión. */
-async function paquete(it, m) {
-  let todo = m; try { todo = await esculpir(it, m ? m.plano : it.plano, true); todo.alto = altoDe(todo); } catch (e) { if (!m) todo = await rehacer(it); }      // sin memoria para lo demás, salen al menos los archivos principales
-  const k = escalaMM(todo), im = async x => [{ d: await imagenDe(x.tex, x, "image/jpeg"), t: "image/jpeg" }, { d: await imagenDe(x.nrm, x), t: "image/png" }, { d: await imagenDe(x.mr, x), t: "image/png" }];
-  const I = await im(todo), nombre = it.nombre || "modelo", sal = {
-    "modelo.glb": glb(todo, I, k / 1000, nombre), "otros/modelo.obj": obj(todo, k),
-    "otros/modelo.mtl": new TextEncoder().encode("newmtl textura\nKd 1 1 1\nmap_Kd textura.jpg\nnorm relieve.png\nmap_Bump relieve.png\n"),
-    "otros/textura.jpg": I[0].d, "otros/relieve.png": I[1].d, "otros/material.png": I[2].d
-  };
-  for (const n of todo.niveles || []) sal["modelo-movil.glb"] = glb(n, await im(n), k / 1000, nombre);
-  let p; const e = todo.entera;
-  if (e) { p = new Float32Array(e.tri.length * 3); e.tri.forEach((j, i) => { p[i * 3] = e.pos[j * 3] * k; p[i * 3 + 1] = -e.pos[j * 3 + 2] * k; p[i * 3 + 2] = e.pos[j * 3 + 1] * k; }); }
-  sal["modelo-impresion.stl"] = new Uint8Array(await stl(p || triangulos(todo).pos).arrayBuffer());
-  return sal;
-}
-async function guardarArchivo(filename, data) {
-  if (descargas) return descargas.save({ filename, data });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(data); a.download = filename; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-const nombreArchivo = t => t.normalize("NFD").replace(/[^\w -]/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "modelo";
-
-let descargas = null;
-const FALLO_DESCARGA = e => e.code === "host_unavailable" ? "Esta aplicación no puede guardar archivos. Abre la página en un navegador para descargarlo." : e.code === "rate_limited" ? "Ya hay una descarga pendiente. Espera un momento y vuelve a intentarlo." : "No se ha podido descargar. Inténtalo de nuevo.";
-$("descargar").onclick = async () => {
-  try {
-    if (modo === "imagen") { const it = actual; $("descargar").disabled = true; $("descargar").textContent = "Preparando…"; await guardarArchivo(nombreArchivo(it.nombre) + ".zip", zip(await paquete(it, it.modelo))); }
-    else await guardarArchivo("objeto.stl", stl(malla.datos));
-  } catch (e) {
-    if (e.code !== "declined") decir(FALLO_DESCARGA(e), true);
-  } finally { $("descargar").textContent = "Descargar"; $("descargar").disabled = modo === "imagen" ? !actual?.modelo : !malla; }
-};
-
-/* ───── De imagen a 3D, automático ─────
-   Cada imagen es un elemento de la cola:
-   { id, nombre, fotos: {frente}, tomas: [{lienzo, url, vista, tolerancia, contorno}], metodo, tolerancia, plano, planos, modelo, estado, detalle }
-   estado: espera · trabajando · listo · pausa · error · ejemplo */
-
-const AJUSTES = ["detalle", "altura", "grosor", "triangulos", "textura"], REVISIONES = 2, MAX_COLA = 30;
-const MODELO_IA = "claude-opus-5-6", NOMBRES_IA = { "claude-opus-5-6": "Claude Opus 5.6" };   // el que pidió la persona; si no está, responde el nivel más alto
-let maxImagenes = 1;
-const motor = crearMotor();
-let cola = [], actual = null, puedeVer = false, corte3d = null, enMarcha = null, conexion;
-const escalaMM = m => Math.max(1, +$("altura").value || 100) / m.alto;
-
-const aLienzo = (img, w, h, x = 0, y = 0, sw = w, sh = h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d", { willReadFrequently: true }).drawImage(img, x, y, sw, sh, 0, 0, w, h); return c; };
-const pixeles = c => ({ px: c.getContext("2d").getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height });
-const reducir = (o, L) => { const k = Math.min(1, L / Math.max(o.width, o.height)); return aLienzo(o, Math.max(1, Math.round(o.width * k)), Math.max(1, Math.round(o.height * k)), 0, 0, o.width, o.height); };
-const aBlob = c => new Promise(r => c.toBlob(r, "image/png"));
-
-async function abrirImagen(url) {
-  const img = new Image(); img.src = url;
-  try { await img.decode(); } catch { throw new Error("Este archivo no se puede abrir como imagen. Prueba con JPG o PNG."); }
-  return img;
-}
-const MAX_FOTO = 2560;
-/** PNG si tiene transparencia; si no, JPEG casi sin pérdida, que ocupa mucho menos. */
-function comoURL(c) {
-  const { px } = pixeles(reducir(c, 200));
-  for (let i = 3; i < px.length; i += 4) if (px[i] < 250) return c.toDataURL("image/png");
-  return c.toDataURL("image/jpeg", .96);
-}
-const lienzoDe = async url => { const i = await abrirImagen(url); return aLienzo(i, i.naturalWidth, i.naturalHeight); };
-/** Encuadra el objeto y elige el recorte. Devuelve { lienzo, url, tolerancia }. */
-async function prepararFoto(url) {
-  const img = await abrirImagen(url), W = img.naturalWidth || 900, H = img.naturalHeight || 900, e = Math.min(1, 384 / Math.max(W, H));
-  const mini = pixeles(aLienzo(img, Math.max(1, Math.round(W * e)), Math.max(1, Math.round(H * e)), 0, 0, W, H));
-  const tolerancia = motor.autoTolerancia(mini.px, mini.w, mini.h), r = motor.recortar(mini.px, mini.w, mini.h, tolerancia);
-  let c = [0, 0, W, H];
-  if (r.caja && r.liso && r.cubre < .9) {
-    const m = Math.max(r.caja[2] - r.caja[0], r.caja[3] - r.caja[1]) * .06 + 3;
-    c = [Math.max(0, (r.caja[0] - m) / e), Math.max(0, (r.caja[1] - m) / e), Math.min(W, (r.caja[2] + m) / e), Math.min(H, (r.caja[3] + m) / e)];
-  }
-  // se guarda grande para la textura; para medir y esculpir basta con 1280
-  const w = c[2] - c[0], h = c[3] - c[1], k = Math.min(1, MAX_FOTO / Math.max(w, h));
-  const grande = aLienzo(img, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), c[0], c[1], w, h);
-  return { lienzo: reducir(grande, 1280), url: comoURL(grande), tolerancia };
-}
-
-function recortado(it, L) {
-  const p = pixeles(reducir(it.fotos.frente.lienzo, L)), r = motor.recortar(p.px, p.w, p.h, it.tolerancia), c = document.createElement("canvas"), d = new ImageData(p.px, p.w, p.h);
-  for (let i = 0; i < r.m.length; i++) if (!r.m[i]) d.data[i * 4 + 3] = 0;
-  c.width = p.w; c.height = p.h; c.getContext("2d").putImageData(d, 0, 0);
-  return c;
-}
-function verRecorte() {
-  const g = $("recorte").getContext("2d");
-  g.clearRect(0, 0, 240, 240);
-  if (actual) { const c = recortado(actual, 240); g.drawImage(c, (240 - c.width) >> 1, (240 - c.height) >> 1); }
-}
-
-/** Gira un lienzo 0, 90, 180 o 270 grados en el sentido del reloj. */
-function girado(o, g) {
-  if (!g) return o;
-  const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
-  [c.width, c.height] = g % 180 ? [o.height, o.width] : [o.width, o.height];
-  x.translate(c.width / 2, c.height / 2); x.rotate(g * Math.PI / 180); x.drawImage(o, -o.width / 2, -o.height / 2);
-  return c;
-}
-/* Motor */
-/** Lanza el motor en segundo plano. rapido: para los pasos intermedios, que solo mira la IA. Con archivos: true prepara además la versión de móvil y la malla entera. */
-async function esculpir(it, plano, archivos, rapido) {
-  if (!archivos) it.anular?.();
-  const tx = rapido ? 1024 : +$("textura").value, orden = {}, ANULADO = { anulado: true };
-  if (!archivos) it.anular = () => { orden.no = true; it.anular = null; };
-  const tope = Math.max(1280, Math.round(MAX_FOTO / Math.sqrt(Math.max(1, (it.tomas.length + 1) / 2))));      // con muchas fotos, más pequeñas: el móvil tiene poca memoria
-  const entrada = async f => {
-    const p = { ...pixeles(f.lienzo), tolerancia: f.tolerancia };
-    if (tx > 1024 && f.url) try { const g = reducir(await lienzoDe(f.url), tope); if (g.width > p.w * 1.1) p.hd = pixeles(g); } catch {}      // si no se puede, vale la normal
-    return p;
-  };
-  const datos = { frente: await entrada(it.fotos.frente), otras: [], plano, tolerancia: it.tolerancia, detalle: Math.min(rapido ? 120 : 1e3, +$("detalle").value), textura: tx, grosor: +$("grosor").value,
-    triangulos: +$("triangulos").value || 0, niveles: archivos ? [[5000, 1024]] : null };
-  for (const t of it.tomas) datos.otras.push(await entrada(t));
-  if (orden.no) throw ANULADO;
-  const url = URL.createObjectURL(new Blob([`const motor = (${crearMotor})();
-    onmessage = e => { try { const r = motor.construir(e.data); postMessage(r, [r, ...(r.niveles || [])].flatMap(m => [m.pos, m.nor, m.uv, m.idx, m.tex, m.nrm, m.mr, m.tan].map(a => a.buffer))); } catch (x) { postMessage({ error: String(x && x.message || x) }); } };`], { type: "text/javascript" }));
-  return new Promise((bien, mal) => {
-    const w = new Worker(url), fin = () => { w.terminate(); URL.revokeObjectURL(url); if (!archivos) it.anular = null; };
-    if (!archivos) it.anular = () => { fin(); mal(ANULADO); };
-    w.onmessage = ({ data }) => { fin(); data.error ? mal(new Error(data.error)) : bien(data); };
-    w.onerror = e => { e.preventDefault(); fin(); mal(new Error(e.message || "El motor 3D no ha arrancado.")); };
-    w.postMessage(datos, [datos.frente, ...datos.otras].flatMap(f => [f.px.buffer, ...(f.hd ? [f.hd.px.buffer] : [])]));
-  });
-}
-const altoDe = m => { let a = 0; for (let i = 1; i < m.pos.length; i += 3) a = Math.max(a, m.pos[i]); return a; };
-async function rehacer(it, plano = it.plano, rapido = false) {
-  const r = await esculpir(it, plano, false, rapido);
-  r.alto = altoDe(r);
-  r.plano = plano; r.rapido = rapido;
-  it.modelo = r;
-  if (it === actual) mostrar3d();
-  return r;
-}
-/** Triángulos sueltos en milímetros, de Y arriba a Z arriba. */
-function triangulos(m) {
-  const n = m.idx.length, k = escalaMM(m), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), tan = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    const j = m.idx[i];
-    pos[i * 3] = m.pos[j * 3] * k; pos[i * 3 + 1] = -m.pos[j * 3 + 2] * k; pos[i * 3 + 2] = m.pos[j * 3 + 1] * k;
-    nor[i * 3] = m.nor[j * 3]; nor[i * 3 + 1] = -m.nor[j * 3 + 2]; nor[i * 3 + 2] = m.nor[j * 3 + 1];
-    uv[i * 2] = m.uv[j * 2]; uv[i * 2 + 1] = m.uv[j * 2 + 1];
-    tan[i * 4] = m.tan[j * 4]; tan[i * 4 + 1] = -m.tan[j * 4 + 2]; tan[i * 4 + 2] = m.tan[j * 4 + 1]; tan[i * 4 + 3] = m.tan[j * 4 + 3];
-  }
-  const grupos = gruposDe(m).map(g => ({ ...g, pivote: [g.pivote[0] * k, -g.pivote[2] * k, g.pivote[1] * k], eje: [g.eje[0], -g.eje[2], g.eje[1]] }));
-  return { pos, nor, uv, tan, grupos };
-}
-const gruposDe = m => m.grupos || [{ nombre: "", desde: 0, n: m.idx.length, pivote: [0, 0, 0], eje: [0, 0, 1], giro: 0 }];
-function cargarModelo(m) { const t = triangulos(m); cargarMalla(t.pos, { ...t, tex: m.tex, nrm: m.nrm, mr: m.mr, tw: m.tw, th: m.th }); }
-function mostrar3d() {
-  if (modo !== "imagen") return;
-  const m = actual?.modelo;
-  $("descargar").disabled = !m;
-  if (!m) return;
-  cargarModelo(m);
-  const [x, y, z] = malla.tam.map(v => v.toFixed(0));
-  const moviles = gruposDe(m).filter(g => g.nombre).length;
-  $("moverPiezas").parentElement.hidden = !moviles; if (!moviles) $("moverPiezas").checked = false;
-  $("datos").textContent = `${actual.estado === "ejemplo" ? "Ejemplo · " : ""}${x} × ${y} × ${z} mm · ${(m.idx.length / 3).toLocaleString("es")} triángulos · textura ${m.tw}×${m.th} · ${m.cerrado ? "malla cerrada" : "malla abierta"}${moviles ? ` · ${moviles} ${moviles === 1 ? "pieza móvil" : "piezas móviles"}` : ""}${actual.ia?.length ? " · hecho con " + actual.ia.join(" y ") : ""}`;
-}
-/** Las cuatro vistas de un modelo, aunque en pantalla haya otro. */
-function vistasDe(it) {
-  const antes = malla;
-  cargarModelo(it.modelo);
-  const c = cuatroVistas();
-  if (it !== actual || modo !== "imagen") { if (modo === "imagen" && actual?.modelo) cargarModelo(actual.modelo); else if (antes) cargarMalla(antes.datos); }
-  return c;
-}
-
-/* IA */
-function cuadricula(it) {
-  const o = it.fotos.frente.lienzo, v = motor.prepararVista(pixeles(o), it.tolerancia), M = 44, E = Math.min(1.4, Math.sqrt(1.1e6 / (v.W * v.H))), c = document.createElement("canvas"), g = c.getContext("2d");
-  c.width = v.W * E + M * 2; c.height = v.H * E + M * 2;
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high";
-  g.drawImage(o, v.x0 - M / E / v.esc, v.y0 - M / E / v.esc, (v.W + 2 * M / E) / v.esc, (v.H + 2 * M / E) / v.esc, 0, 0, c.width, c.height);
-  g.font = "13px sans-serif"; g.fillStyle = "#c0008a";
-  for (let i = 0; i <= 1000; i += 50) {
-    const p = M + i * E, cien = i % 100 === 0; g.strokeStyle = `rgba(255,0,200,${cien ? .38 : .16})`;
-    if (i <= v.W + 1) { g.beginPath(); g.moveTo(p, 20); g.lineTo(p, c.height - 20); g.stroke(); if (cien) g.fillText(i, p - 10, 14); }
-    if (i <= v.H + 1) { g.beginPath(); g.moveTo(34, p); g.lineTo(c.width - 20, p); g.stroke(); if (cien) g.fillText(i, 3, p + 4); }
-  }
-  return { blob: aBlob(c), medidas: `El objeto ocupa x de 0 a ${Math.round(v.W)} e y de 0 a ${Math.round(v.H)}. ${v.liso ? "El fondo es liso." : "El fondo NO es liso: da el contorno."}` };
-}
-/** La foto, o un trozo ampliado, con una regla por encima. Al trozo se le ponen los mismos números que a la foto entera. */
-function conCuadricula(o, trozo) {
-  const L = Math.max(o.width, o.height) / 1000, [x0, y0, x1, y1] = trozo || [0, 0, o.width / L, o.height / L], w = x1 - x0, h = y1 - y0, M = 34, c = document.createElement("canvas"), g = c.getContext("2d");
-  const E = Math.min(1500 / Math.max(w, h), Math.sqrt(1.15e6 / (w * h))), paso = trozo ? 25 : 50;      // lo más grande que la IA llega a ver
-  c.width = w * E + M * 2; c.height = h * E + M * 2;
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(o, x0 * L, y0 * L, w * L, h * L, M, M, w * E, h * E);
-  g.font = "13px sans-serif"; g.fillStyle = "#c0008a";
-  for (const [n, ini, fin] of [[0, x0, x1], [1, y0, y1]]) for (let i = Math.ceil(ini / paso) * paso; i <= fin + 1; i += paso) {
-    const p = M + (i - ini) * E, cien = i % (paso * 2) === 0; g.strokeStyle = `rgba(255,0,200,${cien ? .38 : .16})`; g.beginPath();
-    if (n) { g.moveTo(30, p); g.lineTo(c.width - 20, p); } else { g.moveTo(p, 20); g.lineTo(p, c.height - 20); } g.stroke();
-    if (cien) n ? g.fillText(i, 2, p + 4) : g.fillText(i, p - 10, 14);
-  }
-  return aBlob(c);
-}
-/** Cuatro ampliaciones que se pisan un poco, para leer bien los detalles pequeños. */
-function ampliaciones(o) {
-  const L = Math.max(o.width, o.height) / 1000, w = o.width / L, h = o.height / L;
-  return [[0, 0], [.42, 0], [0, .42], [.42, .42]].map(([a, b]) => conCuadricula(o, [a * w, b * h, (a + .58) * w, (b + .58) * h]));
-}
-/** Primera mirada: método, foto principal y contornos cuando el fondo no es liso. */
-async function mirarFotos(it) {
-  const todas = [it.fotos.frente, ...it.tomas];
-  const irregular = todas.map((f, i) => { const p = pixeles(reducir(f.lienzo, 384)); return motor.recortar(p.px, p.w, p.h, f.tolerancia).liso ? 0 : i + 1; }).filter(Boolean);
-  const r = await preguntarIA(it, [GUIA_MIRAR, `${todas.length > 1 ? `Son ${todas.length} fotos` : "Es 1 foto"}. ${irregular.length ? "Con fondo irregular (dales contorno): " + irregular.join(", ") + "." : "Fondo liso en todas."}`].join("\n\n"),
-    await Promise.all(todas.map(f => conCuadricula(f.lienzo)))).catch(e => { if (e.code !== "invalid_json") throw e; })
-    || {};
-  if (!Array.isArray(r.fotos)) r.fotos = [];      // sin respuesta clara se sigue igual, con la primera foto como principal
-  const giros = [];
-  todas.forEach((f, i) => {
-    const d = r.fotos[i] || {}, L = Math.max(f.lienzo.width, f.lienzo.height) / 1000, w = f.lienzo.width / L, h = f.lienzo.height / L, g = [90, 180, 270].includes(d.rotar) ? d.rotar : 0;
-    f.vista = typeof d.vista === "string" ? d.vista.slice(0, 40) : ""; f.fuera = d.mismo === false;
-    const c = (Array.isArray(d.contorno) ? d.contorno : []).filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)).slice(0, 200);
-    f.contorno = c.length < 6 ? [] : c.map(([x, y]) => g === 90 ? [h - y, x] : g === 180 ? [w - x, h - y] : g === 270 ? [y, w - x] : [x, y]);
-    if (g) giros.push([f, g]);
-  });
-  for (const [f, g] of giros) { f.lienzo = girado(f.lienzo, g); f.url = comoURL(girado(await lienzoDe(f.url), g)); f.mini = null; }
-  const f = todas[Math.round(r.principal) - 1], p = f && !f.fuera ? f : todas[0];
-  if (p !== it.fotos.frente) { it.tolerancia = p.tolerancia; it.mini = null; }
-  it.fotos.frente = p; it.tomas = todas.filter(x => x !== p && !x.fuera);
-  it.metodo = r.metodo === "recto" && !it.tomas.length ? "recto" : "espacio";
-  const quitadas = todas.length - 1 - it.tomas.length;
-  if (quitadas) decir(`${it.nombre}: ${quitadas === 1 ? "una foto no es" : quitadas + " fotos no son"} del mismo objeto y no se ${quitadas === 1 ? "usa" : "usan"}.`);
-  if (it === actual) { $("tolerancia").value = it.tolerancia; verRecorte(); }
-}
-/** De cada foto: la foto con los bordes de las piezas encima, y las piezas sin textura, las dos con su cuadrícula. */
-function comparar(it) {
-  const fotos = [it.fotos.frente, ...it.tomas], una = it.modelo.mapas.length === 1;
-  return Promise.all(it.modelo.mapas.slice(0, 4).flatMap(M => {
-    const o = fotos[M.foto].lienzo, L = 1000 / Math.max(o.width, o.height), w = Math.round(o.width * L), h = Math.round(o.height * L);
-    const c = document.createElement("canvas"), g = c.getContext("2d"), p = document.createElement("canvas"); c.width = p.width = w; c.height = p.height = h;
-    p.getContext("2d").fillStyle = "#fff"; const capa = document.createElement("canvas"), gc = capa.getContext("2d"), d = new ImageData(M.px.slice(), M.w, M.h), b = new ImageData(M.w, M.h);
-    for (let y = 1; y < M.h - 1; y++) for (let x = 1; x < M.w - 1; x++) { const q = y * M.w + x; if (M.de[q] !== M.de[q + 1] || M.de[q] !== M.de[q + M.w]) b.data.set([0, 215, 255, 235], q * 4); }
-    capa.width = M.w; capa.height = M.h;
-    g.drawImage(o, 0, 0, w, h); gc.putImageData(b, 0, 0); g.drawImage(capa, 0, 0);
-    const gp = p.getContext("2d"); gp.fillRect(0, 0, w, h); gc.putImageData(d, 0, 0); gp.drawImage(capa, 0, 0);
-    if (una) return [conCuadricula(c), conCuadricula(p)];
-    const j = document.createElement("canvas"), gj = j.getContext("2d"), alto = h >= w;      // varias fotos: las dos en una imagen
-    return [Promise.all([conCuadricula(c), conCuadricula(p)].map(async x => createImageBitmap(await x))).then(([A, B]) => { const k = Math.min(1, Math.sqrt(1.15e6 / (2 * A.width * A.height))), W = Math.round(A.width * k), H = Math.round(A.height * k); j.width = alto ? W * 2 : W; j.height = alto ? H : H * 2; gj.imageSmoothingQuality = "high"; gj.drawImage(A, 0, 0, W, H); gj.drawImage(B, alto ? W : 0, alto ? 0 : H, W, H); return aBlob(j); })];
-  }));
-}
-/** Limpia el plano de la IA y le añade los contornos ya conocidos. */
-function planoEspacio(it, p) {
-  if (!p || !Array.isArray(p.partes) || !p.partes.length || !p.puntos || !Array.isArray(p.fotos)) throw { code: "invalid_json" };
-  return { ...p, fotos: [it.fotos.frente, ...it.tomas].map((f, i) => ({ puntos: p.fotos[i]?.puntos || {}, huecos: p.fotos[i]?.huecos || [], contorno: f.contorno || [] })) };
-}
-/** La revisión devuelve solo cambios: se aplican sobre el plano actual. */
-function conCambios(it, r) {
-  const p = structuredClone(it.plano), clave = n => String(n).trim().toLowerCase(), quita = new Set((r.quita || []).map(clave)), cambia = new Map((r.cambia || []).filter(x => x?.nombre).map(x => [clave(x.nombre), x]));
-  p.partes = p.partes.filter(x => !quita.has(clave(x.nombre))).map(x => { const n = cambia.get(clave(x.nombre)); cambia.delete(clave(x.nombre)); return n ? { ...x, ...n } : x; }).concat([...cambia.values()], (r.nuevas || []).filter(x => x?.tipo));
-  Object.assign(p.puntos, r.puntos || {}); if (r.moviles) p.moviles = { ...p.moviles, ...r.moviles };
-  (r.fotos || []).forEach((f, i) => { if (p.fotos[i] && f?.puntos) Object.assign(p.fotos[i].puntos, f.puntos); });
-  return p;
-}
-/** Pregunta y devuelve el JSON. Si la respuesta es tan larga que se corta, le pide que siga donde lo dejó. */
-async function preguntarIA(it, texto, images) {
-  const signal = corte3d.signal; let sal = "", ultimo = "", turnos = texto;
-  for (let n = 0; n < 4; n++) {
-    const r = await sample(turnos, { images, model: MODELO_IA, modelTier: "complex", cache: false, signal });
-    if (signal.aborted) throw { code: "cancelled" };
-    const quien = r.modelApplied ? NOMBRES_IA[r.modelApplied] || r.modelApplied : `Claude (nivel ${{ complex: "máximo", default: "normal", quick: "rápido" }[r.modelTierApplied] || "automático"})`;
-    if (!it.ia?.includes(quien)) it.ia = [...(it.ia || []), quien];
-    let t = r.text; ultimo = t; if (n) { t = t.replace(/^\s*```\w*\n?/, ""); for (let k = Math.min(200, sal.length, t.length); k > 5; k--) if (sal.endsWith(t.slice(0, k))) { t = t.slice(k); break; } }
-    sal += t;
-    if (!r.truncated) break;
-    sal = sal.trimEnd(); it.detalle = "La IA sigue escribiendo piezas"; pintarCola();
-    turnos = [{ role: "user", content: texto }, { role: "assistant", content: sal }, { role: "user", content: "Tu respuesta se ha cortado por ser larga. Sigue exactamente en el carácter siguiente al último que escribiste, sin repetir nada, sin explicar y sin bloque de código." }];
-  }
-  for (const t of [sal, ultimo]) try { return JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch {}
-  throw { code: "invalid_json" };
-}
-async function preguntar(it, partes, images) {
-  const p = await preguntarIA(it, partes.filter(Boolean).join("\n\n"), images);
-  if (!p || typeof p !== "object" || Array.isArray(p)) throw { code: "invalid_json" };
-  return p;
-}
-async function aplicar(it, nuevo) {
-  await rehacer(it, nuevo, true);
-  if (it.plano) it.planos = [...(it.planos || []).slice(-9), it.plano];
-  it.plano = nuevo;
-}
-
-/** Todo el proceso de una imagen, de principio a fin. */
-async function procesar(it, correccion) {
-  const dice = t => { it.detalle = t; pintarCola(); };
-  it.estado = "trabajando";
-  if (!correccion) { dice("Sacando el volumen de la silueta"); await rehacer(it, it.plano, true); }
-  else if (!it.modelo) await rehacer(it, it.plano, true);      // al mirar otro modelo se suelta de la memoria
-  dice("Conectando con la IA");
-  await conexion;
-  if (!puedeVer) { await rehacer(it); it.estado = "listo"; dice("Solo silueta, sin IA"); return; }
-  if (!it.metodo) {
-    dice(it.tomas.length ? `La IA mira las ${it.tomas.length + 1} fotos` : "La IA mira la foto");
-    await mirarFotos(it);
-    it.plano = null; it.planos = [];
-    pintarCola(); guardarCola();
-  }
-  const espacio = it.metodo === "espacio";
-  let guia, notas, imagenes;
-  if (espacio) {
-    const fotos = [it.fotos.frente, ...it.tomas];
-    const cerca = fotos.length === 1 && maxImagenes > 4 ? ampliaciones(await lienzoDe(fotos[0].url)) : [];
-    guia = GUIA_ESPACIO; imagenes = await Promise.all([...fotos.map(f => conCuadricula(f.lienzo)), ...cerca]);
-    notas = fotos.length > 1 ? `Son ${fotos.length} fotos del mismo objeto. La 1 es la principal. ` + fotos.map((f, i) => `${i + 1}: ${f.vista || "sin descripción"}`).join("; ") + "." : "Es 1 foto: " + (f => f || "sin descripción")(fotos[0].vista) + "." + (cerca.length ? " Después de ella van 4 ampliaciones de esa MISMA foto con su misma numeración: úsalas para leer los puntos con precisión y ver las piezas pequeñas. En \"fotos\" va solo una." : "");
-  } else { const c = cuadricula(it); guia = GUIA_IMAGEN; notas = c.medidas; imagenes = [await c.blob]; }
-  const valida = p => { if (espacio) return planoEspacio(it, p); if (!Array.isArray(p.partes) || !p.partes.length) throw { code: "invalid_json" }; return p; };
-  if (!correccion && !it.creado) {
-    dice("La IA estudia el volumen (1 a 3 min)");
-    const crea = async extra => {
-      const p = valida(await preguntar(it, [guia, notas, extra], imagenes));
-      dice("Esculpiendo"); await aplicar(it, p); return p;
-    };
-    let p;
-    // si los puntos no encajan con la foto, se le explica y lo intenta una vez más
-    try { p = await crea(); } catch (e) { if (e.anulado || (e.code && e.code !== "invalid_json")) throw e; p = await crea("Un intento anterior falló: " + (e.message || "el JSON no era válido") + " Revisa los puntos de referencia y devuelve el JSON completo."); }
-    it.creado = true;
-    if (typeof p.nombre === "string" && p.nombre.trim()) it.nombre = p.nombre.trim().slice(0, 60);
-    guardarCola();
-  }
-  const vueltas = correccion ? 1 : REVISIONES, pide = correccion && "Lo más importante es esta corrección que pide la persona, así que esta vez no respondas «listo»: " + correccion;
-  for (let n = 1; n <= vueltas; n++) {
-    dice(correccion ? "La IA aplica tu corrección" : `La IA compara y corrige (${n} de ${vueltas})`);
-    try {
-      await graficaLista();
-      const m = it.modelo, actualJSON = "JSON actual:\n" + JSON.stringify(espacio ? { ...it.plano, fotos: it.plano.fotos.map(({ puntos }) => ({ puntos })) } : it.plano);
-      const p = espacio
-        ? await preguntar(it, ["TU TAREA AHORA: revisar un modelo ya hecho. Va primero, como recordatorio, la guía con la que se hizo; lo que tienes que hacer y cómo responder está DESPUÉS, en «Revisa el modelo».", guia, notas, GUIA_REVISION_ESPACIO, pide, "Medido por el programa. La silueta coincide al " + Math.round(m.cobertura * 100) + " %; error medio de los puntos de referencia: " + m.camaras.map(c => c.desvio.toFixed(1)).join(", ") + " unidades de la foto. Para pasar de la foto al objeto: " + m.camaras.map((c, i) => (m.camaras.length > 1 ? `en la foto ${c.foto + 1}, ` : "") + ["x", "y", "z"].map((n, e) => `sumar 10 a ${n} mueve [${c.escala[e]}]`).join(", ")).join("; ") + " en [u,v] (hacia el centro del objeto; lo cercano se mueve algo más).", m.fallos.length && "Puntos que no casan ([u,v] en la foto): " + m.fallos.join("; ") + ". O está mal leído en la foto, o su [x,y,z] no es ese.", m.avisos.length && "Piezas que se salen de la silueta (en unidades del objeto): " + m.avisos.join("; ") + ".", actualJSON],
-          [...await comparar(it), await vistasDe(it), ...imagenes].slice(0, maxImagenes))
-        : await preguntar(it, [guia, notas, GUIA_REVISION, pide, actualJSON], [imagenes[0], await vistasDe(it)]);
-      if (p.listo) break;
-      const antes = m.cobertura;
-      await aplicar(it, espacio ? conCambios(it, p) : valida(p));
-      if (!correccion && it.modelo.cobertura < antes - (espacio ? .03 : .08)) { it.plano = it.planos.pop(); it.modelo = null; break; }   // ha empeorado
-    } catch (e) {
-      // ya hay un modelo: un fallo en la revisión no lo estropea, salvo que se haya parado o no quede uso
-      if (correccion || e.anulado || ["cancelled", "rate_limited", "not_granted", "session_expired"].includes(e.code)) throw e;
-      break;
-    }
-    guardarCola();
-  }
-  dice("Dando el acabado final"); await rehacer(it);
-  it.estado = "listo"; dice("Terminado");
-}
-
-function textoError(e) {
-  if (e.code === "invalid_json") return "La IA no ha devuelto un modelo válido. Vuelve a intentarlo.";
-  return MENSAJES[e.code] || (e.code ? "La IA no ha respondido. Vuelve a intentarlo." : e.message);
-}
-
-/** Va sacando trabajo de la cola, de uno en uno, hasta vaciarla. */
-async function trabajar() {
-  if (enMarcha) return;
-  let it;
-  while ((it = cola.find(x => x.estado === "espera"))) {
-    enMarcha = it; corte3d = new AbortController();
-    const correccion = it.correccion; it.correccion = null;
-    if (!actual || actual.estado === "ejemplo") verModelo(it);
-    try {
-      await procesar(it, correccion);
-      if (correccion && $("correccion").value.trim() === correccion) $("correccion").value = "";
-    } catch (e) {
-      const parada = e.anulado || e.code === "cancelled", sinUso = ["rate_limited", "not_granted", "session_expired"].includes(e.code);
-      if (cola.includes(it)) {
-        it.correccion = correccion;
-        it.estado = parada || sinUso ? "pausa" : "error";
-        it.detalle = parada ? (it.plano ? "Parado; se guarda lo hecho" : "Parado") : textoError(e);
-      }
-      if ((parada && cola.includes(it)) || sinUso) for (const x of cola) if (x.estado === "espera") { x.estado = "pausa"; x.detalle = "En pausa"; }
-      if (sinUso) decir(textoError(e), true);
-    }
-    enMarcha = null;
-    if (it === actual && it.modelo?.rapido) rehacerAviso();
-    if (it !== actual) it.modelo = null;   // se rehace al abrirlo; así no llena la memoria
-    guardarCola(); pintarCola();
-  }
-}
-function encolar(it, correccion) { it.correccion = correccion || null; it.estado = "espera"; it.detalle = "En cola"; decir(""); pintarCola(); trabajar(); }
-
-/* Lista */
-function pintarCola() {
-  const mios = cola.filter(x => x.estado !== "ejemplo"), lista = $("cola");
-  $("cajaCola").hidden = !mios.length;
-  lista.replaceChildren(...mios.map(it => {
-    const li = document.createElement("li"), ver = document.createElement("button"), img = document.createElement("img"), nom = document.createElement("span"), est = document.createElement("span"), x = document.createElement("button");
-    li.className = it === actual ? "actual" : ""; ver.className = "ver"; nom.className = "nom"; x.className = "quitar";
-    est.className = "est " + (it.estado === "listo" ? "listo" : it.estado === "error" ? "error" : "");
-    img.src = it.mini ||= recortado(it, 80).toDataURL(); img.alt = "";
-    nom.textContent = it.nombre; est.textContent = it.detalle || ""; x.textContent = "✕"; x.setAttribute("aria-label", "Quitar " + it.nombre);
-    ver.onclick = () => verModelo(it);
-    x.onclick = () => quitar(it);
-    ver.append(img, nom, est); li.append(ver, x);
-    return li;
-  }));
-  const libre = actual && actual !== enMarcha && actual.estado !== "espera";
-  $("parar3d").hidden = !enMarcha;
-  $("continuar").hidden = !!enMarcha || !mios.some(x => x.estado === "pausa" || x.estado === "error");
-  $("descargarTodo").hidden = !!enMarcha || mios.filter(x => x.estado === "listo").length < 2;
-  $("corregir").disabled = !libre || !puedeVer || !actual.plano;
-  $("crear3d").disabled = !libre || !puedeVer;
-  $("anterior3d").disabled = !libre || !actual.planos?.length;
-  $("tolerancia").disabled = !libre;
-  pintarTomas(libre);
-}
-function pintarTomas(libre) {
-  const it = actual?.estado === "ejemplo" ? null : actual;
-  $("cajaTomas").hidden = !it;
-  if (!it) return;
-  $("fotoMas").disabled = !libre;
-  const mini = f => f.mini ||= reducir(f.lienzo, 200).toDataURL(), situadas = it.modelo?.camaras?.map(c => c.foto);
-  $("tomas").replaceChildren(...[it.fotos.frente, ...it.tomas].map((f, i) => {
-    const li = document.createElement("li"), img = document.createElement("img"), t = document.createElement("span");
-    img.src = mini(f); img.alt = "Toma " + (i + 1);
-    t.textContent = situadas && !situadas.includes(i) ? "No ha encajado" : f.vista || (i ? "Toma " + (i + 1) : "Principal");
-    li.append(img, t);
-    if (i) {
-      const x = document.createElement("button"); x.textContent = "✕"; x.setAttribute("aria-label", "Quitar toma " + (i + 1)); x.disabled = !libre;
-      x.onclick = () => {
-        const sin = p => p?.fotos ? { ...p, fotos: p.fotos.filter((_, j) => j !== i) } : p;
-        it.tomas = it.tomas.filter(o => o !== f); it.plano = sin(it.plano); it.planos = it.planos.map(sin);
-        pintarCola(); guardarCola(); rehacerAviso();
-      };
-      li.append(x);
-    }
-    return li;
-  }));
-  $("notaTomas").textContent = it.tomas.length > 2 ? "Puedes añadir más tomas; el modelo se rehace solo." : "Para que sea fiel alrededor, añade tomas del otro lado, de detrás y de arriba, con el objeto entero.";
-}
-function verModelo(it) {
-  if (actual && actual !== it && actual !== enMarcha) actual.modelo = null;
-  actual = it;
-  $("tolerancia").value = it.tolerancia;
-  verRecorte(); pintarCola();
-  if (it.modelo) mostrar3d(); else if (it !== enMarcha) rehacerAviso(); else { $("descargar").disabled = true; $("datos").textContent = "Construyendo…"; }
-}
-function quitar(it) {
-  if (it === enMarcha) corte3d.abort();
-  it.anular?.();
-  cola = cola.filter(x => x !== it);
-  if (it === actual) { actual = null; if (cola.length) verModelo(cola[0]); else ponerEjemplo(); }
-  guardarCola(); pintarCola();
-}
-let turnoAviso = 0;
-async function rehacerAviso() {
-  const it = actual;
-  if (!it) return;
-  const turno = ++turnoAviso;
-  try { decir("Esculpiendo…"); await rehacer(it); decir(""); }
-  catch (e) { if (!e.anulado) decir(e.message, true); else if (turno === turnoAviso) decir(""); }
-}
-
-/* Entrada de imágenes */
-const MAX_TOMAS = 8;
-/** Abre los archivos que se puedan; los que no, se apuntan en fallos. */
-async function abrirTodas(archivos, fallos) {
-  const sal = [];
-  for (const a of archivos) {
-    const url = URL.createObjectURL(a);
-    try { sal.push({ ...await prepararFoto(url), nombre: a.name.replace(/\.\w+$/, "") || "Imagen" }); }
-    catch (e) { fallos.push(`${a.name}: ${e.message}`); }
-    finally { URL.revokeObjectURL(url); }
-  }
-  return sal;
-}
-function topeTomas(lista, sitio, fallos) {
-  const n = Math.max(0, Math.min(MAX_TOMAS, maxImagenes > 3 ? maxImagenes - 2 : maxImagenes > 1 ? 2 : MAX_TOMAS) - sitio);
-  if (lista.length > n) fallos.push(`Se usan hasta ${sitio + n} tomas por objeto; las demás no se han añadido.`);
-  return lista.slice(0, n);
-}
-function nuevoModelo([f, ...tomas]) {
-  const it = { id: Date.now() + Math.random(), nombre: f.nombre, fotos: { frente: f }, tomas, tolerancia: f.tolerancia, plano: null, planos: [], estado: "espera", detalle: "En cola" };
-  if (actual?.estado === "ejemplo") { cola = cola.filter(x => x !== actual); actual.anular?.(); actual = null; }
-  cola.push(it);
-  if (!actual || !enMarcha) { if (actual) actual.modelo = null; actual = it; $("tolerancia").value = it.tolerancia; verRecorte(); }
-  pintarCola(); trabajar();
-}
-/** juntas: todas las fotos son del mismo objeto. Si no, cada foto es un objeto. */
-async function recibir(archivos, juntas) {
-  const fallos = [];
-  decir("");
-  await conexion;
-  if (juntas) {
-    if (cola.length >= MAX_COLA) fallos.push(`Caben ${MAX_COLA} modelos. Quita alguno para añadir más.`);
-    else { const f = await abrirTodas(topeTomas(archivos, 0, fallos), fallos); if (f.length) nuevoModelo(f); }
-  } else for (const a of archivos) {
-    if (cola.length >= MAX_COLA) { fallos.push(`Caben ${MAX_COLA} modelos. Quita alguno para añadir más.`); break; }
-    const f = await abrirTodas([a], fallos); if (f.length) nuevoModelo(f);
-  }
-  guardarCola();
-  if (fallos.length) decir(fallos.join("\n"), true);
-}
-$("fotoFrente").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) recibir(f, true); };
-$("fotoVarios").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) recibir(f, false); };
-$("fotoMas").onchange = async e => {
-  const f = [...e.target.files], it = actual, fallos = []; e.target.value = "";
-  if (!f.length || !it) return;
-  const nuevas = await abrirTodas(topeTomas(f, it.tomas.length + 1, fallos), fallos);
-  if (nuevas.length && cola.includes(it) && it !== enMarcha) { it.tomas.push(...nuevas); it.creado = false; it.metodo = null; it.ia = null; encolar(it); guardarCola(); }   // con más información, se rehace solo
-  if (fallos.length) decir(fallos.join("\n"), true);
-};
-const zona = $("zona"), soloImagenes = l => [...(l || [])].filter(f => f.type.startsWith("image/"));
-zona.ondragover = e => { e.preventDefault(); zona.classList.add("encima"); };
-zona.ondragleave = () => zona.classList.remove("encima");
-zona.ondrop = e => { e.preventDefault(); zona.classList.remove("encima"); { const f = soloImagenes(e.dataTransfer.files); if (f.length) recibir(f, true); } };
-addEventListener("paste", e => { const f = soloImagenes(e.clipboardData?.files); if (f.length && modo === "imagen") recibir(f, true); });
-
-let esperaR;
-const pronto = () => { clearTimeout(esperaR); esperaR = setTimeout(() => { if (actual !== enMarcha) rehacerAviso(); }, 350); };
-$("tolerancia").addEventListener("input", () => { if (!actual || actual === enMarcha) return; actual.tolerancia = +$("tolerancia").value; actual.mini = null; verRecorte(); pronto(); });
-for (const i of ["detalle", "grosor", "triangulos", "textura"]) $(i).addEventListener("input", pronto);
-$("altura").onchange = mostrar3d;
-$("crear3d").onclick = () => { actual.creado = false; actual.metodo = null; actual.ia = null; encolar(actual); };
-$("corregir").onclick = () => { const t = $("correccion").value.trim(); if (t) encolar(actual, t); else decir("Escribe qué hay que corregir.", true); };
-$("parar3d").onclick = () => { corte3d?.abort(); enMarcha?.anular?.(); };
-$("continuar").onclick = () => { for (const x of cola) if (x.estado === "pausa" || x.estado === "error") { x.estado = "espera"; x.detalle = "En cola"; } decir(""); pintarCola(); trabajar(); };
-$("anterior3d").onclick = async () => { actual.plano = actual.planos.pop() || actual.plano; pintarCola(); await rehacerAviso(); guardarCola(); };
-$("descargarTodo").onclick = async () => {
-  const b = $("descargarTodo"), listos = cola.filter(x => x.estado === "listo"), todo = {};
-  b.disabled = true;
-  try {
-    for (const [i, it] of listos.entries()) {
-      decir(`Preparando ${i + 1} de ${listos.length}: ${it.nombre}`);
-      for (const [n, d] of Object.entries(await paquete(it, it.modelo))) todo[`${String(i + 1).padStart(2, "0")}-${nombreArchivo(it.nombre)}/${n}`] = d;
-      if (it !== actual) it.modelo = null;
-    }
-    await guardarArchivo("modelos-3d.zip", zip(todo)); decir("");
-  } catch (e) { decir(e.code === "declined" ? "" : FALLO_DESCARGA(e), e.code !== "declined"); }
-  b.disabled = false;
-};
-
-/* La cola se guarda en este navegador */
-const almacen = (modoTx, f) => new Promise((bien, mal) => {
-  const a = indexedDB.open("generador3d", 1);
-  a.onupgradeneeded = () => a.result.createObjectStore("datos");
-  a.onerror = () => mal(a.error);
-  a.onsuccess = () => { const q = f(a.result.transaction("datos", modoTx).objectStore("datos")); q.onsuccess = () => { a.result.close(); bien(q.result); }; q.onerror = () => { a.result.close(); mal(q.error); }; };
-});
-function guardarCola() {
-  const datos = cola.filter(x => x.estado !== "ejemplo").map(({ id, nombre, tolerancia, plano, planos, estado, detalle, correccion, creado, metodo, ia, tomas, fotos }) =>
-    ({ id, nombre, tolerancia, plano, planos, estado, detalle, correccion, creado, metodo, ia,
-      tomas: tomas.map(({ url, vista, contorno, tolerancia }) => ({ url, vista, contorno, tolerancia })), fotos: { frente: fotos.frente.url }, principal: { vista: fotos.frente.vista, contorno: fotos.frente.contorno } }));
-  try { almacen("readwrite", s => s.put(datos, "cola")).catch(() => {}); } catch {}
-}
-async function recuperarCola() {
-  let datos; try { datos = await almacen("readonly", s => s.get("cola")); } catch {}
-  for (const d of datos || []) try {
-    const abre = async (url, m) => ({ ...m, url, lienzo: reducir(await lienzoDe(url), 1280) });
-    const fotos = { frente: await abre(d.fotos.frente, { ...d.principal, tolerancia: d.tolerancia }) }, tomas = [];
-    for (const t of d.tomas || []) tomas.push(await abre(t.url, t));
-    if (d.plano && !d.metodo) d.metodo = "recto";      // guardado con la versión anterior
-    for (const k of ["espalda", "lado"]) if (d.fotos[k]) { tomas.push(await abre(d.fotos[k], { tolerancia: 36 })); d.metodo = null; d.plano = null; d.planos = []; }
-    // lo que quedó a medias espera a que la persona pulse Continuar: así no gasta sin permiso
-    if (d.estado === "espera" || d.estado === "trabajando") { d.estado = "pausa"; d.detalle = "Se quedó a medias"; }
-    cola.push({ ...d, fotos, tomas });
-  } catch {}
-}
-
-function cambiarModo(m) {
-  modo = m;
-  for (const [tab, caja, v] of [["tabImagen", "modoImagen", "imagen"], ["tabTexto", "modoTexto", "texto"]]) { $(tab).setAttribute("aria-selected", v === m); $(caja).hidden = v !== m; }
-  $("verComo").parentElement.hidden = m !== "imagen"; $("moverPiezas").checked = false; $("moverPiezas").parentElement.hidden = true;
-  $("descargar").disabled = true;
-  decir("");
-  if (m === "texto") actualizar(); else if (actual) verModelo(actual);
-}
-$("tabImagen").onclick = () => cambiarModo("imagen");
-$("tabTexto").onclick = () => cambiarModo("texto");
-
-async function ponerEjemplo() {
-  const f = await prepararFoto("data:image/svg+xml;charset=utf-8," + encodeURIComponent(EJEMPLO_IMAGEN.svg));
-  if (cola.length) return;
-  const it = { id: 0, nombre: "Ejemplo", fotos: { frente: f }, tomas: [], tolerancia: f.tolerancia, plano: EJEMPLO_IMAGEN.plano, planos: [], metodo: "recto", estado: "ejemplo" };
-  cola = [it]; verModelo(it);
-}
-async function arrancarImagen(previo) {
-  try {
-    (previo?.ajustes || []).forEach((v, i) => { const c = $(AJUSTES[i]); if (v && (!c.options || [...c.options].some(o => o.value === v))) c.value = v; });
-    $("correccion").value = previo?.correccion || "";
-    const subidas = cola.length;
-    await recuperarCola();
-    if (subidas) return;
-    if (cola.length) verModelo(cola[cola.length - 1]); else await ponerEjemplo();
-  } catch (e) { decir(e.message, true); }
-}
-
-/* ───── Arranque ───── */
-
-async function conectar() {
-  if (!window.claude?.use) { $("sinIA").hidden = false; return; }
-  claude.use("downloads").then(d => { descargas = d; $("descargar").hidden = !d; });
-  sample = await claude.use("sample");
-  if (!sample) $("sinIA").hidden = false;
-  else { const l = (await sample.limits().catch(() => null))?.images; puedeVer = !!l; maxImagenes = l?.maxCount || 1; }
-  pintarCola();
-  ocupado(!$("parar").hidden);
-}
-
-function arrancar(previo) {
-  if (!previo?.codigo) { try { previo = JSON.parse(localStorage.getItem("generador3d")); } catch {} }
-  if (previo?.codigo) {
-    ({ codigo, valores = {}, historial = [] } = previo);
-    $("pedido").value = previo.pedido || "";
-    $("deshacer").disabled = !historial.length;
-  }
-  $("codigo").value = codigo;
-  conexion = conectar();
-  cambiarModoInicial(previo);
-}
-async function cambiarModoInicial(previo) {
-  await arrancarImagen(previo);
-  if (previo?.modo === "texto") cambiarModo("texto");
-}
 window.claude?.hot?.snapshot?.(instantanea);
-if (window.claude?.hot?.ready) window.claude.hot.ready(arrancar);
-else arrancar(window.claude?.hot?.data);
+if (window.claude?.hot?.ready) window.claude.hot.ready(arrancar); else arrancar(window.claude?.hot?.data);
 </script>
 </body>
 </html>

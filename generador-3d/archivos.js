@@ -86,8 +86,8 @@ function crearArchivos() {
 
   const limpio = t => String(t).normalize("NFD").replace(/[^\w -]/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "modelo";
   function obj(m, k) {
-    const l = ["mtllib modelo.mtl"], f = x => x.toFixed(4);
-    for (let i = 0; i < m.pos.length; i += 3) l.push(`v ${f(m.pos[i] * k)} ${f(m.pos[i + 1] * k)} ${f(m.pos[i + 2] * k)}`);
+    const l = ["mtllib modelo.mtl"], f = x => x.toFixed(4), p = x => (x * k).toFixed(6);
+    for (let i = 0; i < m.pos.length; i += 3) l.push(`v ${p(m.pos[i])} ${p(m.pos[i + 1])} ${p(m.pos[i + 2])}`);
     for (let i = 0; i < m.uv.length; i += 2) l.push(`vt ${m.uv[i].toFixed(5)} ${(1 - m.uv[i + 1]).toFixed(5)}`);
     for (let i = 0; i < m.nor.length; i += 3) l.push(`vn ${f(m.nor[i])} ${f(m.nor[i + 1])} ${f(m.nor[i + 2])}`);
     for (const g of m.grupos) { l.push("o " + limpio((g.nombre || "cuerpo") + (g.clase ? " " + g.clase : "")), "usemtl " + (g.clase || "textura")); for (let t = g.desde; t < g.desde + g.n; t += 3) l.push("f " + [0, 1, 2].map(e => { const q = m.idx[t + e] + 1; return `${q}/${q}/${q}`; }).join(" ")); }

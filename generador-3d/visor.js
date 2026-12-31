@@ -9,7 +9,7 @@
 function crearVisor(lienzo) {
   "use strict";
   const gl = lienzo.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
-  if (!gl) return { ok: false, cargar() {}, pintar() {}, tocar: () => null, colores() {}, alVolver() {}, perdido: () => false };
+  if (!gl) return { ok: false, cargar() {}, vaciar() {}, pintar() {}, tocar: () => null, colores() {}, alVolver() {}, perdido: () => false };
   const LADO = 1536, HUESOS = 40; let P = {}, malla = null, tx = {}, FB = {}, vao, bufs = [], env, sh, lineas = null, colores = { mesa: [1, 1, 1], pieza: [.8, .5, .3], rejilla: [.8, .8, .8] };
 
   /* ───── Matrices por columnas ───── */
@@ -195,6 +195,6 @@ function crearVisor(lienzo) {
   iniciar();
   // el móvil puede quitarle la gráfica a la página al cambiar de aplicación: se vuelve a montar
   let alVolver = null; lienzo.addEventListener("webglcontextlost", e => e.preventDefault()); lienzo.addEventListener("webglcontextrestored", () => { iniciar(); if (malla) cargar(malla.g); alVolver?.(); });
-  return { ok: true, gl, cargar, pintar, tocar, huesos: HUESOS, perdido: () => gl.isContextLost(), get malla() { return malla; }, colores: c => Object.assign(colores, c), alVolver: f => { alVolver = f; } };
+  return { ok: true, gl, cargar, pintar, vaciar() { malla = null; if (gl.isContextLost()) return; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(...colores.mesa, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }, tocar, huesos: HUESOS, perdido: () => gl.isContextLost(), get malla() { return malla; }, colores: c => Object.assign(colores, c), alVolver: f => { alVolver = f; } };
 }
 if (typeof module !== "undefined") module.exports = crearVisor;
