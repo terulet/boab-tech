@@ -634,15 +634,20 @@ function crearAcabado(F) {
     // color de la pieza de al lado: la foto y el modelo nunca casan al milímetro
     const COS = [1, .7, 0, -.7, -1, -.7, 0, .7];
     for (const v of vistas) {
-      const W = v.zw, H = v.zh, w = v.aw = W >> 1, h = v.ah = H >> 1, A = new Float32Array(w * h), D = new Uint16Array(w * h), R = [4, 9, 15, 24].map(r => Math.max(1, Math.round(r * v.ex))), f = v.fondo || [-999, 0, 0];
+      const W = v.zw, H = v.zh, w = v.aw = W >> 1, h = v.ah = H >> 1, A = new Float32Array(w * h), D = new Uint16Array(w * h), R = [4, 9, 15, 24].map(r => Math.max(1, Math.round(r * v.ex))), f = v.fondo || [-999, 0, 0], dF = o => hip(v.rgb[o * 3] - f[0], v.rgb[o * 3 + 1] - f[1], v.rgb[o * 3 + 2] - f[2]);
+      // un hueco enseña el fondo tal cual, y lo de su borde, mezclado; un blanco parecido, sin fondo de verdad al lado, es un dibujo
+      const hueco = (o, x, y) => { if (dF(o) < 26) return true; for (let k = 0; k < 8; k++) { const X = x + Math.round(5 * COS[k]), Y = y + Math.round(5 * COS[(k + 6) & 7]), q = Y * W + X; if (X >= 0 && Y >= 0 && X < W && Y < H && v.de[q] && dF(q) < 26) return true; } return false; };
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const o = y * 2 * W + x * 2, d = v.de[o]; if (!d) continue; D[y * w + x] = d; const r = v.rgb[o * 3], g = v.rgb[o * 3 + 1], b = v.rgb[o * 3 + 2], t = tonos[d - 1], M = quien[d - 1];
-        const aF = hip(r - f[0], g - f[1], b - f[2]); if (aF < 110 && hip(t[0] - f[0], t[1] - f[1], t[2] - f[2]) > aF + 110) { A[y * w + x] = 1; continue; }      // fondo que se ve por un hueco
+        const aF = hip(r - f[0], g - f[1], b - f[2]); if (aF < 110 && !M.dibujo && hip(t[0] - f[0], t[1] - f[1], t[2] - f[2]) > aF + 110 && hueco(o, x * 2, y * 2)) { A[y * w + x] = 1; continue; }      // fondo que se ve por un hueco
         const dm = (r - t[0]) ** 2 + (g - t[1]) ** 2 + (b - t[2]) ** 2; if (dm < 1500) continue; let peor = INF, ant = 0;
         for (const q of R) for (let k = 0; k < 8; k++) {
           const X = x * 2 + Math.round(q * COS[k]), Y = y * 2 + Math.round(q * COS[(k + 6) & 7]); if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const e = v.de[Y * W + X]; if (!e || e === d || e === ant) continue; ant = e;
           const c = tonos[e - 1], claro = Math.min(c[0] + c[1] + c[2], r + g + b) / 3 - (t[0] + t[1] + t[2]) / 3; if (hip(c[0] - c[1] - t[0] + t[1], c[1] - c[2] - t[1] + t[2]) < 40 && !(claro > 75 && dm > 9000)) continue;
-          peor = Math.min(peor, (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2);
+          const lejos = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2; if (lejos >= peor) continue;
+          // si por medio vuelve a verse el color de esta pieza, no es la de al lado que asoma: es una raya o un dibujo suyo
+          let corta = false; for (let s = 2, n = 0; s < q; s += 2) { const Z = ((y * 2 + Math.round(s * COS[(k + 6) & 7])) * W + x * 2 + Math.round(s * COS[k])), z = Z * 3; if (v.de[Z] !== d) continue; const dt = hip(v.rgb[z] - t[0], v.rgb[z + 1] - t[1], v.rgb[z + 2] - t[2]), dc = hip(v.rgb[z] - c[0], v.rgb[z + 1] - c[1], v.rgb[z + 2] - c[2]); if (dt < dc * .6 && ++n > 1) { corta = true; break; } }
+          if (!corta) peor = lejos;
         }
         A[y * w + x] = suave(1.5, 5, dm / (peor + 100)) * (1 - suave(3500, 9000, peor)) * (M.dibujo ? .5 : 1);
       }
@@ -668,13 +673,13 @@ function crearAcabado(F) {
       }
       // luminosidad sin sus líneas oscuras finas (se cierra y se vuelve a abrir): lo ancho y oscuro en algo que brilla es un reflejo
       const LU = new Float32Array(W * H); for (let o = 0; o < LU.length; o++) LU[o] = .3 * logC[v.rgb[o * 3]] + .59 * logC[v.rgb[o * 3 + 1]] + .11 * logC[v.rgb[o * 3 + 2]]; const CE = cerrar(LU, W, H, Math.max(1, Math.round(1.25 * v.ex))), SU = new Float32Array(W * H), LA = new Float32Array(W * H), LE = new Float32Array(W * H), tl = Lt.map(t => .3 * t[0] + .59 * t[1] + .11 * t[2]); for (let o = 0; o < SU.length; o++) if (v.de[o]) { SU[o] = Math.min(0, LU[o] - CE[o]); LA[o] = CE.maximo[o] - CE[o]; LE[o] = Math.abs(CE[o] - tl[v.de[o] - 1]); }
-      const S = v.lim = new Uint8ClampedArray(W * H * 4), fino = v.fino = new Int8Array(W * H), G = quien.map((p, d) => { const M = materialDe(p || {}), g = x => x + (1 - x) * fuerza, dib = p && p.dibujo, t = tonos[d], ca = t[0] - (t[1] + t[2]) / 2, cb = .866 * (t[1] - t[2]); return { bajo: g(dib ? Math.max(M.bajo, .55) : M.bajo), claro: g(dib ? Math.max(M.claro, .6) : M.claro), oscuro: g(dib ? 1 : M.oscuro), tinte: g(dib ? 1 : M.rug < .3 ? M.bajo : M.claro * .6), alto: fuerza ? 9 : M.rug < .3 && !dib ? .22 : .8, brilla: M.rug < .3 && !dib && !fuerza, espejo: M.metal && M.rug < .2 && !dib, ca, cb, cl: hip(ca, cb) }; }), JU = juntas(SU, LA, LE, v, G.map(g => g.brilla));
+      const S = v.lim = new Uint8ClampedArray(W * H * 4), fino = v.fino = new Int8Array(W * H), G = quien.map((p, d) => { const M = materialDe(p || {}), g = x => x + (1 - x) * fuerza, dib = p && p.dibujo, t = tonos[d], ca = t[0] - (t[1] + t[2]) / 2, cb = .866 * (t[1] - t[2]); return { bajo: g(dib ? Math.max(M.bajo, .55) : M.bajo), claro: g(dib ? Math.max(M.claro, .6) : M.claro), oscuro: g(dib ? 1 : M.oscuro), tinte: g(dib ? 1 : M.rug < .3 ? M.bajo : M.claro * .6), alto: fuerza ? 9 : M.rug < .3 && !dib ? .22 : .8, brilla: M.rug < .3 && !dib && !fuerza, espejo: M.metal && M.rug < .2 && !dib, dib: !!dib, cs: Math.max(30, t[0] + t[1] + t[2]), ca, cb, cl: hip(ca, cb) }; }), JU = juntas(SU, LA, LE, v, G.map(g => g.brilla));
       for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o++) {
         const d = v.de[o]; if (!d) continue; let hx = Math.min(w - 1, x >> 1), hy = Math.min(h - 1, y >> 1), q = hy * w + hx; if (v.ad[q] !== d) { for (const e of [1, w, w + 1]) if (v.ad[q + e] === d) { q += e; break; } }
         const bien = v.ad[q] === d, t = Lt[d - 1], ts = Ls[d - 1], g = G[d - 1], R0 = v.rgb[o * 3], G0 = v.rgb[o * 3 + 1], B0 = v.rgb[o * 3 + 2], r0 = logC[R0], g0 = logC[G0], b0 = logC[B0], b1 = bien ? B[q * 3] : r0, b2 = bien ? B[q * 3 + 1] : g0, b3 = bien ? B[q * 3 + 2] : b0;
         const lb = .3 * b1 + .59 * b2 + .11 * b3, l = LU[o] - lb, m = lb - .3 * t[0] - .59 * t[1] - .11 * t[2];
         // un color de otro tono (no más claro ni más oscuro ni más blanco: otro) es pintura de verdad, no luz
-        const pa = R0 - (G0 + B0) / 2, pb = .866 * (G0 - B0), pc = hip(pa, pb), pr = g.espejo ? 0 : g.cl > 22 ? suave(28, 65, pc) * suave(.92, .65, (pa * g.ca + pb * g.cb) / (pc * g.cl + 1e-3)) : suave(38, 80, pc), kb = Math.max(g.bajo, pr * .85), kt = Math.max(g.tinte, pr);
+        const pa = R0 - (G0 + B0) / 2, pb = .866 * (G0 - B0), pc = hip(pa, pb), pt = g.espejo ? 0 : g.cl > 22 ? suave(28, 65, pc) * suave(.92, .65, (pa * g.ca + pb * g.cb) / (pc * g.cl + 1e-3)) : suave(38, 80, pc), ks = Math.min(1, (R0 + G0 + B0) / g.cs), pr = g.dib ? Math.max(pt, suave(35, 75, hip(pa - g.ca * ks, pb - g.cb * ks))) : pt, kb = Math.max(g.bajo, pr * .85), kt = Math.max(g.tinte, pr);
         let fina = l * Math.max(l > 0 ? g.claro : g.oscuro, pr); if (g.brilla && pr < .5) { const surco = SU[o]; fina = lim(l * .1, -.07, .07) + surco * suave(.07, .3, -surco) * g.oscuro * JU[o]; }
         const luz = Math.min(g.alto, kb * m + fina), c0 = r0 - t[0] - l - m, c1 = g0 - t[1] - l - m, c2 = b0 - t[2] - l - m; S[o * 4] = deLog(ts[0] + luz + kt * c0); S[o * 4 + 1] = deLog(ts[1] + luz + kt * c1); S[o * 4 + 2] = deLog(ts[2] + luz + kt * c2);
         const trozo = Math.min(1, v.borde[o] / 9), co = (bien ? 1 - v.aj[q] : .5) * suave(0, 1, trozo) * suave(.2, -2.2, v.sdw[o]); S[o * 4 + 3] = 255 * co; fino[o] = lim(fina * 90 * co, -127, 127);

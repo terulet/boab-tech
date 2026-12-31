@@ -673,6 +673,8 @@ function crearFormas() {
 
   const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], determinante = A => A[0] * (A[4] * A[8] - A[5] * A[7]) - A[1] * (A[3] * A[8] - A[5] * A[6]) + A[2] * (A[3] * A[7] - A[4] * A[6]);
   const nombres = c => (Array.isArray(c) ? c : [c]).filter(n => typeof n === "string" && n.trim()).map(n => n.trim().toLowerCase()), FINO = /(^|[\s_-])(ojos?|iris|pupilas?|parpados?|párpados?|nariz|labios?|pestañas?|dientes?|colmillos?)(?![a-zñáéíóú])|^brillo/i;
+  /** Lo que se escribe punto a punto no tiene un giro propio en su forma: gira entero al colocarlo, sobre su centro; un mechón, sobre su raíz. */
+  const SIN_GIRO = /^(cuerpo|tubo|capsula|muelle|cinta|mechon)$/;
   function leerPartes(plano, tope = 1600) {
     const sal = [];
     for (const [orden, p] of (plano && Array.isArray(plano.partes) ? plano.partes : []).slice(0, 900).entries()) {
@@ -687,6 +689,7 @@ function crearFormas() {
         const cam = refinar(R.camino.map(k => v3(k, 0)), R.cerrado === true, 100, 8, 3), C = R.cerrado === true ? [...cam, cam[0]] : cam, largo = [0]; for (let i = 1; i < C.length; i++) largo.push(largo[i - 1] + Math.hypot(...[0, 1, 2].map(e => C[i][e] - C[i - 1][e])));
         L = Array.from({ length: nr }, (_, i) => { const s = largo[C.length - 1] * (R.cerrado === true ? i / nr : nr > 1 ? i / (nr - 1) : 0); let j = 1; while (j < C.length - 1 && largo[j] < s) j++; const f = (s - largo[j - 1]) / (largo[j] - largo[j - 1] || 1), q = [0, 1, 2].map(e => C[j - 1][e] + (C[j][e] - C[j - 1][e]) * f), X = unit([0, 1, 2].map(e => C[j][e] - C[j - 1][e])), Y = unit(cruz(Math.abs(X[2]) < .95 ? [0, 0, 1] : [0, 1, 0], X)), Z = cruz(X, Y); return [[X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]], q]; });
       } else if (nr > 1) L = Array.from({ length: nr }, (_, i) => [I3, [0, 1, 2].map(e => num(R.paso && R.paso[e], 0) * i)]);
+      const gira = !p.pon && SIN_GIRO.test(p.tipo) && Array.isArray(p.rot) && matriz(p.rot); if (gira) { const m = p.tipo === "mechon" ? [0, 0, 0] : [0, 1, 2].map(i => (una.caja[i] + una.caja[i + 3]) / 2), w = lleva(gira, ...m), va = m.map((x, i) => x - w[i]); L = L.map(([A, t]) => [por(A, gira), lleva(A, ...va).map((x, i) => x + t[i])]); }
       if (p.pon && Array.isArray(p.pon.A)) L = L.map(([A, t]) => [por(A, p.pon.A), lleva(A, ...p.pon.t).map((x, i) => x + t[i])]);      // girada entera antes de repetirla
       if (ng > 1) {
         const eje = { x: 0, y: 1, z: 2 }[G.eje] ?? 2, [u, v] = [[1, 2], [0, 2], [0, 1]][eje], c = [0, 0, 0], arco = lim(Math.abs(num(G.arco, 360)), 1, 360), va = num(G.arco, 360) < 0 ? -1 : 1; c[u] = num(G.c && G.c[0], 0); c[v] = num(G.c && G.c[1], 0);
