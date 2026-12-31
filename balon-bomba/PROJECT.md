@@ -54,6 +54,12 @@
 - Quien empieza va del menú a la partida en un toque. Tras la repetición se puede compartir la foto del golpe.
 - Si una bomba va a explotar lejos, la cámara se abre hacia ella; si aun así no se ve, la cuenta atrás sale junto a la flecha. El jefe, cuando no se ve, sale con su retrato en el borde.
 - Fuera del primer estadio el saque sale desviado: ir recto no basta. Con bombas gigantes, mechas cortas o dos bombas cada gol quita menos, para que mande la habilidad.
+- **Patata caliente con círculo que se cierra**: no se puede ir a esconder, la mecha es más corta, quien lleva la bomba corre cada vez más y estar cerca recarga turbo y súper.
+- La bomba vuelve a caer en menos de un segundo tras una mecha y en 1,2 tras un gol; un anillo y la flecha dicen dónde cae.
+- **Golpe perfecto**: turbo justo antes de tocar la bomba da más fuerza, puntos y turbo.
+- Retos con nombre y marcador contra cada amigo (guardado en el móvil, cada código cuenta una vez). Sin fin mezcla duelo, caza, solo contra dos y un jefe distinto por tramo.
+- Repetición encuadrada en el hueco que deja el resultado, con tu coche siempre dentro. En apaisado la cámara enseña la puerta rival, y contra jefes se abre para que se vea la bomba.
+- Un enlace de reto roto, un guardado cortado, quedarse sin red al cargar o no tener 3D enseñan un aviso; ninguno deja la pantalla en negro. Una pausa pedida mientras carga se cumple al terminar.
 - El resultado no se puede cerrar sin querer si estabas pulsando al acabar. El calendario aguanta cambios de fecha sin pagar dos veces ni perder la racha.
 
 ## Decidido
@@ -66,13 +72,15 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
-- Liga: las 60 misiones acaban siempre. El mismo piloto medio gana del 93 % al principio al 65 % al final de la liga normal; en Pesadilla, uno algo mejor, del 67 % al 45 % (`pruebas/afina.mjs`; error de unos 8 puntos). Sin contar la ayuda de las primeras partidas.
+- Liga: las 60 misiones acaban siempre. El mismo piloto medio gana sobre el 85-95 % al principio, el 55-80 % al final de la liga normal y del 85 % al 30 % en Pesadilla (`pruebas/liga.mjs`, 40 partidas por prueba; error de unos 8 puntos). Sin contar la ayuda de las primeras partidas.
 - Primera misión con un jugador simulado que solo persigue la bomba: gana el 90 % con la ayuda (32 % sin ella).
 - Sin tocar nada se gana como mucho un 20 % de las veces en una misión.
-- Copa (`pruebas/copa.mjs`): un piloto bueno gana la copa el 96 % de las veces en la división 1, el 44 % en la 6 y el 4 % en la 20 (8 partidas por prueba: cifras muy orientativas).
-- Habilidad en Pesadilla (60 partidas): piloto flojo, medio y bueno ganan 32, 58 y 72 % en la prueba 54 (mecha corta y bomba gigante) y 33, 55 y 62 % en la 46.
-- Los seis coches en duelo (100 partidas cada uno): ganan entre el 59 % y el 72 %.
-- Triángulos por fotograma, sombra incluida: hasta 201.000 en duelo y 257.000 en 2 contra 2; hasta 101 dibujos.
+- Copa (`pruebas/copa.mjs`): un piloto bueno gana la copa el 91 % de las veces en la división 1, el 42 % en la 6 y el 2 % en la 20 (8 partidas por prueba: cifras muy orientativas).
+- Habilidad en Pesadilla (60 partidas): piloto flojo, medio y bueno ganan 35, 52 y 62 % en la prueba 54 (mecha corta y bomba gigante) y 38, 48 y 77 % en la 46.
+- Los seis coches en duelo (60 partidas cada uno): ganan entre el 50 % (Avispa) y el 75 % (Topadora).
+- Tras una explosión se vuelve a tocar la bomba en unos 2,1 s de mediana (antes de 3,5 a 4,2). En patata, lejos de la bomba o sin ella un tercio del tiempo (antes la mitad).
+- Contra jefes, la bomba queda fuera de la pantalla entre el 2 y el 10 % del tiempo (antes hasta el 25 %).
+- Triángulos por fotograma, sombra incluida: hasta 212.000 en duelo y 262.000 en 2 contra 2; hasta 105 dibujos.
 - Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del cuarto.
 - El juego se recupera si iOS le quita los gráficos (comprobado forzándolo en el simulador).
 
@@ -88,7 +96,7 @@
 4. En directo por internet: hace falta servidor (tiene coste). No empezado.
 
 ## Pruebas
-`bash pruebas/liga.sh 40 .5` equilibrio · `bash pruebas/todo.sh` 60 misiones en navegador · `node pruebas/toques.mjs` toques al acabar y cambios de fecha · `node pruebas/reglas.mjs` reglas y ataques de jefe · `node pruebas/fallos.mjs` guardados dañados, coches fantasma, códigos · `node pruebas/afina.mjs ESTADIO` ajusta la dificultad · `node pruebas/diario.mjs` racha, encargos, tienda y sin fin · `node pruebas/copa.mjs` copa semanal · `node pruebas/trampas.mjs` salir a medias, fechas y dos jugadores · `node pruebas/peso.mjs` triángulos y contexto gráfico · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
+`node pruebas/bordes.mjs` enlaces rotos, pausa al cargar, guardados con basura · `bash pruebas/liga.sh 40 .5` equilibrio · `bash pruebas/todo.sh` 60 misiones en navegador · `node pruebas/toques.mjs` toques al acabar y cambios de fecha · `node pruebas/reglas.mjs` reglas y ataques de jefe · `node pruebas/fallos.mjs` guardados dañados, coches fantasma, códigos · `node pruebas/afina.mjs ESTADIO` ajusta la dificultad · `node pruebas/diario.mjs` racha, encargos, tienda y sin fin · `node pruebas/copa.mjs` copa semanal · `node pruebas/trampas.mjs` salir a medias, fechas y dos jugadores · `node pruebas/peso.mjs` triángulos y contexto gráfico · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
 
 ## Licencias
 - Three.js 0.170: MIT. Letra Barlow Condensed: OFL 1.1 (`web/letra/LICENSE-OFL.txt`).

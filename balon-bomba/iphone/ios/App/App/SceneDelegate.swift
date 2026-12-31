@@ -11,10 +11,10 @@ class JuegoViewController: CAPBridgeViewController, WKScriptMessageHandler {
         guard let control = webView?.configuration.userContentController else { return }
         control.add(self, name: "golpe")
         control.add(self, name: "copia")
-        // Si iOS ha vaciado el almacén de la web, se recupera la copia guardada en la app antes de que arranque el juego
+        // Si iOS ha vaciado el almacén de la web o el guardado está cortado, se recupera la copia guardada en la app antes de que arranque el juego
         if let copia = UserDefaults.standard.string(forKey: "partida"), !copia.isEmpty,
            let datos = try? JSONSerialization.data(withJSONObject: [copia]), let texto = String(data: datos, encoding: .utf8) {
-            let guion = "try{if(!localStorage.getItem('balonbomba'))localStorage.setItem('balonbomba',\(texto)[0])}catch(e){}"
+            let guion = "try{var a=localStorage.getItem('balonbomba'),m=!a;if(a){try{JSON.parse(a)}catch(e){m=true;localStorage.setItem('balonbomba_copia',a)}}if(m)localStorage.setItem('balonbomba',\(texto)[0])}catch(e){}"
             control.addUserScript(WKUserScript(source: guion, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
     }
