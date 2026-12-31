@@ -1397,7 +1397,7 @@ function crearMotor(F, A, E) {
   /* ───── Entrada ───── */
 
   function construir(o) {
-    if (o.plano && (!o.frente || (Array.isArray(o.plano.partes) && o.plano.partes.length))) return construirEspacio(o);
+    if (o.plano && (!o.frente || (Array.isArray(o.plano.partes) && o.plano.partes.length))) return construirEspacio(o); if (o.triangulos < 0) o = { ...o, triangulos: 30000 };
     const enPx = (v, pts) => (Array.isArray(pts) ? pts : []).filter(p => Array.isArray(p)).map(p => [num(p[0], -1) / v.esc + v.x0, num(p[1], -1) / v.esc + v.y0]);
     let vista = prepararVista(o.frente, o.tolerancia);
     const plano = o.plano || null;
@@ -1407,7 +1407,7 @@ function crearMotor(F, A, E) {
     }
     const partes = leerPartes(plano), vol = volumen(vista, partes, o.detalle);
     soldarContactos(vol);
-    const m = limpiar(mallar(vol));
+    const m = limpiar(mallar(vol), partes.length ? .01 : .12);      // sin plano, los trozos sueltos suelen ser fondo
     if (!m.tri.length) throw new Error("El volumen ha salido vacío. Prueba con otro recorte.");
     alisar(m, 3);
     const fina = o.triangulos && o.triangulos < m.tri.length / 3 ? { pos: m.pos.slice(), tri: m.tri.slice(), due: m.due.slice() } : null, cuantos = m.tri.length / 3;

@@ -28,6 +28,7 @@ FORMAS ("tipo")
 - "texto": letras con volumen, de cara a z: texto:"TACOS", c (centro), alto (de las mayúsculas), grueso (del trazo), grosor (hacia fuera). Rótulos, placas, matrículas. Sale todo en mayúsculas, con acentos, números y signos; \\n para otra línea
 - "toro": anillo de cara a z: c, R, r. Tumbado: rot:[90,0,0]
 - "aro": anillo plano, como un disco de freno: c, R (fuera), r (dentro), grosor
+- "neumatico": la goma de una rueda, de cara a z: c, R (fuera), r (hueco de la llanta), ancho, redondo (0 coche, 1 moto), tacos:28 (cuántos dibujos alrededor) y hondo (3 o 4, de calle; 10 o más, tacos de campo). Llanta, radios y buje van aparte
 - "engranaje": c, R (con los dientes), r (agujero), dientes, hondo, grosor
 - "muelle": a, b (extremos), R, r (grosor del alambre), vueltas
 - "tornillo": c, r, alto. Cabeza hexagonal con arandela, de cara a z
@@ -62,7 +63,7 @@ CÓMO SE HACE UN MODELO DE PRIMERA
 6. Construye los seis lados: espalda, debajo y dentro también.
 7. Grosores mínimos: 4 en láminas, radio 3 en cables, 2 en remates.
 8. Personajes: cabeza con cuerpo o elipsoide y mejillas fundidas; cada ojo con globo, iris, pupila y un brillo pequeño, cada uno un poco más adelante que el anterior, y párpado; cejas, nariz, boca con volumen; orejas; pelo en mechones (tubo con la punta fina); cada brazo y cada pierna, UN SOLO tubo con radio por punto; manos con palma y cuatro o cinco dedos fundidos; ropa como piezas aparte algo más anchas que el cuerpo, con dobladillos, cinturón, bolsillos y suelas.
-9. Vehículos: ruedas con neumático, llanta, radios, buje y tacos; faros con aro y cristal; bajos, ejes, escapes, asientos, manillar o volante.
+9. Vehículos: ruedas con neumatico, llanta, radios, buje y tornillos; faros con aro y cristal; bajos, ejes, escapes, asientos, manillar o volante.
 10. Naturaleza y edificios: roca, corteza y bultos con relieve; hierba, hojas, musgo y tejas con esparce o repite; piedras y tablones con azar, ninguno igual a otro.
 
 EJEMPLO del estilo que se espera (un trozo):

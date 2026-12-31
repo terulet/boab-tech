@@ -46,11 +46,13 @@ const lienzo = $("lienzo"), visor = crearVisor(lienzo), vista = { giro: .6, alza
 const color3 = n => { const h = getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim(); return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255 || 0); };
 const vestir = () => { visor.colores({ mesa: color3("mesa"), pieza: modo === "pieza" ? color3("pieza") : [.8, .78, .75], rejilla: color3("rejilla"), elegida: color3("acento") }); pintar(); };
 function pintar() { pintado ||= requestAnimationFrame(dibujar); }
+/** La pieza tocada se ilumina un momento y luego se apaga, para que se vea su color de verdad. */
+function tinte() { if (!elegida || elegida.vista) return 0; const t = (performance.now() - elegida.desde) / 1000; return t < .7 ? .6 : Math.max(0, .6 * (1 - (t - .7) / .6)); }
 /** Lo que se le pide al visor para lo que hay en pantalla. */
-function encuadre(t = 0) { const an = modo === "pieza" ? null : movimientos.find(a => a.nombre === $("animacion").value), m = visor.malla?.g; return { ...vista, modo: $("verComo").value, suelo: true, margen: .8, mover: modo !== "pieza" && $("moverPiezas").checked, tiempo: t / 1000, ...(an && m?.huesos && { pose: esqueleto.matrices(m.huesos, an.f(t / 1000 / an.dura % 1)) }), elegida: elegida && modo !== "pieza" ? elegida.i : -1, ...(modo === "pieza" && { cuadro: 10 }) }; }
+function encuadre(t = 0) { const an = modo === "pieza" ? null : movimientos.find(a => a.nombre === $("animacion").value), m = visor.malla?.g; return { ...vista, modo: $("verComo").value, suelo: true, margen: .8, mover: modo !== "pieza" && $("moverPiezas").checked, tiempo: t / 1000, ...(an && m?.huesos && { pose: esqueleto.matrices(m.huesos, an.f(t / 1000 / an.dura % 1)) }), elegida: elegida && modo !== "pieza" ? elegida.i : -1, tinte: tinte(), ...(modo === "pieza" && { cuadro: 10 }) }; }
 function dibujar(t) {
   pintado = 0; if (!visor.malla) return; const e = Math.min(2, devicePixelRatio || 1), w = Math.round(lienzo.clientWidth * e), h = Math.round(lienzo.clientHeight * e); if (!w || !h) return;
-  if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; } const v = encuadre(t); visor.pintar(v); if (v.mover || v.pose) pintar();
+  if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; } const v = encuadre(t); visor.pintar(v); if (v.mover || v.pose || v.tinte > 0) pintar();
 }
 function mover(dg, da, z, dx = 0, dy = 0) { vista.giro += dg; vista.alza = Math.max(-1.5, Math.min(1.5, vista.alza + da)); vista.zoom = Math.max(.3, Math.min(9, vista.zoom * z)); const tope = 1.2 * Math.max(1, vista.zoom); vista.dx = Math.max(-tope, Math.min(tope, vista.dx + dx)); vista.dy = Math.max(-tope, Math.min(tope, vista.dy + dy)); pintar(); }
 {
@@ -167,11 +169,11 @@ $("materialPieza").replaceChildren(...Object.entries(MATERIALES).map(([v, t]) =>
 const libre = it => !!it && it !== enMarcha && it.estado !== "espera";
 function tocarPieza(e) { if (modo === "pieza" || !actual?.plano || !actual.modelo?.pz) return; const c = lienzo.getBoundingClientRect(), r = visor.tocar(encuadre(performance.now()), (e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2); elegir(r && r.pieza >= 0 && r.pieza !== elegida?.i ? r.pieza : -1); }
 function elegir(i) {
-  const p = i >= 0 ? actual?.plano?.partes?.[i] : null; elegida = p ? { i, nombre: p.nombre } : null; $("tarjeta").hidden = !p; pintar(); if (!p) return; $("nombrePieza").textContent = mayus(p.nombre || p.tipo);
+  const p = i >= 0 ? actual?.plano?.partes?.[i] : null; elegida = p ? { i, nombre: p.nombre, desde: performance.now() } : null; $("tarjeta").hidden = !p; pintar(); if (!p) return; $("nombrePieza").textContent = mayus(p.nombre || p.tipo);
   const m = claveDe(p.material), h = String(p.color || ""), s = $("materialPieza"); s.value = m in MATERIALES ? m : ""; $("colorPieza").value = /^#[\da-f]{6}$/i.test(h) ? h : /^#[\da-f]{3}$/i.test(h) ? "#" + [...h.slice(1)].map(x => x + x).join("") : "#999999"; for (const x of ["materialPieza", "colorPieza", "quitarPieza", "pedirPieza"]) $(x).disabled = !libre(actual) || (x === "pedirPieza" && !sample);
 }
 async function retocar(cambio) {
-  const it = actual, e = elegida; if (!libre(it) || !e) return; guardarVersion(it); const p = it.plano.partes[e.i]; if (cambio.quita) elegir(-1);
+  const it = actual, e = elegida; if (!libre(it) || !e) return; guardarVersion(it); e.vista = true; const p = it.plano.partes[e.i]; if (cambio.quita) elegir(-1);
   if (it.tipo === "texto") { const n = p.nombre || p.tipo; it.retoques = { ...it.retoques, [n]: cambio.quita ? cambio : { ...it.retoques?.[n], ...cambio } }; await prepararPlano(it); }
   else it.plano = { ...it.plano, partes: it.plano.partes.map((q, i) => i !== e.i ? q : cambio.quita ? null : { ...q, ...cambio, ...(cambio.color && { pintar: true }) }) };
   pintarCola(); guardarCola(); await rehacerAviso();
@@ -255,7 +257,7 @@ let turnoAviso = 0;
 /** Rehace el modelo en pantalla con los ajustes de ahora, contando cómo va. */
 async function rehacerAviso() {
   const it = actual; if (!it || it === enMarcha) return; const turno = ++turnoAviso; clearTimeout(esperaR);
-  try { decir("Esculpiendo…"); if (it.tipo === "texto" && !it.plano) await prepararPlano(it); if (it !== actual) return; await rehacer(it); if (it.estado !== "ejemplo") { it.mini = retratar(it.modelo) || it.mini; pintarCola(); guardarCola(); } if (turno === turnoAviso) decir(visor.ok ? "" : "Este navegador no puede mostrar 3D, pero la descarga funciona.", !visor.ok); }
+  try { decir("Esculpiendo…"); if (it.tipo === "texto" && !it.plano) await prepararPlano(it); if (it !== actual) { if (turno === turnoAviso) decir(""); return; } await rehacer(it); if (it.estado !== "ejemplo") { it.mini = retratar(it.modelo) || it.mini; pintarCola(); guardarCola(); } if (turno === turnoAviso) decir(visor.ok ? "" : "Este navegador no puede mostrar 3D, pero la descarga funciona.", !visor.ok); }
   catch (e) { if (turno !== turnoAviso) return; decir(e.anulado ? "" : e.message, !e.anulado); if (!e.anulado) $("datos").textContent = "Sin modelo"; }
 }
 
@@ -309,7 +311,7 @@ async function copiar(caja) { try { await navigator.clipboard.writeText(caja.val
 function cambiarModo(m) {
   modo = m; for (const [tab, caja, v] of [["tabImagen", "modoImagen", "imagen"], ["tabTexto", "modoTexto", "texto"], ["tabPieza", "modoPieza", "pieza"]]) { $(tab).setAttribute("aria-selected", v === m); $(tab).tabIndex = v === m ? 0 : -1; $(caja).hidden = v !== m; }
   const pieza = m === "pieza"; $("taller").hidden = pieza; for (const i of ["cajaMover", "animacion", "referencia"]) if (pieza) $(i).hidden = true; $("verComo").hidden = pieza; if (pieza) { $("verComo").value = "final"; elegir(-1); } decir(""); vestir(); pintarMarcha();
-  if (pieza) return actualizarPieza(); if (!actual) { const u = cola.find(x => x.id === viendo) || cola[cola.length - 1]; return u ? verModelo(u) : ponerEjemplo(); } if (actual.estado === "ejemplo" && actual.tipo !== m) { soltarEjemplo(); return ponerEjemplo(); } mostrar(); if (!actual.modelo && libre(actual)) rehacerAviso();
+  if (pieza) { visor.vaciar(); return actualizarPieza(); } if (!actual) { const u = cola.find(x => x.id === viendo) || cola[cola.length - 1]; return u ? verModelo(u) : ponerEjemplo(); } if (actual.estado === "ejemplo" && actual.tipo !== m) { soltarEjemplo(); return ponerEjemplo(); } mostrar(); if (!actual.modelo && libre(actual)) rehacerAviso();
 }
 { const tabs = [["tabImagen", "imagen"], ["tabTexto", "texto"], ["tabPieza", "pieza"]]; tabs.forEach(([id, m], i) => { $(id).onclick = () => { if (modo !== m) cambiarModo(m); }; $(id).onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const [q] = tabs[(i + d + 3) % 3]; $(q).focus(); $(q).click(); } }; }); }
 

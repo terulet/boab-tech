@@ -6,7 +6,7 @@
  */
 function crearTaller(F) {
   "use strict";
-  const TIPOS = new Set(["elipsoide", "esfera", "caja", "cilindro", "capsula", "tubo", "cuerpo", "torno", "silueta", "toro", "aro", "muelle", "engranaje", "tornillo", "texto"]);
+  const TIPOS = new Set(["elipsoide", "esfera", "caja", "cilindro", "capsula", "tubo", "cuerpo", "torno", "silueta", "toro", "aro", "neumatico", "muelle", "engranaje", "tornillo", "texto"]);
   const num = F.num, v3 = a => [0, 1, 2].map(i => num(a && a[i], 0)), I = [1, 0, 0, 0, 1, 0, 0, 0, 1], quieto = A => A.every((x, i) => Math.abs(x - I[i]) < 1e-9);
   const POR_PUNTOS = new Set(["tubo", "cuerpo", "capsula", "muelle", "silueta", "torno"]);
 

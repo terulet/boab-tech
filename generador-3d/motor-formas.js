@@ -436,6 +436,16 @@ function crearFormas() {
         return centrada(p, c, [R, R, g], (x, y, z) => { const u = Math.abs(hip(x, y) - m) - a, v = Math.abs(z) - g; return hip(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0); },
           er => piel(circulo(lados(R, er, 10), (u, v) => [[R, -g], [R, g], [r, g], [r, -g]].map(([q, z]) => [u * q, v * q, z])), true), Math.min(a, g));
       }
+      case "neumatico": {  // la goma de una rueda, de cara a z: R por fuera, r el hueco de la llanta. redondo: 0 coche, 1 moto. tacos: cuántos alrededor
+        const c = v3(p.c, 0), R = Math.max(6, num(p.R, 100)), r = lim(num(p.r, R * .68), R * .15, R * .95), W = Math.max(MIN, num(p.ancho, R * .45) / 2), h = R - r, q = lim(num(p.redondo, .3), 0, 1), m = (a, b) => a + (b - a) * q;
+        const lado = refinar([[r, W * .74], [r + h * .1, W * .87], [r + h * .4, W], [R - h * m(.3, .5), W * m(.985, .95)], [R - h * m(.09, .23), W * m(.86, .72)], [R - h * m(.018, .06), W * m(.48, .38)], [R, 0]], false, 14, 2, 1.5), Q = [...lado.slice(0, -1).map(k => [k[0], -k[1]]), ...lado.slice().reverse()], mide = contorno([Q]);
+        const n = p.tacos === true ? Math.round(R * 6.283 / (W * .7)) : lim(num(p.tacos, 0) | 0, 0, 120), H = lim(num(p.hondo, h * .1), .5, h * .4), campo = H > R * .035, paso = R * 6.283 / Math.max(1, n), a = campo ? paso * .19 : paso * .1, b = campo ? W * .1 : W * .045, blando = H * .45, liso = (x, y, z) => mide(hip(x, y), z);
+        const surcos = (x, y, z, v) => {      // cuánto se hunde la banda en ese punto
+          const ro = hip(x, y), borde = lim((ro - R + h * .42) / (h * .12), 0, 1); if (!(borde > 0) || v < -H * 3 || v > H * 3) return v; const l = Math.abs(z), banda = l < W * .34 ? 0 : 1, u = (Math.atan2(y, x) / 6.283185 + 1) * n + (campo ? banda * .5 + (z > 0 ? .25 : 0) * banda : (z > 0 ? .5 : 0) + l / W * .9), f = (.5 - Math.abs(u - Math.floor(u) - .5)) * paso;
+          const largo = Math.min(Math.abs(l - W * .34), campo ? INF : Math.abs(l - W * .66)) - b, corto = campo || l > W * .4 && l < W * .92 || l < W * .3 && l > W * .1 ? f - a : INF; return v + H * borde * lim(.5 - Math.min(largo, corto) / blando, 0, 1);
+        };
+        const una = centrada(p, c, [R, R, W], n ? (x, y, z) => surcos(x, y, z, liso(x, y, z)) : liso, n && campo ? null : er => piel(circulo(lados(R, er, 14), (u, v) => aclararPoli(Q, er * .5).map(k => [u * k[0], v * k[0], k[1]])), true), n && campo ? Math.min(H, a) : Math.min(W, h / 2)); return n ? { ...una, salto: 2.6 } : una;
+      }
       case "torno": {      // perfil [[y, radio], …] girado alrededor de un eje vertical en (x, z)
         let perfil = (p.perfil || []).map(k => [Math.max(0, num(k && k[1], NaN)), num(k && k[0], NaN)]).filter(k => k[0] === k[0] && k[1] === k[1]); const hueco = p.hueco === true && perfil.length > 3;      // hueco: el perfil va por fuera y vuelve por dentro
         if (!hueco) perfil.sort((a, b) => a[1] - b[1]);

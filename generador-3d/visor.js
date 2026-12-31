@@ -4,7 +4,7 @@
  *
  * cargar(g): g = { pos, nor, uv, tan, idx, tex, nrm, mr, tw, th, nw, nh, grupos, huesos, hj, hw } con la y hacia arriba.
  *            Sin texturas, basta con { pos } de triángulos sueltos.
- * pintar(v): v = { giro, alza, zoom, dx, dy, modo, suelo, tiempo, mover, pose, elegida }.  modo: final · color · volumen · alambre
+ * pintar(v): v = { giro, alza, zoom, dx, dy, modo, suelo, tiempo, mover, pose, elegida, tinte }.  modo: final · color · volumen · alambre
  */
 function crearVisor(lienzo) {
   "use strict";
@@ -183,7 +183,7 @@ function crearVisor(lienzo) {
     [["tex", tx.tex], ["nrm", tx.nrm], ["mr", tx.mr], ["env", env], ["sombra", FB.luz.t]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t || null); gl.uniform1i(u[k], i); });
     gl.uniform1f(u.alfa, 1); if (v.modo === "alambre") { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); } for (const c of ["", "luz"]) { gl.uniform1f(u.brilla, c && modo < 1 ? 2.2 : 0); dibuja(p, c); } gl.uniform1f(u.brilla, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
     if (v.modo === "alambre") alambre(p, matriz);
-    if (v.elegida >= 0) { resaltar(p, v.elegida, matriz); gl.uniform1f(u.modo, modo); gl.uniform3fv(u.color, lin(colores.pieza)); }
+    if (v.elegida >= 0 && v.tinte !== 0) { resaltar(p, v.elegida, matriz, v.tinte ?? .5); gl.uniform1f(u.modo, modo); gl.uniform3fv(u.color, lin(colores.pieza)); }
     if (suelo) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const q = P.suelo, L = Math.max(radio * 2.6, ls * 2); gl.bindVertexArray(FB.cuadro); gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.vp, false, vp); gl.uniformMatrix4fv(q.u.lp, false, lp); gl.uniform4f(q.u.sitio, centro[0], min[1] - tam[1] * .0008, centro[2], L); gl.uniform1f(q.u.escala, L / ls); gl.uniform1f(q.u.malla, L / (v.cuadro || radio * .25)); gl.uniform3fv(q.u.color, colores.rejilla); gl.uniform1f(q.u.hSombra, .001);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, FB.a.t); gl.uniform1i(q.u.tex, 0); gl.uniform1i(q.u.sombra, 4); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -193,9 +193,9 @@ function crearVisor(lienzo) {
     gl.bindVertexArray(null);
   }
   /** La pieza elegida, teñida por encima. */
-  function resaltar(p, pieza, matriz) {
+  function resaltar(p, pieza, matriz, tinte) {
     if (!malla.g.pz || !malla.g.idx) return; if (!malla.sel || malla.sel.pieza !== pieza) { const I = [], L = [], T = malla.g.idx; for (const g of malla.grupos) { const desde = I.length; for (let i = g.desde; i < g.desde + g.n; i += 3) if (malla.g.pz[T[i]] === pieza) I.push(T[i], T[i + 1], T[i + 2]); if (I.length > desde) L.push({ g, desde, n: I.length - desde }); } malla.sel = { pieza, L }; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs[8]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(I), gl.STATIC_DRAW); }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs[8]); gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.blendColor(0, 0, 0, .55); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2); gl.uniform1f(p.u.modo, 3); gl.uniform3fv(p.u.color, colores.elegida || [.1, .75, .85]);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs[8]); gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.blendColor(0, 0, 0, tinte); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2); gl.uniform1f(p.u.modo, 3); gl.uniform3fv(p.u.color, colores.elegida || [.1, .75, .85]);
     for (const { g, desde, n } of malla.sel.L) { gl.uniformMatrix4fv(p.u.pieza, false, matriz(g)); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, desde * 4); }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs[6]);
   }

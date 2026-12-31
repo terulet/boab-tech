@@ -185,7 +185,7 @@ function construir(codigo, valores) {
     anularTrabajo = () => { fin(); mal({ anulado: true }); };
     w.onmessage = ({ data }) => { fin(); data.error ? mal(new Error(data.error)) : bien(data); };
     w.onerror = e => {
-      e.preventDefault(); fin();
+      e.preventDefault(); fin(); if (/importScripts|NetworkError/.test(e.message || "")) return mal(new Error("no se ha podido cargar la librería de piezas exactas. Comprueba la conexión y vuelve a intentarlo."));
       const linea = e.lineno > 2 ? ` (línea ${e.lineno - 2})` : "";
       mal(new Error((e.message || "No se pudo cargar la librería 3D.") + linea));
     };
@@ -234,7 +234,7 @@ async function actualizarPieza() {
     visor.cargar({ pos }); vestir(); pintarMedidas($("medidasPieza"), r.medidas, (nombre, v) => { P.valores = { ...P.valores, [nombre]: v }; clearTimeout(esperaPieza); esperaPieza = setTimeout(actualizarPieza, 90); });
     $("datos").textContent = `${max.map((v, e) => (v - min[e]).toFixed(1)).join(" × ")} mm · ${(n / 9).toLocaleString("es")} triángulos · ${r.cerrado ? "malla cerrada" : "malla abierta: revisar antes de imprimir"}`; $("descargar").disabled = false;
     decir(visor.ok ? "" : "Este navegador no puede mostrar 3D, pero la descarga funciona.", !visor.ok); P.guardar(); return null;
-  } catch (e) { if (e.anulado) return null; if (modo === "pieza") { decir("No se pudo construir: " + e.message, true); $("descargar").disabled = true; $("datos").textContent = "Sin objeto válido"; } P.datos = null; return e.message; }
+  } catch (e) { if (e.anulado) return null; if (modo === "pieza") { decir("No se ha podido construir: " + e.message, true); $("descargar").disabled = true; $("datos").textContent = "Sin objeto válido"; } P.datos = null; return e.message; }
 }
 function ocuparPieza(si) { for (const id of ["crear", "modificar", "ejemplo", "ejecutar", "deshacer", "codigo"]) $(id).disabled = si || (!sample && (id === "crear" || id === "modificar")) || (id === "deshacer" && !piezaExacta.historial.length); $("parar").hidden = !si; }
 
