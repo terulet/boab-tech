@@ -235,6 +235,13 @@ pru_ok: Prueba superada: {n} de 3|Prova superada: {n} de 3|Trial cleared: {n} of
 c_edi: Edición {n}|Edició {n}|{n} edition|Édition {n}|Edition {n}|Edizione {n}|Edição {n}
 pr_edi: Gana las 3 pruebas de {n}|Guanya les 3 proves de {n}|Win all 3 {n} trials|Gagne les 3 épreuves de {n}|Gewinne alle 3 Prüfungen: {n}|Vinci le 3 prove di {n}|Vença as 3 provas de {n}
 sinimagen: Recuperando la imagen…|Recuperant la imatge…|Restoring graphics…|Récupération de l'image…|Bild wird wiederhergestellt…|Ripristino dell'immagine…|Recuperando a imagem…
+e_espalda_1: Dale una vez por la espalda|Toca'l un cop per l'esquena|Hit it from behind once|Touche-le une fois dans le dos|Triff ihn einmal von hinten|Colpiscilo una volta alle spalle|Acerte-o uma vez pelas costas
+e_armas_1: Usa un arma|Fes servir una arma|Use a weapon|Utilise une arme|Setze eine Waffe ein|Usa un'arma|Use uma arma
+ola: Oleada {n}|Onada {n}|Wave {n}|Vague {n}|Welle {n}|Ondata {n}|Onda {n}
+sinimagen2: El móvil ha cerrado los gráficos|El mòbil ha tancat els gràfics|The phone closed the graphics|Le téléphone a coupé l'affichage|Das Handy hat die Grafik beendet|Il telefono ha chiuso la grafica|O celular fechou os gráficos
+priv: Privacidad|Privacitat|Privacy|Confidentialité|Datenschutz|Privacy|Privacidade
+priv_t: El juego no recoge ningún dato. Tu partida se guarda solo en este móvil.|El joc no recull cap dada. La teva partida es desa només en aquest mòbil.|The game collects no data. Your progress is stored only on this phone.|Le jeu ne collecte aucune donnée. Ta partie reste sur ce téléphone.|Das Spiel sammelt keine Daten. Dein Spielstand bleibt nur auf diesem Handy.|Il gioco non raccoglie dati. I tuoi progressi restano solo su questo telefono.|O jogo não coleta nenhum dado. Seu progresso fica só neste celular.
+recupe: Tu partida estaba dañada: he recuperado la anterior|La teva partida estava malmesa: he recuperat l'anterior|Your save was damaged: the previous one is back|Ta partie était abîmée : la précédente est revenue|Spielstand beschädigt: der vorige ist zurück|Salvataggio danneggiato: ripristinato il precedente|Seu jogo estava danificado: recuperei o anterior
 anterior: Anterior|Anterior|Previous|Précédent|Zurück|Precedente|Anterior
 fallo: No se ha podido abrir|No s'ha pogut obrir|Could not open|Ouverture impossible|Start fehlgeschlagen|Impossibile aprire|Não foi possível abrir
 otra_vez: Probar otra vez|Torna-ho a provar|Try again|Réessayer|Nochmal versuchen|Riprova|Tentar de novo
@@ -298,7 +305,7 @@ l_coches: Ten los seis coches|Tingues els sis cotxes|Own all six cars|Possède l
 l_sinfin: Llega a la ronda 8 sin fin|Arriba a la ronda 8 sense fi|Reach endless round 8|Atteins la manche 8 sans fin|Erreiche Endlos-Runde 8|Arriva al turno 8 senza fine|Chegue à rodada 8 sem fim
 l_combo: Encadena 6 jugadas|Encadena 6 jugades|Chain 6 plays|Enchaîne 6 actions|Verkette 6 Aktionen|Concatena 6 giocate|Encadeie 6 jogadas
 l_dias: Completa 7 retos del día|Completa 7 reptes del dia|Finish 7 daily challenges|Termine 7 défis du jour|Schaffe 7 Tagesaufgaben|Completa 7 sfide del giorno|Complete 7 desafios do dia
-l_pique: Juega un pique entre dos|Juga un duel entre dos|Play a two-player showdown|Joue un défi à deux|Spiel ein Duell zu zweit|Gioca una sfida in due|Jogue um desafio a dois
+l_pique: Juega un pique o un reto|Juga un duel o un repte|Play a showdown or a challenge|Joue un duel ou un défi|Spiel ein Duell oder eine Herausforderung|Gioca un duello o una sfida|Jogue um duelo ou um desafio
 logro: Logro conseguido|Assoliment aconseguit|Trophy unlocked|Trophée obtenu|Erfolg erreicht|Trofeo ottenuto|Troféu conquistado
 estadio_nuevo: Estadio nuevo|Estadi nou|New arena|Nouveau stade|Neue Arena|Nuovo stadio|Novo estádio
 cargando: Cargando|Carregant|Loading|Chargement|Lädt|Carico|Carregando
@@ -323,7 +330,7 @@ z_salva: Misiles que persiguen al rival|Míssils que persegueixen el rival|Missi
 hoy: Hoy|Avui|Today|Du jour|Heute|Oggi|Hoje
 racha: Días seguidos|Dies seguits|Day streak|Jours de suite|Tage in Folge|Giorni di fila|Dias seguidos
 racha_ya: Hecho por hoy. Vuelve mañana a por el siguiente.|Fet per avui. Torna demà a pel següent.|Done for today. Come back tomorrow for the next one.|C'est fait. Reviens demain pour le suivant.|Für heute erledigt. Morgen geht es weiter.|Fatto per oggi. Torna domani per il prossimo.|Feito por hoje. Volte amanhã para o próximo.
-racha_falta: Juega una partida para cobrar el de hoy.|Juga una partida per cobrar el d'avui.|Play one match to claim today's.|Joue une partie pour prendre celui du jour.|Spiel eine Partie, um dir den heutigen zu holen.|Gioca una partita per prendere quello di oggi.|Jogue uma partida para receber o de hoje.
+racha_falta: Gana una partida o llega a 400 puntos para cobrar el de hoy.|Guanya una partida o arriba a 400 punts per cobrar el d'avui.|Win a match or reach 400 points to claim today's.|Gagne une partie ou atteins 400 points pour prendre celui du jour.|Gewinne eine Partie oder hol 400 Punkte, um dir den heutigen zu holen.|Vinci una partita o arriva a 400 punti per prendere quello di oggi.|Vença uma partida ou chegue a 400 pontos para receber o de hoje.
 racha_dia: Día {n} seguido|Dia {n} seguit|Day {n} in a row|{n}e jour de suite|Tag {n} in Folge|Giorno {n} di fila|Dia {n} seguido
 primera_dia: Primera victoria del día|Primera victòria del dia|First win of the day|Première victoire du jour|Erster Sieg des Tages|Prima vittoria del giorno|Primeira vitória do dia
 encargos: Encargos de hoy|Encàrrecs d'avui|Today's jobs|Missions du jour|Aufträge für heute|Incarichi di oggi|Tarefas de hoje

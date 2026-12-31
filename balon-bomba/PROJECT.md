@@ -64,7 +64,14 @@
 
 - Caza: todo choque fuerte contra un rival le quita vida y se ve el número; la segunda estrella pide que no te revienten más de una vez.
 - Ganar suma puntos (1.000 y 40 por segundo que sobre), así un reto ganado marca más que uno perdido. Ese plus no da dinero.
-- Contra jefes, pegarle en su momento débil quita el doble; fuera de él, la mitad.
+- Contra jefes, pegarle en su momento débil quita el doble; fuera de él, bastante menos de la mitad. Al quedar débil cae una bomba entre los dos, el jefe no se desliza y la puntería ayuda más: el piloto automático aprovecha ahora entre un 30 y un 60 % de esos momentos (antes un 6 %).
+- **Resiste por oleadas**: cada una trae más disparos y deja un respiro; devolver bombas a la puerta rival quita mucha vida y puede acabar antes la partida.
+- Demolición: un gol suelto quita como mucho el 40 % de la meta, y si la única bomba queda lejos cae otra cerca. Caza: vuelves antes y no te pueden dejar aturdido seguido. Patata: círculo más pequeño, menos vueltas sin nada que hacer.
+- **Guía por modo**: el objetivo sale siempre en la cuenta atrás; cada paso se enseña solo donde sirve. Si el turbo se ahoga lo explica (las cuatro primeras veces), y el aro del turbo lleva una marca donde ya hay cañonazo.
+- El jefe se vuelve transparente cuando tapa tu coche. El fuego del suelo parece fuego. El público lleva zonas con los colores de cada equipo, hace la ola y tira fotos.
+- Botones: solo se aclaran si tu coche pasa por debajo; el aro de carga se ve siempre.
+- Guardado con copia buena anterior: si el archivo sale cortado, se recupera y lo dice. Si el móvil no devuelve los gráficos en 4 s, botón para volver a abrir. Cada meta semanal se paga una vez aunque se mueva la fecha.
+- Ajustes explica la privacidad: no se recoge nada. `PRIVA` en `datos.js` queda para la página web de privacidad.
 - Dos en un móvil: cuenta atrás de la bomba para los dos lados, aros de color más gruesos y botón de otra ronda en el lado rojo.
 - Red de seguridad: barra de carga real, botón para salir si un archivo no llega en 12 s, un corte de red ya no estropea un estadio, «Empezar de cero» pide confirmación y la copia se recupera en Ajustes. Un reto propio sin jugar no paga, y la racha pide ganar o hacer 400 puntos.
 - Modelos mínimos para la calidad baja (desde el quinto nivel): entre un 25 y un 45 % menos de triángulos.
@@ -89,7 +96,7 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
-- Tras los cambios de habilidad (unas 500 partidas por piloto): liga normal, piloto medio 78 %, bueno 86 %, uno que solo persigue la bomba y aporrea 70 %, el mismo con manos torpes 45 %. Pesadilla: 56, 67, 45 y 21 %.
+- Habilidad (285 partidas por piloto): liga normal, piloto medio 77 %, bueno 86 %, uno que solo persigue la bomba y aporrea 71 %, el mismo con manos torpes 40 %. Pesadilla: 53, 64, 50 y 21 %.
 - Dos personas con la misma semilla ven las bombas en el mismo sitio el 95-100 % de las veces (antes el 9 %).
 - Con el piloto medio, el quinto estadio se abre a los 37-39 minutos (antes 22-25) y las 60 misiones se ganan en 2 horas y media largas, sin contar copa, sin fin ni pruebas de coche.
 - La bomba más cercana queda fuera de la pantalla entre el 1 y el 8 % del tiempo (antes hasta el 17 %).
@@ -97,11 +104,11 @@
 - Liga: las 60 misiones acaban siempre. El mismo piloto medio gana sobre el 85-95 % al principio, el 55-80 % al final de la liga normal y del 85 % al 30 % en Pesadilla (`pruebas/liga.mjs`, 40 partidas por prueba; error de unos 8 puntos). Sin contar la ayuda de las primeras partidas.
 - Primera misión con un jugador simulado que solo persigue la bomba: gana el 90 % con la ayuda (32 % sin ella).
 - Sin tocar nada se gana como mucho un 20 % de las veces en una misión.
-- Copa (`pruebas/copa.mjs`): un piloto bueno gana la copa el 91 % de las veces en la división 1, el 42 % en la 6 y el 2 % en la 20 (8 partidas por prueba: cifras muy orientativas).
+- Copa (`pruebas/copa.mjs`): un piloto bueno gana la copa el 85 % de las veces en la división 1, el 35 % en la 6 y el 3 % en la 20 (12 partidas por prueba: cifras orientativas).
 - Habilidad en Pesadilla (60 partidas): piloto flojo, medio y bueno ganan 35, 52 y 62 % en la prueba 54 (mecha corta y bomba gigante) y 38, 48 y 77 % en la 46.
 - Los seis coches en duelo (120 partidas cada uno): ganan entre el 50 % (Avispa) y el 71 % (Topadora).
 - Tras una explosión se vuelve a tocar la bomba en unos 2,1 s de mediana (antes de 3,5 a 4,2). En patata, lejos de la bomba o sin ella un tercio del tiempo (antes la mitad).
-- Triángulos por fotograma, sombra incluida: hasta 212.000 en duelo y 262.000 en 2 contra 2; hasta 105 dibujos.
+- Triángulos por fotograma, sombra incluida, a calidad máxima: hasta 262.000 en vertical y 317.000 en apaisado (cuatro coches en Desguace); hasta 121 dibujos. Con cuatro coches se usan antes los modelos ligeros.
 - Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del tercero, poco a poco.
 - En la calidad mínima, 2 contra 2: entre 107.000 y 166.000 triángulos, sombra incluida.
 - Caza: el rato más largo sin que te pase nada baja a unos 5 s de mediana (antes entre 6 y 14).

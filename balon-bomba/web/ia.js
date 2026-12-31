@@ -24,6 +24,7 @@ export function piensa(s, a, q, dt, rnd, n = a.nivel) {
   }
   // bomba más urgente para mí
   let b = null, bv = -1e9; for (const w of s.bombas) { const pel = -w.z * g, d = H(w.x - a.x, w.z - a.z), v = pel * .9 - d * .8 + (w.mecha < 4 ? 8 : 0); if (v > bv) { bv = v; b = w; } }
+  if (s.modo === 'jefe' && a.i === 0 && s.bombas.length) { const j = s.autos.find(o => o.jefe), w = j.flaco > 0 || j.est === 'mareado'; if (w && !q.ven) q.ven = rnd() < .15 + .85 * n ? 2 : 1; if (!w) q.ven = 0; if (q.ven === 2) { let bd = 1e9; for (const w of s.bombas) { const d = H(w.x - a.x, w.z - a.z) + H(w.x - j.x, w.z - j.z) * .8 + (w.mecha < 1 ? 30 : 0); if (d < bd) { bd = d; b = w; } } } }   // jefe indefenso: a por él con la bomba más a mano
   if (!b) { const c = s.cajas[0]; if (c && !a.arma) ve(c.x, c.z); else ve(q.ex, -g * 15, .7); return m; }
   if (s.modo === 'equipo' && a.eq === 0 && a.i && b.z < -2) { const c = s.cajas.find(c => c.z > -6); if (c && !a.arma) ve(c.x, c.z); else { const d = ve(b.x * .45 + q.ex * .5, 9 + q.ez * .5, .8); if (d < 3) { m.x *= .2; m.y *= .2; } } if (a.arma && rnd() < .2) m.arma = 1; return m; }   // el compañero guarda la casa: rematar es cosa tuya
   const comp = s.autos.find(o => o !== a && o.eq === a.eq && o.vivo); if (comp && H(comp.x - b.x, comp.z - b.z) < H(a.x - b.x, a.z - b.z) - 4 && s.bombas.length < 2) { const c = s.cajas[0]; if (c && !a.arma && rnd() < .8) ve(c.x, c.z); else ve(b.x * .5 + q.ex, b.z - g * 13, .9); if (a.arma && rnd() < .2) m.arma = 1; return m; }

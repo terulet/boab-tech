@@ -7,13 +7,13 @@ export const suave = (a, b, vel, dt) => a + (b - a) * (1 - Math.exp(-vel * dt));
 
 // ---- escalera de calidad: mira el ritmo por ventanas de 45 fotogramas y devuelve el nivel (0 = todo). Baja tras dos ventanas malas; sube tras 10 s
 // holgados, y si al subir vuelve a ahogarse espera el doble la próxima vez (hasta 160 s), y al nivel que falló no se vuelve en 2,5 minutos (5, 10...), para no ir y venir. Un ritmo clavado en 30 suele ser el
-// bajo consumo del iPhone: se comprueba una sola vez aligerando 2 s; si sigue clavado en 30 no era falta de fuerza, y se deja todo como estaba.
+// bajo consumo del iPhone: se comprueba una sola vez aligerando todo 2 s (y otra vez cada 5 minutos); si sigue clavado en 30 no era falta de fuerza, y se deja todo como estaba.
 export function escalera(max, cambia) {
-  let n = 0, k = 0, bien60 = 0, en30 = 0, seg = 0, malas = 0, bien = 0, espera = 10, desde = 1e9, ahorro = 0, pr = null, mal = -1, veto = 0, dura = 75; const falla = q => { dura = Math.min(600, dura * 2); mal = q; veto = dura; }, va = q => { q = Math.max(0, Math.min(max, q)); if (q !== n) cambia(n = q); }, cero = () => { k = bien60 = en30 = seg = 0; };
+  let n = 0, k = 0, bien60 = 0, en30 = 0, seg = 0, malas = 0, bien = 0, espera = 10, desde = 1e9, ahorro = 0, pr = null, mal = -1, veto = 0, dura = 75, tA = 0; const falla = q => { dura = Math.min(600, dura * 2); mal = q; veto = dura; }, va = q => { q = Math.max(0, Math.min(max, q)); if (q !== n) cambia(n = q); }, cero = () => { k = bien60 = en30 = seg = 0; };
   return { get nivel() { return n; }, get ahorro() { return !!ahorro; }, olvida() { cero(); malas = 0; }, mira(dt) {
     k++; seg += dt; if (dt < 1 / 45) bien60++; else if (dt > .0295 && dt < .0372) en30++; if (k < 45) return; const a = bien60 / k, b = en30 / k, t = seg; cero(); desde += t; veto -= t;
-    if (pr) { pr.v++; if (a > .3) { falla(pr.n); pr = null; bien = 0; desde = 0; } else if (b < .85) { pr = null; } else if (pr.v >= 2) { va(pr.n); pr = null; ahorro = 1; } return; }   // en prueba: ¿se suelta del 30?
-    if (a >= .9) ahorro = 0; else if (b >= .9 && !ahorro) { malas = 0; if (n === max) ahorro = 1; else { pr = { n, v: 0 }; va(Math.max(n + 2, 5)); } return; }
+    if (pr) { pr.v++; if (a > .3) { falla(pr.n); pr = null; bien = 0; desde = 0; } else if (b < .85) { pr = null; } else if (pr.v >= 2) { va(pr.n); pr = null; ahorro = 1; tA = 0; } return; }   // en prueba: ¿se suelta del 30?
+    if (ahorro && (tA += t) > 300) { ahorro = 0; tA = 0; } if (a >= .9) ahorro = 0; else if (b >= .9 && !ahorro) { malas = 0; if (n === max) ahorro = 1; else { pr = { n, v: 0 }; va(max); } return; }
     if (a >= .9 || (ahorro && b >= .9)) { malas = 0; bien += t; if (desde > 60 && espera > 10 && desde < 1e8) { espera /= 2; desde = 0; } if (n && bien >= espera && (veto <= 0 || n - 1 > mal)) { bien = 0; desde = 0; va(n - 1); } return; }
     bien = 0; if (a > .75) { malas = 0; return; } if (++malas < 2) return; malas = 0; if (desde < 20) espera = Math.min(160, espera * 2); desde = 1e9; falla(n); va(n + 1);
   } };
@@ -63,8 +63,8 @@ export function temblor(max = .5, baja = 1.6) { let t = 0, r = 0; return { sumar
 export function combo({ dura = 2.6, escalones = [0, 5, 12, 25, 45] } = {}) { const c = { n: 0, t: 0, x: 1, mejor: 0, suma(k = 1) { c.n += k; c.t = dura; c.mejor = Math.max(c.mejor, c.n); const x = escalones.filter(e => c.n >= e).length, sube = x > c.x; c.x = x; return sube; }, paso(dt) { if (c.t > 0 && (c.t -= dt) <= 0) { const n = c.n; c.n = 0; c.x = 1; c.alCortar?.(n); } }, get queda() { return Math.max(0, c.t / dura); } }; return c; }
 
 // ---- guardado con versión: nunca borra lo de una versión anterior, lo completa
-export function guardado(clave, nuevo) { let d = JSON.parse(JSON.stringify(nuevo)); try { const v = JSON.parse(localStorage.getItem(clave)); if (v && typeof v === 'object') d = une(d, v); } catch { try { const x = localStorage.getItem(clave); if (x) localStorage.setItem(clave + '_copia', x); } catch {} }   // si está cortado, se aparta una copia antes de escribir encima
-  return { d, guarda() { try { localStorage.setItem(clave, JSON.stringify(d)); return true; } catch { return false; } } }; }
+export function guardado(clave, nuevo) { let d = JSON.parse(JSON.stringify(nuevo)); try { const v = JSON.parse(localStorage.getItem(clave)); if (v && typeof v === 'object') d = une(d, v); } catch { try { const x = localStorage.getItem(clave); if (x) localStorage.setItem(clave + '_copia', x); const v = JSON.parse(localStorage.getItem(clave + '_ant')); if (v && typeof v === 'object') { d = une(d, v); d.recu = 1; } } catch {} }   // si está cortado, se aparta una copia antes de escribir encima
+  let nG = 0; return { d, guarda() { try { const x = JSON.stringify(d); localStorage.setItem(clave, x); if (nG++ % 5 === 0) try { localStorage.setItem(clave + '_ant', x); } catch {} return true; } catch { return false; } } }; }
 function une(a, b) { if (Array.isArray(a) || typeof a !== 'object' || a === null) return typeof b === typeof a && b !== null ? b : a; const o = { ...a }; for (const k in b) if (k !== '__proto__') o[k] = k in a ? une(a[k], b[k]) : b[k]; return o; }
 
 // ---- idiomas: textos = { es: {...}, en: {...} }; <b data-t="jugar"></b> se rellena solo. t('oleada', { n: 3 })
