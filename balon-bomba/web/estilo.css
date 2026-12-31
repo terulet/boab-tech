@@ -125,3 +125,10 @@ body:has(.ba.hay) #guia{max-width:min(calc(100vw - 226px),300px)}
 .tres .vie{opacity:.4}@media (orientation:landscape){.dos .ests button{min-width:44px}}
 #apodo{width:100%;min-height:48px;padding:8px 14px;border:0;border-left:5px solid var(--ama);background:#0009;color:#fff;font:600 20px/1.2 Bar;border-radius:0;outline-offset:-2px}#apodo::placeholder{color:#fff8}
 .vsn{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr);gap:10px;align-items:center;background:#ffffff12;padding:8px 14px;font-size:19px}.vsn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vsn span:last-child{text-align:right}.vsn b{font:italic 900 34px/1 Bar;color:var(--azul)}.vsn i{font-style:normal;opacity:.6}.vsn i+b{color:var(--rojo)}
+@media (orientation:landscape){#hud:not(.local) #marca{justify-content:space-between}#hud:not(.local) .vida{flex:0 1 25vw}#hud:not(.local) .rojo{margin-right:52px}#hud:not(.local) #reloj{position:absolute;left:calc(25vw + 14px);font-size:28px;min-width:0;text-align:left}#bpausa{top:calc(4px + var(--t))!important}#aviso:not(.cu){transform-origin:0 50%;left:calc(12px + var(--l));right:auto;top:66px;max-width:38vw;padding:0;text-align:left;font-size:clamp(24px,7vmin,38px)!important}}
+#cifra.dosn::after{content:attr(data-n);display:inline-block;transform:rotate(180deg);margin-left:.45em}
+h2:focus,#capa>:focus{outline:0}.carga{padding:0 20px;text-align:center}.lenta{min-height:56px}
+@media (orientation:landscape){.fin .ext{padding-top:2px;padding-bottom:2px;min-height:0;margin-bottom:3px}}
+@media (max-width:350px){.cab h2{font-size:25px;overflow-wrap:anywhere}.cab .mon{flex:none}}
+.floc .arr{pointer-events:none}.floc .arr .b{pointer-events:auto;display:inline-block;margin-top:14px;width:auto;min-width:190px;padding:12px 26px;color:#fff;text-shadow:none}.sec .arr .b{animation:lado .3s 2.6s both}
+@media (max-width:350px){.tem{flex-wrap:wrap}.tem .pd~span{flex:1 0 100%}}

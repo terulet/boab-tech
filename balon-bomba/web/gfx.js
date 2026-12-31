@@ -6,7 +6,7 @@ float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
 float fb(vec3 p){return n3(p)*.5+n3(p*2.1+3.)*.27+n3(p*4.3+7.)*.15+n3(p*8.7)*.08;}`;
 const rnd = (a, b) => a + Math.random() * (b - a);
 // ---- escalera de calidad: lado de la sombra, muestras de borde, partículas, público, modelos ligeros. La resolución la baja motor.js, y es lo último
-const NIVEL = [[1536, 4, 1, 1, 0], [1024, 4, .85, .85, 0], [1024, 2, .7, .7, 0], [1024, 2, .55, .5, 1], [1024, 2, .55, .5, 1], [768, 2, .5, .5, 1], [768, 2, .45, .4, 1], [768, 0, .4, .4, 1]];
+const NIVEL = [[1536, 4, 1, 1, 0], [1024, 4, .85, .85, 0], [1024, 2, .7, .7, 0], [1024, 2, .55, .5, 1], [1024, 2, .55, .5, 2], [768, 2, .5, .5, 2], [768, 2, .45, .4, 2], [768, 0, .4, .3, 2]];
 export const CAL = { n: 0, sombra: 1536, bordes: 4, par: 1, gente: 1, bajo: 0 };
 export function ponCalidad(V, n) { CAL.n = n = Math.max(0, Math.min(NIVEL.length - 1, n)); [CAL.sombra, CAL.bordes, CAL.par, CAL.gente, CAL.bajo] = NIVEL[n]; const s = V.luz.sol.shadow, m = V.post.main; if (s.mapSize.x !== CAL.sombra) { s.mapSize.set(CAL.sombra, CAL.sombra); s.map?.dispose(); s.map = null; } if (m.samples !== CAL.bordes) { m.samples = CAL.bordes; m.dispose(); } }
 
@@ -28,8 +28,8 @@ export function mat(o = {}, suc = .25, extra = '') {
 
 // ---- fotos de materiales reales (Poly Haven, CC0): el color va dividido por su media (.3), así el tono lo pone cada pieza
 const FO = {}; export const fotos = {};
-export const pideFoto = n => FO[n] ??= Promise.all([tex('t_' + n + '_c.webp', 1, 1), tex('t_' + n + '_n.webp', 0, 1)]).then(t => { t.forEach(q => q.anisotropy = 8); return fotos[n] = t; });
-export const pideCielo = i => i > 3 ? null : FO['cielo' + i] ??= tex('cielo' + i + '.webp').then(t => { t.wrapS = T.RepeatWrapping; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return fotos['cielo' + i] = t; });
+export const pideFoto = n => FO[n] ??= Promise.all([tex('t_' + n + '_c.webp', 1, 1), tex('t_' + n + '_n.webp', 0, 1)]).then(t => { t.forEach(q => q.anisotropy = 8); return fotos[n] = t; }).catch(e => { delete FO[n]; throw e; });
+export const pideCielo = i => i > 3 ? null : FO['cielo' + i] ??= tex('cielo' + i + '.webp').then(t => { t.wrapS = T.RepeatWrapping; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return fotos['cielo' + i] = t; }).catch(e => { delete FO['cielo' + i]; throw e; });
 export function sueltaFotos(no) { for (const n in fotos) if (!no.has(n)) { [fotos[n]].flat().forEach(t => t.dispose()); delete fotos[n]; delete FO[n]; } }
 // material con foto proyectada por la cara que mire: sirve para cualquier geometría sin coordenadas. loc: la foto viaja con la pieza
 export function matF(n, o = {}, tile = 4, rel = 1, loc = 0) {
@@ -83,14 +83,14 @@ export class Particulas {
       float dr=a2.w;vec3 p=a0.xyz+a1.xyz*(1.-exp(-dr*ag))/dr;p.y-=.5*a3.w*ag*ag;p.y=max(p.y,.12);float s=mix(a2.x,a2.y,1.-pow(1.-l,2.5));
       if(k>2.5&&k<3.5){vec4 w=viewMatrix*vec4(p+vec3(position.x*s,.08,position.y*s),1.);w.z+=.3;gl_Position=projectionMatrix*w;return;}
       vec4 mv=viewMatrix*vec4(p,1.);if(k>1.5&&k<2.5){vec3 vv=mat3(viewMatrix)*(a1.xyz*exp(-dr*ag)-vec3(0.,a3.w*ag,0.));vec2 dv=vv.xy/max(length(vv.xy),.01);float el=1.+min(length(vv.xy)*.12,6.);s=a2.x*(1.-l*.8);mv.xy+=dv*position.y*s*el+vec2(dv.y,-dv.x)*position.x*s;}
-      else{float an=sd*6.28+ag*(sd-.5)*1.6;mv.xy+=mat2(cos(an),sin(an),-sin(an),cos(an))*position.xy*s;mv.z+=s*.4;co*=1.;if(k<.5||k>4.5)l=max(l,1.-smoothstep(5.,17.,-mv.z));}gl_Position=projectionMatrix*mv;}`,
+      else{float an=sd*6.28+ag*(sd-.5)*1.6;mv.xy+=mat2(cos(an),sin(an),-sin(an),cos(an))*position.xy*s;mv.z+=s*.4;co*=1.;if(k<.5||k>4.5)l=max(l,1.-smoothstep(5.,17.,-mv.z));else if(k<1.5)l=max(l,.75*(1.-smoothstep(5.,19.,-mv.z)));}gl_Position=projectionMatrix*mv;}`,
       fragmentShader: `varying vec2 u;varying float k,l,sd;varying vec3 co;uniform vec3 uF,uA,uSc;uniform float kf;${RUIDO}
       void main(){if(k>5.5){float a=pow(1.-abs(u.x),1.7)*smoothstep(1.,.45,abs(u.y))*pow(1.-l,1.4);gl_FragColor=vec4((co+vec3(2.2)*a*a*a)*a,0.);return;}float d=length(u);if(d>1.)discard;if(k>1.5&&k<2.5){float a=(1.-d)*(1.-l);gl_FragColor=vec4(co*a*a*2.,0.);return;}
       if(k>2.5&&k<3.5){float a=smoothstep(.72,.96,d)*smoothstep(1.,.97,d)*(1.-l)*(1.-l);gl_FragColor=vec4(co*a,a*.1);return;}
       if(k>3.5&&k<4.5){float a=pow(1.-d,2.2)*(1.-l);gl_FragColor=vec4(co*a,0.);return;}
       float n=n3(vec3(u*2.4+sd*40.,sd*9.+l*1.8))*.65+n3(vec3(u*6.+sd*17.,l*3.))*.35;float a=smoothstep(1.,k>.5&&k<1.5?.62:.25,d+n*(k>.5&&k<1.5?1.05:.75)-.25+l*.35);float li=.55+.45*u.y+.25*(n-.5);
       if(k<.5||k>4.5){a*=(1.-l)*smoothstep(0.,.06,l)*(k<.5?.62:.4);vec3 c=co*(uA*.8+uSc*.2*li);gl_FragColor=vec4(mix(c,uF,.12)*a,a);return;}
-      float t=(1.-pow(l,.75))*(1.4-d)*(.45+n*1.2);vec3 f=mix(vec3(1.1,.09,.01),vec3(3.1,.62,.05),smoothstep(.34,.9,t));f=mix(f,vec3(5.,2.9,1.),smoothstep(1.05,1.6,t));f*=kf;vec3 sm=vec3(.09,.075,.07)*(uA+uSc*.15*li);float fu=smoothstep(.15,.5,t);a*=1.-smoothstep(.55,1.,l);gl_FragColor=vec4(mix(sm,f,fu)*a,a*mix(.8,.72,fu));}` });
+      float t=(1.-pow(l,.75))*(1.4-d)*(.45+n*1.2);vec3 f=mix(vec3(.75,.085,.015),vec3(3.1,.62,.05),smoothstep(.34,.9,t));f=mix(f,vec3(5.,2.9,1.),smoothstep(1.05,1.6,t));f*=kf;vec3 sm=vec3(.09,.075,.07)*(uA+uSc*.15*li);float fu=smoothstep(.24,.56,t);a*=1.-smoothstep(.42,.96,l);gl_FragColor=vec4(mix(sm,f,fu)*a,a*mix(.8,.72,fu));}` });
     const q = this.malla = new T.Mesh(g, m); q.frustumCulled = false; q.renderOrder = 6; esc.add(q);
   }
   add(x, y, z, vx, vy, vz, vida, s0, s1, tipo, r = 1, g = 1, b = 1, grav = 0, freno = 2) { if (CAL.par < 1 && tipo !== 3 && tipo !== 4 && Math.random() > CAL.par) return; const i = this.i; this.i = (i + 1) % this.n; const [A, B, C, D] = this.D; A.setXYZW(i, x, y, z, U.t.value); B.setXYZW(i, vx, vy, vz, vida); C.setXYZW(i, s0, s1, tipo, freno); D.setXYZW(i, r, g, b, grav); this.sucio = 1; }

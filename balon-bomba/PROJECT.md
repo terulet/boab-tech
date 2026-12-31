@@ -62,6 +62,13 @@
 - Un enlace de reto roto, un guardado cortado, quedarse sin red al cargar o no tener 3D enseñan un aviso; ninguno deja la pantalla en negro. Una pausa pedida mientras carga se cumple al terminar.
 - El resultado no se puede cerrar sin querer si estabas pulsando al acabar. El calendario aguanta cambios de fecha sin pagar dos veces ni perder la racha.
 
+- Caza: todo choque fuerte contra un rival le quita vida y se ve el número; la segunda estrella pide que no te revienten más de una vez.
+- Ganar suma puntos (1.000 y 40 por segundo que sobre), así un reto ganado marca más que uno perdido. Ese plus no da dinero.
+- Contra jefes, pegarle en su momento débil quita el doble; fuera de él, la mitad.
+- Dos en un móvil: cuenta atrás de la bomba para los dos lados, aros de color más gruesos y botón de otra ronda en el lado rojo.
+- Red de seguridad: barra de carga real, botón para salir si un archivo no llega en 12 s, un corte de red ya no estropea un estadio, «Empezar de cero» pide confirmación y la copia se recupera en Ajustes. Un reto propio sin jugar no paga, y la racha pide ganar o hacer 400 puntos.
+- Modelos mínimos para la calidad baja (desde el quinto nivel): entre un 25 y un 45 % menos de triángulos.
+
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.
 - Cámara fija detrás de tu lado; no gira nunca.
@@ -82,6 +89,8 @@
 - Contra jefes, la bomba queda fuera de la pantalla entre el 2 y el 10 % del tiempo (antes hasta el 25 %).
 - Triángulos por fotograma, sombra incluida: hasta 212.000 en duelo y 262.000 en 2 contra 2; hasta 105 dibujos.
 - Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del cuarto.
+- En la calidad mínima, 2 contra 2: entre 107.000 y 166.000 triángulos, sombra incluida.
+- Caza: el rato más largo sin que te pase nada baja a unos 5 s de mediana (antes entre 6 y 14).
 - El juego se recupera si iOS le quita los gráficos (comprobado forzándolo en el simulador).
 
 ## Sin comprobar
@@ -96,7 +105,7 @@
 4. En directo por internet: hace falta servidor (tiene coste). No empezado.
 
 ## Pruebas
-`node pruebas/bordes.mjs` enlaces rotos, pausa al cargar, guardados con basura · `bash pruebas/liga.sh 40 .5` equilibrio · `bash pruebas/todo.sh` 60 misiones en navegador · `node pruebas/toques.mjs` toques al acabar y cambios de fecha · `node pruebas/reglas.mjs` reglas y ataques de jefe · `node pruebas/fallos.mjs` guardados dañados, coches fantasma, códigos · `node pruebas/afina.mjs ESTADIO` ajusta la dificultad · `node pruebas/diario.mjs` racha, encargos, tienda y sin fin · `node pruebas/copa.mjs` copa semanal · `node pruebas/trampas.mjs` salir a medias, fechas y dos jugadores · `node pruebas/peso.mjs` triángulos y contexto gráfico · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
+`node pruebas/rescate.mjs` cortes de red, archivos colgados, copia y retos sin jugar · `node pruebas/bordes.mjs` enlaces rotos, pausa al cargar, guardados con basura · `bash pruebas/liga.sh 40 .5` equilibrio · `bash pruebas/todo.sh` 60 misiones en navegador · `node pruebas/toques.mjs` toques al acabar y cambios de fecha · `node pruebas/reglas.mjs` reglas y ataques de jefe · `node pruebas/fallos.mjs` guardados dañados, coches fantasma, códigos · `node pruebas/afina.mjs ESTADIO` ajusta la dificultad · `node pruebas/diario.mjs` racha, encargos, tienda y sin fin · `node pruebas/copa.mjs` copa semanal · `node pruebas/trampas.mjs` salir a medias, fechas y dos jugadores · `node pruebas/peso.mjs` triángulos y contexto gráfico · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
 
 ## Licencias
 - Three.js 0.170: MIT. Letra Barlow Condensed: OFL 1.1 (`web/letra/LICENSE-OFL.txt`).

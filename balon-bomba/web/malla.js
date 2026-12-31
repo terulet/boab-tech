@@ -1,12 +1,15 @@
 // Modelos esculpidos por código: mod/NOMBRE.json + NOMBRE_c/n/m.webp. Cada copia tiene su propio material: pintura, golpe, hielo y brillo.
 import * as T from './three.module.min.js';
 const cola = new T.TextureLoader(), memo = {}, den = window.__MOD || null, U0 = n => den ? den[n] : './mod/' + n;   // __MOD: versión de un solo archivo
-export const tex = (u, color, rep) => new Promise((ok, mal) => cola.load(U0(u), t => { t.flipY = false; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; if (color) t.colorSpace = T.SRGBColorSpace; ok(t); }, undefined, () => mal(new Error('sin textura ' + u))));
+// cuenta de descargas (para la barra) y plazo: un archivo que no contesta no puede dejar la carga colgada para siempre
+export const red = { pide: 0, ok: 0 }; const esperan = new Set(), plazo = f => { red.pide++; return new Promise((ok, mal) => { const no = () => mal(new Error('sin respuesta')), h = setTimeout(no, 45000); esperan.add(no); f().then(v => { red.ok++; ok(v); }, mal).finally(() => { clearTimeout(h); esperan.delete(no); }); }); };
+export const olvida = () => { esperan.forEach(f => f()); esperan.clear(); };   // da por perdidas las descargas en marcha: el siguiente intento las pide de nuevo
+export const tex = (u, color, rep) => plazo(() => new Promise((ok, mal) => cola.load(U0(u), t => { t.flipY = false; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; if (color) t.colorSpace = T.SRGBColorSpace; ok(t); }, undefined, () => mal(new Error('sin textura ' + u)))));
 const u16 = b64 => { const b = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); return new Uint16Array(b.buffer); };
 // versiones ligeras: mismos vértices y texturas, menos triángulos. media: de lejos; sombra: solo para la pasada de sombras (las hace arte/aligera.mjs)
 function hija(g, ix) { const h = new T.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(new T.BufferAttribute(ix, 1)); h.boundingSphere = g.boundingSphere; h.userData.plena = g; return h; }
-function parte(q) { const g = lee(q.malla); g.computeBoundingSphere(); if (q.m) g.userData.media = hija(g, u16(q.m)); if (q.s) { const s = g.userData.sombra = hija(g, u16(q.s)); if (g.userData.media) g.userData.media.userData.sombra = s; } return g; }
-export const tira = g => { g.userData.media?.dispose(); g.userData.sombra?.dispose(); g.dispose(); };
+function parte(q) { const g = lee(q.malla); g.computeBoundingSphere(); if (q.m) g.userData.media = hija(g, u16(q.m)); if (q.s) { const s = g.userData.sombra = hija(g, u16(q.s)); if (g.userData.media) g.userData.media.userData.sombra = s; } if (q.b) { const b = g.userData.baja = hija(g, u16(q.b)); b.userData.sombra = g.userData.sombra; } return g; }
+export const tira = g => { g.userData.media?.dispose(); g.userData.baja?.dispose(); g.userData.sombra?.dispose(); g.dispose(); };
 function lee(b64) {
   const b = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer, d = new DataView(b), nv = d.getUint32(0, true), ni = d.getUint32(4, true), f = new Float32Array(b, 8, 6); let o = 32;
   const p = new Uint16Array(b, o, nv * 4); o += nv * 8; const m = new Int8Array(b, o, nv * 4); o += nv * 4; const u = new Float32Array(b, o, nv * 2); o += nv * 8; const ix = new Uint16Array(b, o, ni), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3);
@@ -27,7 +30,7 @@ export function piel(c, n, m, color, op = {}) {   // op.mz: cuánto tiñe el col
 }
 export const listo = {};   // piezas ya cargadas, para montar estadios sin esperar
 export function pide(nombre) {
-  return memo[nombre] ??= fetch(U0(nombre + '.json')).then(r => { if (!r.ok) throw new Error('sin modelo ' + nombre); return r.json(); }).then(j => { const q = j.tex || nombre; return Promise.all([j, tex(q + '_c.webp', 1), tex(q + '_n.webp'), tex(q + '_m.webp')]); }).then(([j, c, n, m]) => listo[nombre] = { t: [c, n, m], geo: Object.fromEntries(j.partes.map(q => [q.nombre, parte(q)])), montaje: j.montaje }).catch(e => { delete memo[nombre]; throw e; });
+  return memo[nombre] ??= plazo(() => fetch(U0(nombre + '.json')).then(r => { if (!r.ok) throw new Error('sin modelo ' + nombre); return r.json(); })).then(j => { const q = j.tex || nombre; return Promise.all([j, tex(q + '_c.webp', 1), tex(q + '_n.webp'), tex(q + '_m.webp')]); }).then(([j, c, n, m]) => listo[nombre] = { t: [c, n, m], geo: Object.fromEntries(j.partes.map(q => [q.nombre, parte(q)])), montaje: j.montaje }).catch(e => { delete memo[nombre]; throw e; });
 }
 export function suelta(no) { for (const n in listo) if (!no.has(n)) { const q = listo[n]; q.t.forEach(t => t.dispose()); Object.values(q.geo).forEach(tira); delete listo[n]; delete memo[n]; } }   // libera memoria de lo que ya no se usa
 export function carga(nombre, color = 0xffffff) {
@@ -46,5 +49,5 @@ export function criba(q) {
 const _f = new T.Frustum(), _m = new T.Matrix4();
 export function detalle(esc, cam, alto, bajo) {
   const k = alto / 2 / Math.tan(cam.fov * Math.PI / 360) * (bajo ? .35 : 1), c = cam.position; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-  esc.traverseVisible(o => { if (o.userData.criba) return o.userData.criba(_f); if (!o.isMesh || o.isInstancedMesh) return; const u = o.geometry.userData, g = u.plena || o.geometry, l = g.userData.media; if (!l) return; const e = o.matrixWorld.elements, px = k / Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z); o.geometry = (!bajo && o.parent?.userData.yo) || px > (g.boundingSphere.radius < 1 ? 52 : 17) * (o.geometry === g ? 1 : 1.12) ? g : l; });
+  esc.traverseVisible(o => { if (o.isInstancedMesh || o.userData.criba) { const v = o.userData.gen ??= o.geometry, m = v.userData.plena || v, b = m.userData?.baja; if (b) o.geometry = bajo > 1 ? b : v; return o.userData.criba?.(_f); } if (!o.isMesh) return; const u = o.geometry.userData, g = u.plena || o.geometry, l = (bajo > 1 && g.userData.baja) || g.userData.media; if (bajo > 1 && g.userData.baja) { o.geometry = l; return; } if (!l) return; const e = o.matrixWorld.elements, px = k / Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z); o.geometry = (!bajo && o.parent?.userData.yo) || px > (g.boundingSphere.radius < 1 ? 52 : 17) * (o.geometry === g ? 1 : 1.12) ? g : l; });
 }

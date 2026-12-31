@@ -112,7 +112,7 @@ function pasoAuto(s, a, m) {
   const para = s.cuenta > 0 || a.atur > 0 || a.hielo > 0; let mx = m?.x || 0, mz = -(m?.y || 0), mg = Math.min(1, H(mx, mz)); if (para) mg = 0; if (mg < .12) mg = 0;
   const suelo = a.y <= alto(s, a.x, a.z) + .06, quiere = m?.turbo && !para; if (quiere && !a.pT && a.turbo > .14) { a.on = 1; a.dash = c.hab === 'turbo' ? .42 : .28; a.turbo -= .08; const v = H(a.vx, a.vz), k = c.hab === 'turbo' ? 14 : 10; a.vx += Math.sin(a.a) * k; a.vz += Math.cos(a.a) * k; s.ev.push({ t: 'turbo', a }); if (a.iman > 0) a.iman = .001; } a.pT = quiere;
   if (!quiere || a.turbo <= 0) a.on = 0;
-  a.turbo = lim(a.turbo + (a.on ? -.5 : (s.reg.has('turbo') ? 2 : (c.hab === 'recarga' ? .19 : .13) * (c.rec || 1))) * DT, 0, 1);
+  a.turbo = lim(a.turbo + (a.on ? -.5 : (s.reg.has('turbo') ? 2 : (c.hab === 'recarga' ? .23 : .13) * (c.rec || 1))) * DT, 0, 1);
   const fx = Math.sin(a.a), fz = Math.cos(a.a); let vf = a.vx * fx + a.vz * fz, vr = a.vx * fz - a.vz * fx;
   const punta = (a.jefe ? a.vJ : c.punta * (a.porta ? 1.10 + .16 * (1 - lim(s.mecha / (s.max || 9), 0, 1)) : 1) * (a.titan > 0 ? .92 : 1)) + (a.on ? 13 : 0) + (a.sup > 0 ? { tornado: 7, reactor: a.on ? 6 : 18 }[a.supK] || 0 : 0), acel = (a.jefe ? 30 : c.acel) * (a.on || (a.sup > 0 && a.supK === 'reactor') ? 2.2 : 1), ag = c.agarre * E.agarre;
   if (a.atur > 0) { a.a += a.va * DT; a.va *= 1 - 1.6 * DT; vf *= 1 - 1.4 * DT; vr *= 1 - 1.4 * DT; }
@@ -165,6 +165,7 @@ function entre(s, a, b) {   // coche contra coche
   for (const [p, o] of [[a, b], [b, a]]) if (o.jefe && o.tripa > 0 && p.i === 0 && (p.dash > 0 || p.on || p.sup > 0)) return MODOS.jefe.revientaDentro(s, o);
   for (const [p, o] of [[a, b], [b, a]]) if (o.jefe && s.E.jefe === 'magmatron' && p.i === 0 && v > 13 && (p.dash > 0 || p.on || p.sup > 0) && !(o.flaco > 0) && !(o.cruT > s.t)) MODOS.jefe.raja(s, o);
   emb(a, b, va, 1); emb(b, a, -vb, -1);
+  if (s.modo === 'caza' && a.eq !== b.eq && v > 9 && !(a.roz > s.t)) { a.roz = b.roz = s.t + .45; const [p, o, vp] = va >= -vb ? [a, b, va] : [b, a, -vb]; if (o.vivo && p.vivo && vp > 6 && !(o.inm > 0)) { const n = Math.round(lim((vp - 4) * .55 * Math.sqrt(p.masa), 4, 12)); s.ev.push({ t: 'abolla', a: p, o, n, x: o.x, z: o.z }); hiere(s, o, n / 1.55 / (s.o.dos ? 1.5 : o.eq ? 1.9 : .8), p.i); if (p.i === 0) { suma(s, 15); furia(s, p, .04); } } }
 }
 function pasa(s, a, b) { for (const [p, o] of [[a, b], [b, a]]) if (p.porta && !(p.pasaT > 0) && !(o.pasaT > 0) && o.vivo) { p.porta = 0; o.porta = 1; p.pasaT = .9; o.pasaT = .55; s.dePase = p.i; furia(s, p, .22); if (p.i === 0) { s.est.pases++; cadena(s); suma(s, 60); } s.ev.push({ t: 'pase', a: p, o }); return; } }
 
@@ -206,7 +207,7 @@ export function paso(s, M) {
   if (MODOS[s.modo].reloj !== 0) { const r0 = Math.ceil(s.reloj); s.reloj -= DT; if (Math.ceil(s.reloj) !== r0 && s.reloj < 10 && s.reloj > 0) s.ev.push({ t: 'tic', n: r0 - 1 }); }
   MODOS[s.modo].paso(s);
 }
-const acaba = (s, g) => { if (s.fin !== null) return; s.fin = g; s.ev.push({ t: 'fin', g }); };
+const acaba = (s, g) => { if (s.fin !== null) return; if (g === 0 && !s.o.dos) { s.bono = 1000 + 40 * Math.max(0, Math.round(s.modo === 'patata' ? Math.max(0, 60 - s.t) : s.modo === 'resiste' ? s.bases[0].vida / s.bases[0].max * 30 : s.reloj || 0)); s.puntos += s.bono; } s.fin = g; s.ev.push({ t: 'fin', g }); };
 
 // ---- modos de juego
 const saque = (s, t = .8) => { const x = s.bombas.length ? (s.rnd() - .5) * 20 : 0; s.cae = { x, z: 0 }; s.ev.push({ t: 'cae', x, z: 0, d: t + .65 }); pon(s, t, () => { s.cae = null; const xxl = s.reloj < 18 && s.modo !== 'demolicion' ? 1 : 0; if (xxl && !s.xx) { s.xx = 1; s.ev.push({ t: 'xxl' }); } bomba(s, x, 0, (xxl ? 9.5 : 10) + s.rnd() * 2, { xxl, y: 9.5, vy: -4 }); }); };
@@ -249,7 +250,7 @@ export const MODOS = {
     tras(s, b, c) { saque(s, 1.1); if (c === 'mecha') { const a = s.autos.find(q => q.jefe), d = H(a.x - b.x, a.z - b.z); if (d < 13) this.resta(s, a, Math.round(16 * (1 - d / 17)), 'mecha'); if (s.fin === null && b.z > L - 14) dana(s, 0, 10, b.x, b.z, 'mecha'); } },
     golpe(s, a, b) { const v = H(b.vx, b.vz), esp = (b.x - a.x) * Math.sin(a.a) + (b.z - a.z) * Math.cos(a.a) < -.6; a.golpeT = .6; let d = 14 + Math.max(0, v - 14) * .35; const k = s.E.jefe, fre = (b.x - a.x) * Math.sin(a.a) + (b.z - a.z) * Math.cos(a.a) > 3.4;
       if (k === 'quitanieves' && fre && a.est !== 'mareado' && !(a.hielo > 0)) { const n = H(b.x - a.x, b.z - a.z) || 1, w = Math.max(20, v * .7); b.x = a.x + (b.x - a.x) / n * (a.R + b.R + .3); b.z = a.z + (b.z - a.z) / n * (a.R + b.R + .3); b.vx = (b.x - a.x) / n * w; b.vz = (b.z - a.z) / n * w; b.vy = 6; b.ult = 1; b.quien = a.i; a.golpeT = .4; s.ev.push({ t: 'desvia', a, x: b.x, y: b.y, z: b.z }); return this.resta(s, a, 4, 'desvia'); }
-      const ab = a.flaco > 0 || a.est === 'mareado'; d *= k === 'espectro' || k === 'magmatron' ? ab ? 1.65 : .72 : k === 'devorador' ? .85 : k === 'quitanieves' ? 1.45 : ab ? 1.7 : .95; if (esp) { d *= 1.6; s.est.espalda++; cadena(s); } d *= b.xxl ? 1.4 : 1; explota(s, b, 'jefe'); this.resta(s, a, Math.min(60, Math.round(d)), esp ? 'espalda' : 'jefe'); },
+      const ab = a.flaco > 0 || a.est === 'mareado'; d *= k === 'espectro' || k === 'magmatron' ? ab ? 2.1 : .5 : k === 'devorador' ? ab ? 1.7 : .6 : k === 'quitanieves' ? ab ? 1.9 : 1.2 : ab ? 2.2 : .6; if (esp) { d *= 1.6; s.est.espalda++; cadena(s); } d *= b.xxl ? 1.4 : 1; explota(s, b, 'jefe'); this.resta(s, a, Math.min(70, Math.round(d)), esp ? 'espalda' : 'jefe'); },
     raja(s, a) { a.cruT = s.t + .7; a.cru = (a.cru || 0) + 1; if (a.cru < 2) { s.ev.push({ t: 'raja', a }); this.resta(s, a, 3, 'raja'); return; } a.cru = 0; a.flaco = 6; s.ev.push({ t: 'abre', a }); this.resta(s, a, 6, 'raja'); },
     resta(s, a, d, k) { dana(s, 1, d, a.x, a.z, k); const f = s.bases[1].vida / s.bases[1].max, n = f < .34 ? 3 : f < .67 ? 2 : 1; if (n > s.fase) { s.fase = n; a.est = 'furia'; a.jt = 1.4; a.vJ *= 1.12; s.ev.push({ t: 'fase', n, a }); } },
     mueve(s, a) {
@@ -273,7 +274,7 @@ export const MODOS = {
       if (a.boca > 0) { a.boca -= DT; for (const b of s.bombas) { const d = H(a.x - b.x, a.z - b.z); if (d < 26) { b.vx += (a.x - b.x) / d * 26 * DT; b.vz += (a.z - b.z) / d * 26 * DT; } if (d < a.R + b.R + .7) { s.bombas.splice(s.bombas.indexOf(b), 1); a.boca = 0; a.tripa = 4; a.est = 'especial'; a.jt = 4.2; s.ev.push({ t: 'traga', a }); break; } } }
       if (a.tripa > 0 && (a.tripa -= DT) <= 0) { a.est = 'sigue'; a.jt = 2; const w = Math.atan2(-a.x * .8, L - a.z); bomba(s, a.x + Math.sin(w) * 7, a.z + Math.cos(w) * 7, 7, { y: 4, vx: Math.sin(w) * 31, vz: Math.cos(w) * 31, vy: 7, mas: { ult: 1 } }); s.ev.push({ t: 'escupe', a }); }
     },
-    revientaDentro(s, a) { a.tripa = 0; a.est = 'mareado'; a.jt = 2.4; s.est.espalda++; cadena(s); s.ev.push({ t: 'explota', x: a.x, y: 3, z: a.z, causa: 'jefe', xxl: 0 }); this.resta(s, a, 34, 'espalda'); saque(s, 1.2); },
+    revientaDentro(s, a) { a.tripa = 0; a.est = 'mareado'; a.jt = 4; s.est.espalda++; cadena(s); s.ev.push({ t: 'explota', x: a.x, y: 3, z: a.z, causa: 'jefe', xxl: 0 }); this.resta(s, a, 52, 'espalda'); saque(s, .7); },
     especial(s, a, p) {
       const f = s.fase, P = o => s.peligros.push({ eq: 1, max: o.av, ...o }), k = s.E.jefe; s.ev.push({ t: 'especial', a, k });
       if (k === 'triturador') for (let i = 0; i < 2 + f; i++) P({ k: 'circulo', x: lim(p.x + p.vx * .5 + (i ? (s.rnd() - .5) * 18 : 0), -17, 17), z: lim(p.z + p.vz * .5 + (i ? (s.rnd() - .5) * 18 : 0), -28, 28), r: 3.4, av: 1.3 + i * .22 });

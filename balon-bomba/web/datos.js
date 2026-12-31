@@ -4,7 +4,7 @@ export const CAMPO = { W: 21, L: 34, RC: 11, GW: 7.5, GF: 4.5 };   // media anch
 // Cada coche se conduce distinto y tiene una habilidad propia. gan = cuánto cuesta; est = estrellas que hacen falta
 export const COCHES = [
   { id: 'bruto',    punta: 26,   acel: 34, giro: 6.2, agarre: 5.6, masa: 1.0,  R: 2.0,  hab: 'canon',   precio: 0 },
-  { id: 'avispa',   punta: 28.8, acel: 58, giro: 8.8, agarre: 9.0, masa: .8,   R: 1.75, hab: 'recarga', precio: 400 },   // ligera: gira en el sitio y frena en seco, pero la empujan
+  { id: 'avispa',   punta: 28.8, acel: 58, giro: 8.8, agarre: 9.0, masa: .95,  R: 1.75, hab: 'recarga', precio: 400 },   // ligera: gira en el sitio y frena en seco, pero la empujan
   { id: 'yunque',   punta: 22.5, acel: 24, giro: 4.7, agarre: 6.2, masa: 2.1,  R: 2.25, hab: 'roca',    precio: 1200 },   // lento de arrancar; lanzado arrolla sin turbo
   { id: 'cometa',   punta: 33,   acel: 44, giro: 6.2, agarre: 4.2, masa: 1.05,  R: 1.95, hab: 'turbo',   precio: 3000 },  // el más rápido: derrapa largo
   { id: 'topadora', punta: 22,   acel: 29, giro: 5.1, agarre: 9.0, masa: 1.35, R: 2.35, hab: 'pala',    precio: 6000, jefe: 2 },  // no derrapa: lleva la bomba pegada a la pala
