@@ -18,8 +18,9 @@ function crearFormas() {
 
   const por = (A, B) => [0, 1, 2].flatMap(i => [0, 1, 2].map(j => A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]));
   const lleva = (A, x, y, z) => [A[0] * x + A[1] * y + A[2] * z, A[3] * x + A[4] * y + A[5] * z, A[6] * x + A[7] * y + A[8] * z];
-  /** Primero rx (z hacia y), luego ry (z hacia x), luego rz (x hacia y), en grados. */
+  /** Primero rx (z hacia y), luego ry (z hacia x), luego rz (x hacia y), en grados. También vale la matriz ya hecha (9 números). */
   function matriz(rot) {
+    if (Array.isArray(rot) && rot.length === 9) return rot.every((v, i) => Math.abs(v - (i % 4 ? 0 : 1)) < 1e-9) ? null : rot;
     const [a, b, c] = (Array.isArray(rot) ? rot : [0, 0, num(rot, 0)]).map(g => num(g, 0) * Math.PI / 180);
     if (!a && !b && !c) return null;
     const sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b), sc = Math.sin(c), cc = Math.cos(c);
@@ -177,6 +178,65 @@ function crearFormas() {
     return { pos, tri };
   }
 
+  /* ───── Ruido y letras ───── */
+
+  const suerte = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647 - 1640531527); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  /** Ruido suave de media 0 (de -1 a 1). */
+  function ruido(x, y, z) {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = x - i, v = y - j, w = z - k, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), c = w * w * (3 - 2 * w), m = (p, q, t) => p + (q - p) * t;
+    return m(m(m(suerte(i, j, k), suerte(i + 1, j, k), a), m(suerte(i, j + 1, k), suerte(i + 1, j + 1, k), a), b), m(m(suerte(i, j, k + 1), suerte(i + 1, j, k + 1), a), m(suerte(i, j + 1, k + 1), suerte(i + 1, j + 1, k + 1), a), b), c) * 2 - 1;
+  }
+  /** Distancia a la segunda semilla menos a la primera: 0 en los bordes de cada celda, como piedras rotas o barro seco. */
+  function celdas(x, y, z) {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let a = 9, b = 9;
+    for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) { const X = i + p, Y = j + q, Z = k + r, d = hip(X + .1 + .8 * suerte(X, Y, Z) - x, Y + .1 + .8 * suerte(Y, Z, X + 57) - y, Z + .1 + .8 * suerte(Z, X, Y + 113) - z); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    return b - a;
+  }
+  /** Relieve de verdad en la superficie (campo «relieve»): { tipo: roca | bultos | corteza | grietas, tam, alto }. */
+  function conRelieve(p, u) {
+    const r = p.relieve; if (!r || typeof r !== "object") return u; const h = lim(num(r.alto, 8), 0, 200); if (!(h > .2)) return u; const t = Math.max(6, num(r.tam, 60)), f = u.d, k = r.tipo || "bultos", s = num(r.semilla, 1) * 17.3, C = u.caja, L = [0, 1, 2].map(e => C[e + 3] - C[e]), largo = { x: 0, y: 1, z: 2 }[r.eje] ?? L.indexOf(Math.max(...L));
+    const g = k === "roca" ? (x, y, z) => { const c = 1 - Math.min(1, celdas(x, y, z) * 1.15); return -c * c + .35 * ruido(x * 2.1, y * 2.1, z * 2.1); } : k === "grietas" ? (x, y, z) => { const c = celdas(x + .25 * ruido(x * 2, y * 2, z * 2), y, z); return c < .13 ? -1 + c / .13 : 0; }
+      : k === "corteza" ? (x, y, z) => { const q = [x, y, z]; q[largo] *= .16; const c = celdas(q[0] + .3 * ruido(x * .7, y * .7, z * .7), q[1], q[2]); return -(1 - Math.min(1, c * 1.7)) + .25 * ruido(x * 2.5, y * 2.5, z * 2.5); } : (x, y, z) => ruido(x, y, z) * .75 + ruido(x * 2.2 + 5, y * 2.2, z * 2.2) * .35;
+    return { d: (x, y, z) => { const v = f(x, y, z); if (v > h * 3 || v < -h * 3) return v; return v - h * g(x / t + s, y / t + s, z / t + s); }, malla: null, fino: Math.min(u.fino || 4, k === "bultos" ? t / 3 : t / 5), caja: C.map((v, i) => i < 3 ? v - h : v + h), salto: Math.max(u.salto || 0, 2) };
+  }
+  // Letras de trazo en una rejilla de 4 × 6 con la y hacia arriba: trazos separados por espacio y puntos por raya; ~ los curva y @ los cierra.
+  const LETRAS = { A: "0,0|2,6|4,0 .7,2|3.3,2", B: "0,0|0,6 ~0,6|1.2,6|2.4,6|3.5,5.4|3.5,3.8|2.4,3.2|1.2,3.2|0,3.2 ~1.2,3.2|2.4,3.2|3.9,2.5|3.9,.8|2.6,0|1.3,0|0,0", C: "~3.9,4.8|2.9,5.9|1.3,5.8|.1,4.2|.1,1.8|1.3,.2|2.9,.1|3.9,1.2", D: "0,0|0,6 ~0,6|1,6|2,6|3.8,4.7|3.8,1.3|2,0|1,0|0,0", E: "3.6,6|0,6|0,0|3.6,0 0,3.1|2.9,3.1", F: "3.6,6|0,6|0,0 0,3.1|2.9,3.1", G: "~3.9,4.8|2.9,5.9|1.3,5.8|.1,4.2|.1,1.8|1.3,.2|2.8,.1|3.9,1.1 3.9,1.1|3.9,2.8|2.4,2.8", H: "0,0|0,6 4,0|4,6 0,3.1|4,3.1", I: "1,0|1,6", J: "~3,6|3,3.8|3,1.6|2.3,.2|1,.1|0,1.3", K: "0,0|0,6 3.8,6|0,2.5 1.3,3.7|4,0", L: "0,6|0,0|3.5,0", M: "0,0|0,6|2.3,2.2|4.6,6|4.6,0", N: "0,0|0,6|4,0|4,6", O: "@~2,6|.4,5|0,3|.4,1|2,0|3.6,1|4,3|3.6,5", P: "0,0|0,6 ~0,6|1.3,6|2.6,6|3.8,5.2|3.8,3.6|2.6,2.8|1.3,2.8|0,2.8", Q: "@~2,6|.4,5|0,3|.4,1|2,0|3.6,1|4,3|3.6,5 2.6,1.6|4.2,-.3", R: "0,0|0,6 ~0,6|1.3,6|2.6,6|3.8,5.2|3.8,3.7|2.6,2.9|1.3,2.9|0,2.9 2.1,2.9|4,0", S: "~3.7,5|2.6,6|1,5.8|.2,4.7|.9,3.5|3,2.7|3.8,1.5|2.9,.2|1.2,0|.1,1.1", T: "0,6|4,6 2,6|2,0", U: "~0,6|0,3.8|0,1.7|.9,.2|3.1,.2|4,1.7|4,3.8|4,6", V: "0,6|2,0|4,6", W: "0,6|1.3,0|2.6,4.4|3.9,0|5.2,6", X: "0,0|4,6 0,6|4,0", Y: "0,6|2,2.9|4,6 2,2.9|2,0", Z: "0,6|4,6|0,0|4,0",
+    0: "@~2,6|.4,5|0,3|.4,1|2,0|3.6,1|4,3|3.6,5", 1: ".3,4.7|1.8,6|1.8,0", 2: "~.1,4.7|1,5.9|2.8,5.9|3.7,4.6|3,3.1|.1,0 .1,0|3.9,0", 3: "~.2,5|1.3,6|3,5.8|3.6,4.5|2.8,3.3|1.6,3.1 ~1.6,3.1|3.2,2.9|3.9,1.6|3,.2|1.2,0|.1,1.1", 4: "2.9,0|2.9,6|0,1.6|4,1.6", 5: "3.5,6|.6,6|.3,3.2 ~.3,3.2|1.9,3.8|3.5,3.1|3.8,1.6|2.8,.2|1.2,0|.1,1", 6: "~3.4,5.6|2,6|.6,5|0,3|.1,1.5|1.2,.1|2.8,.1|3.8,1.3|3.6,2.9|2.3,3.7|.9,3.2|.1,2", 7: "0,6|3.9,6|1.3,0", 8: "@~2,3.2|.6,3.9|.5,5.2|2,6|3.5,5.2|3.4,3.9 @~2,3.2|.3,2.3|.2,.9|2,0|3.8,.9|3.7,2.3", 9: "~.6,.4|2,0|3.4,1|4,3|3.9,4.5|2.8,5.9|1.2,5.9|.2,4.7|.4,3.1|1.7,2.3|3.1,2.8|3.9,4",
+    ".": ".5,.1|.5,.15", ",": ".7,.3|.3,-.9", ":": ".5,.9|.5,.95 .5,3.7|.5,3.75", "!": ".5,6|.5,1.9 .5,.1|.5,.15", "¡": ".5,0|.5,4.1 .5,5.9|.5,5.95", "?": "~0,4.8|.9,5.9|2.5,5.9|3.3,4.7|2.7,3.5|1.6,2.8|1.6,1.8 1.6,.1|1.6,.15", "¿": "~3.3,1.2|2.4,.1|.8,.1|0,1.3|.6,2.5|1.7,3.2|1.7,4.2 1.7,5.9|1.7,5.95", "-": "0,3|2.4,3", "+": "0,3|3,3 1.5,1.5|1.5,4.5", "/": "0,-.3|2.8,6.3", "'": ".4,6|.4,4.6", '"': ".2,6|.2,4.6 1.4,6|1.4,4.6", "&": "~4,0|.9,4|1,5.6|2.2,6|3,5|2.2,3.7|.4,2.2|.2,.9|1.4,0|2.9,.4|4,2.3", "%": "0,0|4,6 @~.8,6|.1,5.2|.8,4.4|1.5,5.2 @~3.2,1.6|2.5,.8|3.2,0|3.9,.8", "#": ".9,0|1.4,6 2.7,0|3.2,6 0,2|4,2 .2,4|4.2,4", "(": "~1.4,6.5|.3,4.7|.3,1.3|1.4,-.5", ")": "~0,6.5|1.1,4.7|1.1,1.3|0,-.5", "$": "~3.7,5|2.6,5.8|1,5.6|.2,4.6|.9,3.5|3,2.7|3.8,1.6|2.9,.4|1.2,.2|.1,1.1 2,6.6|2,-.6", "€": "~3.9,4.9|2.9,5.9|1.6,5.7|.7,4.2|.7,1.8|1.6,.3|2.9,.1|3.9,1.1 0,3.6|2.8,3.6 0,2.4|2.6,2.4", "=": "0,3.9|3,3.9 0,2.1|3,2.1", "<": "3,5|0,3|3,1", ">": "0,5|3,3|0,1", "*": "1.5,3|1.5,6 .2,3.7|2.8,5.3 2.8,3.7|.2,5.3", "°": "@~1,6|.2,5.2|1,4.4|1.8,5.2" };
+  const ACENTO = { "\u0301": "1.7,7.2|2.7,8.1", "\u0300": "2.3,7.2|1.3,8.1", "\u0308": "1,7.5|1,7.55 3,7.5|3,7.55", "\u0303": "~.6,7.3|1.3,7.9|2.7,7.3|3.4,7.9", "\u0302": ".9,7.2|2,8.1|3.1,7.2", "\u0327": "~2.2,0|2.5,-.7|1.7,-1.2" };
+  /** Un texto como líneas en el plano: { L: [[[x, y], …]], w, h } con el centro en 0 y la y hacia ARRIBA. alto: el de las mayúsculas. */
+  function trazosDe(texto, alto, grueso) {
+    const k = alto / 6, L = [], de = [], filas = String(texto ?? "").toUpperCase().slice(0, 160).split("\n").slice(0, 8), salto = 9.2, hueco = Math.max(1.3, grueso / k * 1.35 + .55); let w = 0, glifo = 0;
+    filas.forEach((f, n) => {
+      let x = 0, y = -n * salto; const F = [];
+      for (const c of f.normalize("NFD")) {
+        const ac = ACENTO[c], t = ac || LETRAS[c]; if (!t) { if (c === " ") x += 2.6; continue; } let m = 0;
+        for (const q of t.split(" ")) { de.push(ac ? glifo : glifo + 1); const cierra = q[0] === "@", curva = q.includes("~"); let P = q.replace(/[@~]/g, "").split("|").map(v => v.split(",").map(Number)); if (curva) P = refinar(P, cierra, 181, 8, 2); if (cierra) P.push(P[0].slice()); m = Math.max(m, ...P.map(v => v[0])); const o = ac ? F.x : x; F.push(P.map(v => [v[0] + o, v[1] + y])); }
+        if (!ac) { F.x = x + (m - 4) / 2; x += m + hueco; glifo++; }
+      }
+      const a = Math.max(0, x - hueco); w = Math.max(w, a); for (const P of F) L.push(P.map(v => [v[0] - a / 2, v[1]]));
+    });
+    const h = 6 + (filas.length - 1) * salto, y0 = 6 - h / 2; return { L: L.map(P => P.map(v => [v[0] * k, (v[1] - y0) * k])), de, w: w * k, h: h * k };
+  }
+  /** El borde de todo lo que queda a menos de r de unas líneas: [[contorno, ...agujeros], ...]. f: distancia a las líneas. */
+  function siluetas(f, L, r) {
+    const xs = L.flat().map(v => v[0]), ys = L.flat().map(v => v[1]), h = Math.max(r * .55, (Math.max(...ys) - Math.min(...ys)) / 90, .2), x0 = Math.min(...xs) - r - h * 1.5, y0 = Math.min(...ys) - r - h * 1.5, nx = Math.ceil((Math.max(...xs) + r + h * 1.5 - x0) / h) + 1, ny = Math.ceil((Math.max(...ys) + r + h * 1.5 - y0) / h) + 1;
+    const V = new Float64Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) V[j * nx + i] = f(x0 + i * h, y0 + j * h) - r || 1e-9;
+    const sigue = new Map(), sitio = new Map(), une = (a, b) => sigue.set(a, b), corte = (a, b) => { const k = a < b ? a * 1e6 + b : b * 1e6 + a; if (!sitio.has(k)) { const t = V[a] / (V[a] - V[b]), ax = a % nx, ay = a / nx | 0, bx = b % nx, by = b / nx | 0; let p = [x0 + (ax + (bx - ax) * t) * h, y0 + (ay + (by - ay) * t) * h]; for (let n = 0; n < 3; n++) { const d = f(...p) - r, e = r * .05, gx = f(p[0] + e, p[1]) - f(p[0] - e, p[1]), gy = f(p[0], p[1] + e) - f(p[0], p[1] - e), l = hip(gx, gy) || 1; p = [p[0] - gx / l * d, p[1] - gy / l * d]; } sitio.set(k, p); } return k; };
+    for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) {      // lo de dentro queda siempre a la izquierda
+      const a = j * nx + i, b = a + 1, c = b + nx, d = a + nx, k = (V[a] < 0) + 2 * (V[b] < 0) + 4 * (V[c] < 0) + 8 * (V[d] < 0), A = () => corte(a, b), B = () => corte(b, c), C = () => corte(d, c), D = () => corte(a, d);
+      if (k === 1) une(A(), D()); else if (k === 2) une(B(), A()); else if (k === 3) une(B(), D()); else if (k === 4) une(C(), B()); else if (k === 5) { une(A(), D()); une(C(), B()); } else if (k === 6) une(C(), A()); else if (k === 7) une(C(), D()); else if (k === 8) une(D(), C()); else if (k === 9) une(A(), C()); else if (k === 10) { une(B(), A()); une(D(), C()); } else if (k === 11) une(B(), C()); else if (k === 12) une(D(), B()); else if (k === 13) une(A(), B()); else if (k === 14) une(D(), A());
+    }
+    const lazos = []; while (sigue.size) { const [ini] = sigue.keys(), P = []; let k = ini; while (sigue.has(k)) { P.push(sitio.get(k)); const q = sigue.get(k); sigue.delete(k); k = q; } if (P.length > 3) lazos.push(P); }
+    const dentro = (P, [x, y]) => { let s = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) s = !s; return s; };
+    const fuera = lazos.filter(P => area2(P) > 0).map(P => [P]); for (const H of lazos.filter(P => area2(P) < 0)) { const m = fuera.filter(q => dentro(q[0], H[0])).sort((a, b) => area2(a[0]) - area2(b[0]))[0]; if (m) m.push(H); } return fuera;
+  }
+  /** Distancia en el plano a un montón de líneas. */
+  function aLineas(L) {
+    const S = []; for (const P of L) for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], ex = b[0] - a[0], ey = b[1] - a[1]; S.push(a[0], a[1], ex, ey, 1 / (ex * ex + ey * ey || 1)); } const s = Float64Array.from(S);
+    return (x, y) => { let m = INF; for (let i = 0; i < s.length; i += 5) { const X = x - s[i], Y = y - s[i + 1], t = lim((X * s[i + 2] + Y * s[i + 3]) * s[i + 4], 0, 1), a = X - s[i + 2] * t, b = Y - s[i + 3] * t, d = a * a + b * b; if (d < m) m = d; } return Math.sqrt(m); };
+  }
+
   /* ───── Las formas ───── */
 
   const v3 = (a, d) => [0, 1, 2].map(i => num(a && a[i], d));
@@ -252,11 +312,12 @@ function crearFormas() {
   const rueda = (n, R, hondo) => { const P = []; for (let i = 0; i < n; i++) for (const [f, r] of [[.02, R - hondo], [.24, R - hondo], [.38, R], [.62, R], [.76, R - hondo]]) { const a = (i + f) / n * TAU; P.push([Math.cos(a) * r, Math.sin(a) * r]); } return P; };
 
   /** Devuelve { d(x, y, z), caja, malla(error), fino } o null si faltan datos. */
-  function forma(p) {
+  function forma(p) { const u = formaLisa(p); return u && conRelieve(p, u); }
+  function formaLisa(p) {
     // cinta con el ancho en x o en y: es la misma pieza con dos ejes cambiados
     if (p.tipo === "tubo" && !p.rz && (p.rx || p.ry)) {
       const e = p.rx ? 0 : 1, cambia = k => { const q = k.slice(); while (q.length < 3) q.push(0); [q[e], q[2]] = [q[2], q[e]]; return q; }, c = Array.isArray(p.centro) ? p.centro : null;
-      const u = forma({ ...p, rx: 0, ry: 0, rz: p.rx || p.ry, puntos: (p.puntos || []).filter(Array.isArray).map(cambia), centro: c && (c.length > 2 ? cambia(c) : e ? c : [c[1], c[0]]) }); if (!u) return null;
+      const u = formaLisa({ ...p, rx: 0, ry: 0, rz: p.rx || p.ry, puntos: (p.puntos || []).filter(Array.isArray).map(cambia), centro: c && (c.length > 2 ? cambia(c) : e ? c : [c[1], c[0]]) }); if (!u) return null;
       return { ...u, d: e ? (x, y, z) => u.d(x, z, y) : (x, y, z) => u.d(z, y, x), caja: [...cambia(u.caja.slice(0, 3)), ...cambia(u.caja.slice(3))], malla: u.malla && (er => { const m = u.malla(er), P = m.pos, T = m.tri; for (let i = 0; i < P.length; i += 3) { const v = P[i + e]; P[i + e] = P[i + 2]; P[i + 2] = v; } for (let i = 0; i < T.length; i += 3) { const v = T[i]; T[i] = T[i + 1]; T[i + 1] = v; } return m; }) };
     }
     switch (p.tipo) {
@@ -406,6 +467,14 @@ function crearFormas() {
         const lx = (caja[0] + caja[3]) / 2, ly = (caja[1] + caja[4]) / 2, base = eng || Array.isArray(p.c) ? [0, 0, 0] : [lx, ly, z0], al2 = [0, 1, 2].map(i => Math.max(Math.abs(caja[i] - base[i]), Math.abs(caja[i + 3] - base[i])));
         return centrada(p, eng || Array.isArray(p.c) ? c : base, al2, (x, y, z) => d(x + base[0], y + base[1], z + base[2]), malla && (er => { const r = malla(er); for (let i = 0; i < r.pos.length; i++) r.pos[i] -= base[i % 3]; return r; }), g);
       }
+      case "texto": {      // letras en relieve, de cara a z: alto de las mayúsculas, grueso del trazo y grosor hacia fuera
+        const c = v3(p.c, 0), alto = Math.max(4, num(p.alto, 60)), r = lim(num(p.grueso, alto * .17) / 2, .6, alto * .2), g = Math.max(.6, num(p.grosor, 8) / 2), T = trazosDe(p.texto, alto - 2 * r, 2 * r), en = T.L.map(P => P.map(v => [v[0], -v[1]])); if (!en.length) return null;
+        const f = aLineas(en), W = T.w / 2 + r, H = T.h / 2 + r + alto * .3, o = Math.min(r, g) * .4;
+        return centrada(p, c, [W, H, g], (x, y, z) => { const a = f(x, y) - r + o, b = Math.abs(z) - g + o; return hip(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - o; }, er => {
+          const pos = [], tri = []; for (const n of new Set(T.de)) for (const P of siluetas(aLineas(en.filter((_, i) => T.de[i] === n)), en.filter((_, i) => T.de[i] === n), r)) { const m = placa(P.map(k => aclararPoli(k, Math.min(er * .6, r * .2))), () => -g, () => g), k = pos.length / 3; pos.push(...m.pos); for (const t of m.tri) tri.push(t + k); }
+          return { pos, tri };
+        }, Math.min(r, g));
+      }
       case "tornillo": {   // cabeza hexagonal con su arandela, de cara a z antes de girar
         const c = v3(p.c, 0), r = Math.max(MIN, num(p.r, 7)), h = Math.max(MIN, num(p.alto, r * .8)) / 2, q = Math.sqrt(3) / 2, W = r * 1.3, a = h * .35;
         return centrada(p, c, [W, W, h], (x, y, z) => {
@@ -437,14 +506,15 @@ function crearFormas() {
     return { d, caja: [...Q.map((v, i) => v - H[i]), ...Q.map((v, i) => v + H[i])], A, t };
   }
 
-  const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], determinante = A => A[0] * (A[4] * A[8] - A[5] * A[7]) - A[1] * (A[3] * A[8] - A[5] * A[6]) + A[2] * (A[3] * A[7] - A[4] * A[6]);
+  const nombres = c => (Array.isArray(c) ? c : [c]).filter(n => typeof n === "string" && n.trim()).map(n => n.trim().toLowerCase()), FINO = /(^|[\s_-])(ojos?|iris|pupilas?|parpados?|párpados?|nariz|labios?|pestañas?|dientes?|colmillos?)(?![a-zñáéíóú])|^brillo/i;
   function leerPartes(plano, tope = 1600) {
     const sal = [];
     for (const [orden, p] of (plano && Array.isArray(plano.partes) ? plano.partes : []).slice(0, 400).entries()) {
       if (!p || typeof p !== "object") continue;
       let una; try { una = forma(p); } catch { una = null; }
       if (!una || !una.caja.every(Number.isFinite)) continue;
-      const base = { nombre: String(p.nombre || p.tipo).slice(0, 40), material: limpiaMaterial(p.material), movil: typeof p.movil === "string" ? p.movil.trim().slice(0, 40) : "", de: sal.length, orden, unico: p.unico === true, fusion: Number.isFinite(p.fusion) ? lim(p.fusion, 0, 80) : null, resta: p.resta === true, dibujo: p.dibujo === true, pintar: p.pintar === true && !!leerColor(p.color), color: leerColor(p.color), detras: p.detras === "igual" ? "igual" : leerColor(p.detras), una, def: p };
+      const base = { nombre: String(p.nombre || p.tipo).slice(0, 40), material: limpiaMaterial(p.material), movil: typeof p.movil === "string" ? p.movil.trim().slice(0, 40) : "", de: sal.length, orden, unico: p.unico === true, fusion: Number.isFinite(p.fusion) ? lim(p.fusion, 0, 80) : null, resta: p.resta === true, con: p.con ? nombres(p.con) : null, detalle: lim(num(p.detalle, FINO.test(p.nombre || "") ? 2.5 : 1), .3, 6), quieta: p.quieta === true, dibujo: p.dibujo === true, pintar: p.pintar === true && !!leerColor(p.color), color: leerColor(p.color), detras: p.detras === "igual" ? "igual" : leerColor(p.detras), una, def: p };
       // copias: en fila o siguiendo un camino, luego alrededor de un eje, y por último los espejos
       let L = [[I3, [0, 0, 0]]];
       const R = p.repite, nr = R ? lim(num(R.n, 1) | 0, 1, 200) : 1, G = p.radial, ng = G ? lim(num(G.n, 1) | 0, 1, 120) : 1;
@@ -452,18 +522,20 @@ function crearFormas() {
         const cam = refinar(R.camino.map(k => v3(k, 0)), R.cerrado === true, 100, 8, 3), C = R.cerrado === true ? [...cam, cam[0]] : cam, largo = [0]; for (let i = 1; i < C.length; i++) largo.push(largo[i - 1] + Math.hypot(...[0, 1, 2].map(e => C[i][e] - C[i - 1][e])));
         L = Array.from({ length: nr }, (_, i) => { const s = largo[C.length - 1] * (R.cerrado === true ? i / nr : nr > 1 ? i / (nr - 1) : 0); let j = 1; while (j < C.length - 1 && largo[j] < s) j++; const f = (s - largo[j - 1]) / (largo[j] - largo[j - 1] || 1), q = [0, 1, 2].map(e => C[j - 1][e] + (C[j][e] - C[j - 1][e]) * f), X = unit([0, 1, 2].map(e => C[j][e] - C[j - 1][e])), Y = unit(cruz(Math.abs(X[2]) < .95 ? [0, 0, 1] : [0, 1, 0], X)), Z = cruz(X, Y); return [[X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]], q]; });
       } else if (nr > 1) L = Array.from({ length: nr }, (_, i) => [I3, [0, 1, 2].map(e => num(R.paso && R.paso[e], 0) * i)]);
+      if (p.pon && Array.isArray(p.pon.A)) L = L.map(([A, t]) => [por(A, p.pon.A), lleva(A, ...p.pon.t).map((x, i) => x + t[i])]);      // girada entera antes de repetirla
       if (ng > 1) {
         const eje = { x: 0, y: 1, z: 2 }[G.eje] ?? 2, [u, v] = [[1, 2], [0, 2], [0, 1]][eje], c = [0, 0, 0], arco = lim(Math.abs(num(G.arco, 360)), 1, 360), va = num(G.arco, 360) < 0 ? -1 : 1; c[u] = num(G.c && G.c[0], 0); c[v] = num(G.c && G.c[1], 0);
         const vueltas = Array.from({ length: ng }, (_, i) => { const w = (arco >= 360 ? i / ng : i / (ng - 1)) * arco * va * Math.PI / 180, A = I3.slice(); A[u * 3 + u] = A[v * 3 + v] = Math.cos(w); A[u * 3 + v] = -Math.sin(w); A[v * 3 + u] = Math.sin(w); return A; });
         L = L.flatMap(([A, t]) => vueltas.map(B => [por(B, A), lleva(B, t[0] - c[0], t[1] - c[1], t[2] - c[2]).map((x, i) => x + c[i])]));
       }
-      const M = p.en && Array.isArray(p.en.A) && Array.isArray(p.en.t) ? p.en : null; if (M) L = L.map(([A, t]) => [por(M.A, A), lleva(M.A, ...t).map((x, i) => x + M.t[i])]);      // un conjunto colocado y girado entero
-      const ex = 2 * num(plano.ejeX, 500), ez = 2 * num(plano.ejeZ, 0), X = p.espejo === true, Z = p.espejoZ === true;
-      const enX = [-1, 0, 0, 0, 1, 0, 0, 0, 1], enZ = [1, 0, 0, 0, 1, 0, 0, 0, -1];
+      const enX = [-1, 0, 0, 0, 1, 0, 0, 0, 1], enZ = [1, 0, 0, 0, 1, 0, 0, 0, -1], S = (Array.isArray(p.en) ? p.en : [p.en]).filter(M => M && Array.isArray(M.A) && Array.isArray(M.t)), dentro = Array.isArray(p.en);
+      if (dentro) { if (p.espejo === true) L = L.flatMap(([A, t]) => [[A, t], [por(enX, A), [-t[0], t[1], t[2]]]]); if (p.espejoZ === true) L = L.flatMap(([A, t]) => [[A, t], [por(enZ, A), [t[0], t[1], -t[2]]]]); }      // escrita dentro de un conjunto: el espejo es el del conjunto
+      if (S.length) L = S.flatMap(M => L.map(([A, t]) => [por(M.A, A), lleva(M.A, ...t).map((x, i) => x + M.t[i])]));      // un conjunto colocado y girado entero, una vez o varias
+      const ex = 2 * num(plano.ejeX, 500), ez = 2 * num(plano.ejeZ, 0), X = p.espejo === true && !dentro, Z = p.espejoZ === true && !dentro;
       for (const [A, t] of L) {
         if (sal.length >= tope) break;
         const pon = (A, t, espejo) => sal.push({ ...base, par: X || Z, espejo, ...copiar(una, A, t), copia: sal.length - base.de });
-        pon(A, t, false);
+        pon(A, t, dentro && determinante(A) < 0);
         if (X) pon(por(enX, A), [ex - t[0], t[1], t[2]], true);
         if (Z) pon(por(enZ, A), [t[0], t[1], ez - t[2]], true);
         if (X && Z) pon(por(enZ, por(enX, A)), [ex - t[0], t[1], ez - t[2]], false);
@@ -480,17 +552,20 @@ function crearFormas() {
       if (Array.isArray(p.puntos)) q.puntos = p.puntos.map(y3); if (Array.isArray(p.agujeros)) q.agujeros = p.agujeros.map(h => Array.isArray(h) && Array.isArray(h[0]) ? h.map(y3) : y3(h));
       if (Array.isArray(p.secciones)) { const j = p.eje === "y" ? 0 : p.eje === "z" ? 2 : 1; q.secciones = p.secciones.map(k => Array.isArray(k) ? k.map((v, i) => i === j ? -num(v, 0) : v) : k); }
       if (Array.isArray(p.perfil)) q.perfil = p.perfil.map(k => Array.isArray(k) ? [-num(k[0], 0), k[1]] : k);
-      if (Array.isArray(p.rot)) q.rot = [-num(p.rot[0], 0), num(p.rot[1], 0), -num(p.rot[2], 0)]; else if (p.rot) q.rot = -num(p.rot, 0); if (p.inclina) q.inclina = -num(p.inclina, 0);
+      const vuelta = A => A.map((v, i) => v * S[i / 3 | 0] * S[i % 3]); if (Array.isArray(p.rot)) q.rot = p.rot.length === 9 ? vuelta(p.rot) : [-num(p.rot[0], 0), num(p.rot[1], 0), -num(p.rot[2], 0)]; else if (p.rot) q.rot = -num(p.rot, 0); if (p.inclina) q.inclina = -num(p.inclina, 0);
       if (p.repite) q.repite = { ...p.repite, ...(p.repite.paso && { paso: y3(p.repite.paso) }), ...(Array.isArray(p.repite.camino) && { camino: p.repite.camino.map(y3) }) };
       if (p.radial) { const e = p.radial.eje || "z", c = Array.isArray(p.radial.c) ? p.radial.c.map(v => num(v, 0)) : [0, 0]; q.radial = { ...p.radial, c: e === "y" ? c : e === "x" ? [-c[0], c[1]] : [c[0], -c[1]], arco: num(p.radial.arco, 360) * (e === "y" ? 1 : -1) }; }
       if (Array.isArray(p.capas)) q.capas = p.capas.map(c => c && (c.eje || "y") === "y" ? { ...c, ...(c.de !== undefined && { de: -num(c.de, 0) }), ...(c.a !== undefined && { a: -num(c.a, 0) }) } : c);
-      if (p.en) q.en = { A: p.en.A.map((v, i) => v * S[i / 3 | 0] * S[i % 3]), t: y3(p.en.t) }; return q;
+      if (Array.isArray(p.capas)) q.capas = q.capas.map(c => c && (Array.isArray(c.puntos) || Array.isArray(c.c)) && (c.eje || "z") !== "y" ? { ...c, ...(Array.isArray(c.puntos) && { puntos: c.puntos.map(y3) }), ...(Array.isArray(c.c) && { c: y3(c.c) }) } : c);      // los dibujos se escriben mirando la cara de frente
+      if (p.esparce) { const e = p.esparce; q.esparce = { ...e, ...(Array.isArray(e.lado) && { lado: y3(e.lado) }), ...(Array.isArray(e.hacia) && { hacia: y3(e.hacia) }), ...(Array.isArray(e.zona) && e.zona.length === 6 && { zona: [e.zona[0], -num(e.zona[4], 1e4), e.zona[2], e.zona[3], -num(e.zona[1], -1e4), e.zona[5]] }) }; }
+      if (p.pon) q.pon = { A: vuelta(p.pon.A), t: y3(p.pon.t) };
+      if (p.en) q.en = Array.isArray(p.en) ? p.en.map(M => ({ A: vuelta(M.A), t: y3(M.t) })) : { A: vuelta(p.en.A), t: y3(p.en.t) }; return q;
     });
     const moviles = plano.moviles && Object.fromEntries(Object.entries(plano.moviles).map(([n, m]) => [n, m && Array.isArray(m.pivote) ? { ...m, pivote: y3(m.pivote) } : m]));
     return { ...plano, partes, ...(moviles && { moviles }), ...(plano.esqueleto && { esqueleto: Object.fromEntries(Object.entries(plano.esqueleto).map(([n, p]) => [n, y3(p)])) }) };
   }
   /** Agranda o encoge un plano entero: todo lo que es una longitud. */
-  const SIN_MEDIDA = new Set(["rot", "n", "dientes", "vueltas", "cuadrado", "abombado", "aplasta", "inclina", "arco", "cantidad", "ancho", "borde", "fuerza", "rug", "metal", "giro", "A", "alto_cm"]);
+  const SIN_MEDIDA = new Set(["rot", "n", "dientes", "vueltas", "cuadrado", "abombado", "aplasta", "inclina", "arco", "cantidad", "ancho", "borde", "fuerza", "rug", "metal", "giro", "A", "alto_cm", "semilla", "varia", "abre", "lado", "hacia", "detalle"]);
   function escalar(plano, k) {
     const va = v => typeof v === "number" ? v * k : Array.isArray(v) ? v.map(va) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, SIN_MEDIDA.has(n) ? x : va(x)])) : v;
     return { ...plano, partes: va(plano.partes), ...(plano.moviles && { moviles: va(plano.moviles) }), ...(plano.esqueleto && { esqueleto: va(plano.esqueleto) }), ...(plano.ejeX !== undefined && { ejeX: plano.ejeX * k }), ...(plano.ejeZ !== undefined && { ejeZ: plano.ejeZ * k }) };
@@ -506,6 +581,6 @@ function crearFormas() {
     return { pos, tri };
   }
 
-  return { forma, leerPartes, darVuelta, escalar, mallaDe, soldar, matriz, lleva, por, refinar, contorno, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
+  return { ruido, trazosDe, aLineas, contorno, forma, leerPartes, darVuelta, escalar, mallaDe, soldar, matriz, lleva, por, refinar, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
 }
 if (typeof module !== "undefined") module.exports = crearFormas;

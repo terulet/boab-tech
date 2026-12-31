@@ -13,10 +13,10 @@ function crearEsqueleto() {
   /* ───── Huesos ───── */
 
   /** De las articulaciones a la lista de huesos { nombre, rol, lado, padre, pos, fin, tramos }. null si no llega para un esqueleto. */
-  function huesos(J) {
+  function huesos(J, suelo) {
     const v = n => Array.isArray(J[n]) && J[n].length === 3 && J[n].every(Number.isFinite) ? J[n] : null; let cadera = v("cadera"), cuello = v("cuello"), cabeza = v("cabeza"), pecho = v("pecho"), alto = v("coronilla");
     cabeza ||= cuello && alto && entre(cuello, alto, .25); cuello ||= cabeza && pecho && entre(pecho, cabeza, .8); if (!cadera || !cuello || !cabeza) return null; pecho ||= entre(cadera, cuello, .55); alto ||= mas(cabeza, menos(cabeza, cuello), 2);
-    const lados = ["D", "I"].map(s => { const q = n => v(n + s), r = { hombro: q("hombro"), codo: q("codo"), muneca: q("muneca"), mano: q("mano"), ingle: q("ingle"), rodilla: q("rodilla"), tobillo: q("tobillo"), punta: q("punta") }; if (r.codo && r.muneca && !r.mano) r.mano = mas(r.muneca, menos(r.muneca, r.codo), .35); return r; });
+    const talla0 = largo(menos(alto, cadera)); const lados = ["D", "I"].map(s => { const q = n => v(n + s), r = { hombro: q("hombro"), codo: q("codo"), muneca: q("muneca"), mano: q("mano"), ingle: q("ingle"), rodilla: q("rodilla"), tobillo: q("tobillo"), punta: q("punta") }; if (r.codo && r.muneca && !r.mano) r.mano = mas(r.muneca, menos(r.muneca, r.codo), .35); return r; });
     const brazos = lados.some(l => l.hombro && l.codo && l.muneca), piernas = lados.some(l => l.ingle && l.rodilla && l.tobillo); if (!brazos && !piernas) return null;
     // hacia dónde mira: en las patas, hacia la cabeza; de pie, hacia las puntas de los pies
     const tronco = menos(cuello, cadera), cuatro = brazos && piernas && Math.hypot(tronco[0], tronco[2]) > Math.abs(tronco[1]) * 1.2; let F = [0, 0, 0]; if (cuatro) F = [tronco[0], 0, tronco[2]]; else for (const l of lados) if (l.tobillo && l.punta) F = mas(F, [l.punta[0] - l.tobillo[0], 0, l.punta[2] - l.tobillo[2]]);
@@ -29,6 +29,7 @@ function crearEsqueleto() {
       if (l.ingle && l.rodilla && l.tobillo) { const a = pon(s + "UpperLeg", "muslo", i, raiz, l.ingle, l.rodilla), b = pon(s + "LowerLeg", "pierna", i, a, l.rodilla, l.tobillo); pon(s + "Foot", "pie", i, b, l.tobillo, l.punta || mas(l.tobillo, F, largo(menos(l.tobillo, l.rodilla)) * .35)); }
     });
     let p = raiz; const cola = ["cola1", "cola2", "cola3", "cola4"].map(v).filter(Boolean); cola.forEach((c, i) => { if (i + 1 < cola.length || !i) p = pon("Tail" + (i + 1), "cola", i, p, c, cola[i + 1] || mas(c, menos(c, cadera), .8)); });
+    if (suelo) pon("Root", "raiz", -1, -1, [cadera[0], 0, cadera[2]], [cadera[0], talla0 * .1, cadera[2]]);      // para lo que no se mueve con él: una peana, el terreno
     H.frente = F; H.izquierda = L; H.cuatro = cuatro; return H;
   }
 
@@ -46,23 +47,29 @@ function crearEsqueleto() {
     // qué pieza manda en cada punto: la que tiene su superficie más cerca
     for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let m = 1e9, k = 0; for (let j = 0; j < piezas.length; j++) { if (lejos(cajas[j], x, y, z) > m) continue; const d = Math.abs(piezas[j].d(x, y, z)); if (d < m) { m = d; k = j; } } de[i] = k; }
     // cuánto de cada hueso lleva dentro cada pieza: manda en ella si ninguna otra lo lleva mucho mejor
-    const lleno = piezas.map(p => H.map(h => { let s = 0, t = 0; for (const [a, c] of h.tramos) { const l = largo(menos(c, a)) || 1e-3; for (let i = 0; i < 12; i++) { t += l; const r = entre(a, c, (i + .5) / 12); if (lejos(p.caja, ...r) < 1 && p.d(...r) < 1) s += l; } } return s / t; }));
-    H.forEach((h, b) => { if (Math.max(...lleno.map(l => l[b])) > .15) return; let m = talla * .12, k = -1; piezas.forEach((p, j) => { let s = 0; for (let i = 0; i < 6; i++) s += Math.max(0, p.d(...entre(h.pos, h.fin, (i + .5) / 6))) / 6; if (s < m) { m = s; k = j; } }); if (k >= 0) lleno[k][b] = 1; });
-    const tope = H.map((_, b) => Math.max(...lleno.map(l => l[b]))), dentro = lleno.map(l => H.map((_, b) => b).filter(b => l[b] > .1 && l[b] >= tope[b] * .6));
+    const vivos = H.map((h, b) => b).filter(b => H[b].rol !== "raiz"), raiz = H.findIndex(h => h.rol === "raiz");
+    const lleno = piezas.map(p => H.map((h, b) => { if (p.quieta || b === raiz) return 0; let s = 0, t = 0; for (const [a, c] of h.tramos) { const l = largo(menos(c, a)) || 1e-3; for (let i = 0; i < 12; i++) { t += l; const r = entre(a, c, (i + .5) / 12); if (lejos(p.caja, ...r) < 1 && p.d(...r) < 1) s += l; } } return s / t; }));
+    for (const b of vivos) { const h = H[b]; if (Math.max(...lleno.map(l => l[b])) > .15) continue; let m = talla * .12, k = -1; piezas.forEach((p, j) => { if (p.quieta) return; let s = 0; for (let i = 0; i < 6; i++) s += Math.max(0, p.d(...entre(h.pos, h.fin, (i + .5) / 6))) / 6; if (s < m) { m = s; k = j; } }); if (k >= 0) lleno[k][b] = 1; }
+    const tope = H.map((_, b) => Math.max(...lleno.map(l => l[b]))), dentro = lleno.map(l => vivos.filter(b => l[b] > .1 && l[b] >= tope[b] * .6));
     const pesos = (x, y, z, L) => { const r = L.map(b => 1 / (aHueso(H[b], x, y, z) + talla * .006) ** 5), s = r.reduce((a, b) => a + b, 0); return r.map(v => v / s); };
-    const cuerpo = piezas.map((_, j) => j).filter(j => dentro[j].length), porPieza = piezas.map(() => []); for (let i = 0; i < n; i++) porPieza[de[i]].push(i);
-    const bulto = piezas.map(p => (p.caja[3] - p.caja[0]) * (p.caja[4] - p.caja[1]) * (p.caja[5] - p.caja[2]));
-    piezas.forEach((p, j) => {
-      const V = porPieza[j]; if (!V.length) return; const reparte = L => { for (const i of V) { const w = pesos(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], L); L.forEach((b, q) => { W[i * nh + b] = w[q]; }); } };
-      if (dentro[j].length) return reparte(dentro[j]);
-      // sin hueso propio: ¿va pegada a otra (un cinturón, un botón, un ojo) o solo la toca (una espada, una mochila)?
-      const S = V.filter((_, q) => q % Math.max(1, V.length / 160 | 0) === 0).map(i => { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let m = 1e9, k = -1; for (const c of cuerpo) { if (lejos(cajas[c], x, y, z) > m) continue; const d = piezas[c].d(x, y, z); if (d < m) { m = d; k = c; } } return [m, i, k]; }).filter(r => r[2] >= 0).sort((a, b) => a[0] - b[0]);
-      const votos = new Map(); for (const [d, , k] of S) if (d < talla * .035) votos.set(k, (votos.get(k) || 0) + 1); const [amo, cuantos] = [...votos].sort((a, b) => b[1] - a[1])[0] || [-1, 0];
-      if (cuantos > S.length * .6 && bulto[amo] > bulto[j] * .6) return reparte(dentro[amo]);
-      const w = new Float32Array(nh); if (!S.length) { let m = 1e9, k = 0; H.forEach((h, b) => { let s = 0; for (let q = 0; q < V.length; q += Math.max(1, V.length / 40 | 0)) s += aHueso(h, P[V[q] * 3], P[V[q] * 3 + 1], P[V[q] * 3 + 2]); if (s < m) { m = s; k = b; } }); w[k] = 1; }
-      else for (const [, i, k] of S.slice(0, Math.max(3, Math.ceil(S.length * .12)))) pesos(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], dentro[k]).forEach((v, q) => { w[dentro[k][q]] += v; });
-      const s = w.reduce((a, b) => a + b, 0); for (const i of V) for (let b = 0; b < nh; b++) W[i * nh + b] = w[b] / s;
-    });
+    const porPieza = piezas.map(() => []); for (let i = 0; i < n; i++) porPieza[de[i]].push(i); const bulto = piezas.map(p => (p.caja[3] - p.caja[0]) * (p.caja[4] - p.caja[1]) * (p.caja[5] - p.caja[2])), hecha = new Uint8Array(piezas.length);
+    /** Lo que pesa cada hueso en un punto de una pieza ya resuelta. */
+    const enPieza = (k, x, y, z) => { const w = new Float32Array(nh); if (dentro[k].length) { pesos(x, y, z, dentro[k]).forEach((v, q) => { w[dentro[k][q]] = v; }); return w; } const V = porPieza[k]; let m = 1e18, c = V[0]; for (let q = 0, s = Math.max(1, V.length / 700 | 0); q < V.length; q += s) { const i = V[q], d = (P[i * 3] - x) ** 2 + (P[i * 3 + 1] - y) ** 2 + (P[i * 3 + 2] - z) ** 2; if (d < m) { m = d; c = i; } } for (let b = 0; b < nh; b++) w[b] = W[c * nh + b]; return w; };
+    const cerca = talla * .035, resolver = (j, fondo) => {
+      if (hecha[j]) return; hecha[j] = 1; const V = porPieza[j]; if (!V.length) return; const todas = w => { for (const i of V) W.set(w, i * nh); };
+      if (piezas[j].quieta && raiz >= 0) { const w = new Float32Array(nh); w[raiz] = 1; return todas(w); }
+      if (dentro[j].length) { for (const i of V) W.set(enPieza(j, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i * nh); return; }
+      // sin hueso propio: cuelga de la pieza que más toca, que puede ser otra sin hueso (el botón de una capa, la joya de un cinturón)
+      const S = V.filter((_, q) => q % Math.max(1, V.length / 140 | 0) === 0).map(i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]), toca = new Map(); let mejor = [1e9, -1];
+      piezas.forEach((p, k) => { if (k === j || !porPieza[k].length || p.quieta || !(dentro[k].length || bulto[k] > bulto[j] * 1.4)) return; const A = cajas[k], B = cajas[j]; if (mejor[1] >= 0 && (A[0] - cerca > B[3] || B[0] - cerca > A[3] || A[1] - cerca > B[4] || B[1] - cerca > A[4] || A[2] - cerca > B[5] || B[2] - cerca > A[5])) return; let c = 0, s = 0; for (const q of S) { if (lejos(cajas[k], ...q) > cerca) continue; const d = Math.max(0, p.d(...q)); if (d < cerca) { c++; s += 1 - d / cerca; } if (d < mejor[0]) mejor = [d, k]; } if (c) toca.set(k, s); });
+      let amo = [...toca].sort((a, b) => b[1] - a[1])[0]?.[0] ?? mejor[1]; if (amo < 0) { let m = 1e9; piezas.forEach((p, k) => { if (k === j || !dentro[k].length || !porPieza[k].length) return; let s = 0; for (const q of S) s += Math.max(0, p.d(...q)); if (s < m) { m = s; amo = k; } }); } if (amo < 0) { const w = new Float32Array(nh); w[0] = 1; return todas(w); }
+      resolver(amo, fondo + 1); const f = piezas[amo].d, D = S.map(q => [Math.max(0, f(...q)), q]).sort((a, b) => a[0] - b[0]), juntos = D.filter(d => d[0] < cerca);
+      // muy pegada (un cinturón, una manga): cada punto sigue al de debajo. Si no (una espada, una capa), va rígida desde donde se sujeta
+      if (juntos.length > S.length * .6 && bulto[amo] > bulto[j] * .5) { for (const i of V) W.set(enPieza(amo, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i * nh); return; }
+      let K = (juntos.length > 2 ? juntos : D.slice(0, Math.max(3, Math.ceil(S.length * .12)))).map(d => d[1]); const y0 = piezas[j].caja[1], alto = piezas[j].caja[4] - y0, arriba = Math.max(...K.map(q => q[1])); if (alto > talla * .2 && arriba > y0 + alto * .7) K = K.filter(q => q[1] > arriba - alto * .18);      // lo que cuelga se sujeta por arriba
+      const w = new Float32Array(nh); for (const q of K) enPieza(amo, ...q).forEach((v, b) => { w[b] += v; }); const m = Math.max(...w); let s = 0; for (let b = 0; b < nh; b++) { if (w[b] < m * .3) w[b] = 0; s += w[b]; } for (let b = 0; b < nh; b++) w[b] /= s; todas(w);
+    };
+    piezas.forEach((_, j) => resolver(j, 0));
     // donde dos piezas se funden, el paso de un hueso a otro se suaviza por la superficie
     const llave = new Map(), id = new Int32Array(n), una = []; for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 20)},${Math.round(P[i * 3 + 1] * 20)},${Math.round(P[i * 3 + 2] * 20)}`; let q = llave.get(k); if (q === undefined) { llave.set(k, q = una.length); una.push(i); } id[i] = q; }
     const m = una.length, aristas = new Set(); for (let t = 0; t < T.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[T[t + e]], b = id[T[t + (e + 1) % 3]]; if (a !== b) aristas.add(a < b ? a * 4194304 + b : b * 4194304 + a); }
@@ -135,7 +142,7 @@ function crearEsqueleto() {
   function matrices(H, r) {
     const G = [], M = new Float32Array(H.length * 16);
     H.forEach((h, i) => {
-      const p = h.padre < 0 ? null : G[h.padre], q = p ? junta(p.q, r.q[i]) : r.q[i], s = p ? mas(p.s, lleva(p.q, menos(h.pos, H[h.padre].pos))) : mas(h.pos, r.y); G.push({ q, s });
+      const p = h.padre < 0 ? null : G[h.padre], q = p ? junta(p.q, r.q[i]) : r.q[i], s = p ? mas(p.s, lleva(p.q, menos(h.pos, H[h.padre].pos))) : i ? h.pos : mas(h.pos, r.y); G.push({ q, s });
       const [x, y, z, w] = q, R = [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)], c = h.pos;
       M.set([R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, s[0] - R[0] * c[0] - R[3] * c[1] - R[6] * c[2], s[1] - R[1] * c[0] - R[4] * c[1] - R[7] * c[2], s[2] - R[2] * c[0] - R[5] * c[1] - R[8] * c[2], 1], i * 16);
     });

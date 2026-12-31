@@ -6,15 +6,44 @@
  */
 function crearTaller(F) {
   "use strict";
-  const TIPOS = new Set(["elipsoide", "esfera", "caja", "cilindro", "capsula", "tubo", "cuerpo", "torno", "silueta", "toro", "aro", "muelle", "engranaje", "tornillo"]);
-  const num = F.num, v3 = a => [0, 1, 2].map(i => num(a && a[i], 0));
+  const TIPOS = new Set(["elipsoide", "esfera", "caja", "cilindro", "capsula", "tubo", "cuerpo", "torno", "silueta", "toro", "aro", "muelle", "engranaje", "tornillo", "texto"]);
+  const num = F.num, v3 = a => [0, 1, 2].map(i => num(a && a[i], 0)), I = [1, 0, 0, 0, 1, 0, 0, 0, 1], quieto = A => A.every((x, i) => Math.abs(x - I[i]) < 1e-9);
+  const POR_PUNTOS = new Set(["tubo", "cuerpo", "capsula", "muelle", "silueta", "torno"]);
+
+  /** Giros exactamente como object.rotation.set(rx, ry, rz) de three.js, en grados. */
+  function giro(r) {
+    if (r === undefined || r === null) return I; const [a, b, c] = (Array.isArray(r) ? r : [0, 0, r]).map(g => num(g, 0) * Math.PI / 180), sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b), sc = Math.sin(c), cc = Math.cos(c);
+    return F.por([1, 0, 0, 0, ca, -sa, 0, sa, ca], F.por([cb, 0, sb, 0, 1, 0, -sb, 0, cb], [cc, -sc, 0, sc, cc, 0, 0, 0, 1]));
+  }
+  const junta = (P, Q) => ({ A: F.por(P.A, Q.A), t: F.lleva(P.A, ...Q.t).map((x, i) => x + P.t[i]) });
+  /** Las copias de un conjunto entero: en fila, alrededor de un eje y en espejo, en los ejes de donde está escrito. */
+  function copiasDe(o, base, k) {
+    let L = [base]; const R = o.repite, G = o.radial;
+    if (R && num(R.n, 1) > 1) { const n = F.lim(num(R.n, 1) | 0, 1, 60), d = v3(R.paso).map(x => x * k); L = L.flatMap(q => Array.from({ length: n }, (_, i) => ({ A: q.A, t: q.t.map((x, e) => x + d[e] * i) }))); }
+    if (G && num(G.n, 1) > 1) {
+      const n = F.lim(num(G.n, 1) | 0, 1, 60), e = { x: 0, y: 1, z: 2 }[G.eje] ?? 1, arco = num(G.arco, 360), c = [0, 0, 0], [u, v] = [[1, 2], [0, 2], [0, 1]][e]; c[u] = num(G.c && G.c[0], 0) * k; c[v] = num(G.c && G.c[1], 0) * k;
+      L = L.flatMap(q => Array.from({ length: n }, (_, i) => { const g = [0, 0, 0]; g[e] = (Math.abs(arco) >= 360 ? i / n : i / (n - 1)) * arco; const B = giro(g); return { A: F.por(B, q.A), t: F.lleva(B, ...q.t.map((x, j) => x - c[j])).map((x, j) => x + c[j]) }; }));
+    }
+    for (const [si, e] of [[o.espejo, 0], [o.espejoZ, 2]]) if (si === true) L = L.flatMap(q => [q, { A: q.A.map((x, i) => (i / 3 | 0) === e ? -x : x), t: q.t.map((x, i) => i === e ? -x : x) }]);
+    return L;
+  }
+  /**
+   * El giro propio de una pieza se guarda aparte: así se puede repetir ya girada y sus capas de color giran con ella.
+   * Lo que se describe con puntos o con un perfil va alrededor de «c», si la da; lo demás gira alrededor de su centro.
+   */
+  function colocar(p) {
+    const R = giro(p.rot), gira = !quieto(R), q = { ...p }, c = Array.isArray(p.c) ? v3(p.c) : null; delete q.rot;
+    if (POR_PUNTOS.has(p.tipo) && c) { delete q.c; if (p.tipo === "torno") q.c = [0, 0, 0]; if (gira || c.some(Boolean)) q.pon = { A: R, t: c }; return q; } if (!gira) return q;
+    let C = c; if (!C) { const u = F.forma(q); if (!u) return q; C = [0, 1, 2].map(i => (u.caja[i] + u.caja[i + 3]) / 2); } const w = F.lleva(R, ...C); q.pon = { A: R, t: C.map((x, i) => x - w[i]) }; return q;
+  }
+  const SE_FUNDE = /^(piel|pelo|carne|cera|lana)$/;
 
   /**
    * correr: la función escrita por la IA. valores: lo elegido en los controles.
    * Devuelve { plano, medidas, avisos }; el plano ya va en los ejes del motor.
    */
   function ejecutar(correr, valores = {}) {
-    const partes = [], medidas = [], avisos = [], moviles = {}, pila = [{ A: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0], movil: "" }]; let esqueletoDe = null, datos = {}, semilla = 20260101;
+    const partes = [], medidas = [], avisos = [], moviles = {}, pila = [{ L: [{ A: I, t: [0, 0, 0] }], k: 1, movil: "" }]; let esqueletoDe = null, datos = {}, semilla = 20260101;
     const taller = {
       /** Un control deslizante para la persona. Devuelve su valor. */
       medida(nombre, inicial, min, max, paso) {
@@ -26,19 +55,21 @@ function crearTaller(F) {
       pieza(p) {
         if (!p || typeof p !== "object") throw new Error("pieza() necesita un objeto con sus datos.");
         if (!TIPOS.has(p.tipo)) throw new Error(`La pieza «${p.nombre || "sin nombre"}» tiene tipo "${p.tipo}", que no existe. Tipos: ${[...TIPOS].join(", ")}.`);
-        if (partes.length >= 400) throw new Error("Hay más de 400 piezas. Usa repite y radial para lo que se repite, o quita las que no se ven.");
-        if (p.rot) p = { ...p, rot: Array.isArray(p.rot) ? [-num(p.rot[0], 0), num(p.rot[1], 0), num(p.rot[2], 0)] : num(p.rot, 0) };
-        const e = pila[pila.length - 1], quieta = e.A.every((x, i) => Math.abs(x - (i % 4 ? 0 : 1)) < 1e-9) && !e.t.some(Boolean), q = { ...p, ...(Array.isArray(p.desde) ? { desde: F.lleva(e.A, ...v3(p.desde)).map((x, i) => x + e.t[i]) } : !quieta && { en: { A: e.A, t: e.t } }), ...(e.movil && !p.movil && { movil: e.movil }) };
-        partes.push(q); return q;
+        const e = pila[pila.length - 1]; let q = e.k === 1 ? p : F.escalar({ partes: [p] }, e.k).partes[0]; const cae = Array.isArray(p.desde), suelta = cae || (p.esparce && typeof p.esparce === "object");
+        q = colocar(q); if (p.fusion === undefined && !SE_FUNDE.test(F.limpiaMaterial(p.material))) q.fusion = 0; if (suelta && !cae && p.fusion === undefined) q.fusion = 0; if (e.movil && !p.movil) q.movil = e.movil; if (e.quieta && p.quieta === undefined) q.quieta = true;
+        const pone = q => { if (partes.length >= 400) throw new Error("Hay más de 400 piezas, contando las de los bucles. Usa repite, radial, espejo o esparce para lo que se repite, o quita las que no se ven."); partes.push(q); };
+        if (cae) for (const M of e.L) pone({ ...q, desde: F.lleva(M.A, ...v3(q.desde)).map((x, i) => x + M.t[i]) });
+        else pone(suelta || (e.L.length === 1 && quieto(e.L[0].A) && !e.L[0].t.some(Boolean)) ? q : { ...q, en: e.L });
+        return q;
       },
-      /** Un conjunto colocado y girado entero: dentro, las piezas se escriben alrededor de su propio origen. */
+      /** Un conjunto colocado, girado, agrandado y repetido entero: dentro, las piezas se escriben alrededor de su propio origen. */
       grupo(o, f) {
-        if (typeof o === "function") { f = o; o = {}; } if (typeof f !== "function") throw new Error("grupo() necesita una función con sus piezas.");
-        const e = pila[pila.length - 1], B = giro(o.rot), t = v3(o.c || o.en); pila.push({ A: F.por(e.A, B), t: F.lleva(e.A, ...t).map((x, i) => x + e.t[i]), movil: o.movil || e.movil });
+        if (typeof o === "function") { f = o; o = {}; } if (typeof f !== "function") throw new Error("grupo() necesita una función con sus piezas."); o = o || {};
+        const e = pila[pila.length - 1], k = e.k * F.lim(num(o.escala, 1), .01, 100), C = copiasDe(o, { A: giro(o.rot), t: v3(o.c || o.en).map(x => x * e.k) }, e.k), L = e.L.flatMap(P => C.map(Q => junta(P, Q))).slice(0, 400); pila.push({ L, k, movil: o.movil || e.movil, quieta: o.quieta === true || e.quieta });
         try { return f(); } finally { pila.pop(); }
       },
-      movil(nombre, o = {}) { const e = pila[pila.length - 1]; moviles[String(nombre)] = { ...o, ...(Array.isArray(o.pivote) && { pivote: F.lleva(e.A, ...v3(o.pivote)).map((x, i) => x + e.t[i]) }) }; },
-      esqueleto(o) { esqueletoDe = o && typeof o === "object" ? o : null; },
+      movil(nombre, o = {}) { const e = pila[pila.length - 1], P = e.L[0]; moviles[String(nombre)] = { ...o, ...(Array.isArray(o.pivote) && { pivote: F.lleva(P.A, ...v3(o.pivote).map(x => x * e.k)).map((x, i) => x + P.t[i]) }) }; },
+      esqueleto(o) { const e = pila[pila.length - 1], P = e.L[0]; esqueletoDe = o && typeof o === "object" ? Object.fromEntries(Object.entries(o).filter(([, p]) => Array.isArray(p)).map(([n, p]) => [n, F.lleva(P.A, ...v3(p).map(x => x * e.k)).map((x, i) => x + P.t[i])])) : null; },
       modelo(o) { if (o && typeof o === "object") datos = { ...datos, ...o }; },
       /** Azar que siempre sale igual, para piedras, hojas y manchas. */
       azar(a = 0, b = 1) { semilla = semilla + 0x6D2B79F5 | 0; let t = Math.imul(semilla ^ semilla >>> 15, 1 | semilla); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return a + ((t ^ t >>> 14) >>> 0) / 4294967296 * (b - a); }
@@ -46,17 +77,16 @@ function crearTaller(F) {
     const vuelve = correr(taller); if (vuelve && typeof vuelve === "object" && !Array.isArray(vuelve) && !vuelve.tipo) datos = { ...datos, ...vuelve };
     if (!partes.some(p => !p.resta)) throw new Error("El código no crea ninguna pieza: usa pieza({ ... }).");
     let plano = { simetria: "no", ejeX: 0, ejeZ: 0, partes, moviles }; if (typeof datos.nombre === "string") plano.nombre = datos.nombre.slice(0, 60); if (num(datos.alto, 0) > 0) plano.alto_cm = num(datos.alto, 0); if (["x", "z", "no"].includes(datos.simetria)) plano.simetria = datos.simetria;
-    if (esqueletoDe) { plano.esqueleto = Object.fromEntries(Object.entries(esqueletoDe).filter(([, p]) => Array.isArray(p)).map(([n, p]) => [n, v3(p)])); if (plano.simetria === "no") plano.simetria = Object.keys(plano.esqueleto).some(n => /[DI]$/.test(n) && Math.abs(plano.esqueleto[n][2]) > Math.abs(plano.esqueleto[n][0]) * 3) ? "z" : "x"; }
+    if (esqueletoDe) { const J = plano.esqueleto = esqueletoDe, solo = Object.keys(J).filter(n => /D$/.test(n) && !J[n.slice(0, -1) + "I"]); if (plano.simetria === "no" && solo.length) plano.simetria = solo.some(n => Math.abs(J[n][2]) > Math.abs(J[n][0]) * 3) ? "z" : "x"; }
     // qué piezas no han salido, y todo a una escala con la que el motor trabaja cómodo
-    const L = F.leerPartes(plano), salen = new Set(L.map(p => p.orden)), mal = partes.filter((_, i) => !salen.has(i)); if (mal.length) avisos.push("No han salido por faltarles datos o tener números no válidos: " + mal.slice(0, 12).map(p => `«${p.nombre || p.tipo}» (${p.tipo})`).join(", "));
+    const L = F.leerPartes(plano), salen = new Set(L.map(p => p.orden)), mal = partes.filter((p, i) => !salen.has(i)); if (mal.length) avisos.push("No han salido por faltarles datos o tener números no válidos: " + mal.slice(0, 12).map(p => `«${p.nombre || p.tipo}» (${p.tipo})`).join(", "));
     if (!L.some(p => !p.resta)) throw new Error("Ninguna pieza es válida. " + avisos.join(" "));
-    const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const p of L) if (!p.resta) for (let e = 0; e < 3; e++) { a[e] = Math.min(a[e], p.caja[e]); b[e] = Math.max(b[e], p.caja[e + 3]); } const lado = Math.max(...b.map((x, e) => x - a[e]));
-    if (lado < 550 || lado > 1700) plano = F.escalar(plano, 1000 / lado);
+    const nombres = new Set(partes.map(p => String(p.nombre || "").trim().toLowerCase())), perdidas = partes.flatMap(p => [...(Array.isArray(p.con) ? p.con : p.con ? [p.con] : []), p.sobre, p.esparce && p.esparce.sobre].filter(n => typeof n === "string" && !nombres.has(n.trim().toLowerCase())).map(n => `«${p.nombre || p.tipo}» busca la pieza «${n}», que no existe`)); if (perdidas.length) avisos.push([...new Set(perdidas)].slice(0, 8).join("; "));
+    const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const p of L) if (!p.resta && !p.def.desde && !p.def.esparce) for (let e = 0; e < 3; e++) { a[e] = Math.min(a[e], p.caja[e]); b[e] = Math.max(b[e], p.caja[e + 3]); } const lado = Math.max(...b.map((x, e) => x - a[e]));
+    if (lado > 0 && (lado < 550 || lado > 1700)) plano = F.escalar(plano, 1000 / lado);
     return { plano: F.darVuelta(plano), medidas, avisos };
   }
-  /** Los giros van como en three.js: rx lleva lo de arriba hacia delante, ry el frente hacia la derecha, rz lo de la derecha hacia arriba. */
-  const giro = r => F.matriz(Array.isArray(r) ? [-num(r[0], 0), num(r[1], 0), num(r[2], 0)] : r) || [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-  return { ejecutar };
+  return { ejecutar, giro };
 }
 if (typeof module !== "undefined") module.exports = crearTaller;
