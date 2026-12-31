@@ -11,7 +11,7 @@
  *
  * Va todo dentro de una función para poder convertirla en texto y arrancarla en un Worker.
  */
-function crearMotor(F, A, E) {
+function crearMotor(F, A, E, S) {
   "use strict";
   const INF = 1e20;
   let MINIMO = 4;      // grosor mínimo de una parte, para que la malla no la pierda
@@ -1336,9 +1336,16 @@ function crearMotor(F, A, E) {
     if (plano.simetria !== "no") for (const n of Object.keys(s)) { const o = n.endsWith("D") ? n.slice(0, -1) + "I" : n.endsWith("I") ? n.slice(0, -1) + "D" : null; if (o && !s[o]) { const q = s[n].slice(); q[eje] = 2 * c - q[eje]; s[o] = q; } }
     for (const n in s) s[n] = [...lleva(...s[n])]; return Object.keys(s).length > 5 ? s : null;
   }
+  /** ¿Toca cada arista a dos triángulos justos, mirando solo dónde están los puntos, como hace un programa de impresión? */
+  function limpia({ pos, tri }) {
+    const V = new Map(), P = Int32Array.from({ length: pos.length / 3 }, (_, i) => { const k = [0, 1, 2].map(e => Math.fround(pos[i * 3 + e] * .1)).join(); let n = V.get(k); if (n === undefined) V.set(k, n = V.size); return n; }), E = new Map();
+    for (let t = 0; t < tri.length; t += 3) for (let e = 0; e < 3; e++) { const a = P[tri[t + e]], b = P[tri[t + (e + 1) % 3]]; if (a === b) return false; const k = a < b ? a * 67108864 + b : b * 67108864 + a; E.set(k, (E.get(k) || 0) + 1); } for (const n of E.values()) if (n !== 2) return false; return true;
+  }
   /** Una sola malla cerrada con todo unido, para imprimir. */
-  function unirTodo(partes) {
-    const ids = partes.map((_, i) => i), h = Math.max(3.6, A.pasoDe(partes, ids, 2)), m = A.sinMigas(A.contornear(partes, ids, h, A.pasosDe(partes, ids, h, 260000)), .0004), s = A.separar(A.simplificar(m, .3)), pos = s.pos, tri = s.tri;
+  function unirTodo(partes, tosca) {
+    const ids = partes.map((_, i) => i), h = Math.max(3.6, A.pasoDe(partes, ids, 2)), m = A.sinMigas(A.contornear(partes, ids, h, A.pasosDe(partes, ids, h, 260000)), .0004); let s;
+    // al simplificar, dos partes pueden acabar tocándose por una arista: entonces se simplifica un poco menos
+    for (const e of tosca ? [5, 4, 3, 2, 1, .3] : [.3, .2, .1]) { s = A.separar(A.simplificar({ pos: m.pos.slice(), tri: m.tri.slice() }, e)); if (limpia(s)) break; } const { pos, tri } = s;
     for (let i = 1; i < pos.length; i += 3) pos[i] *= -1; for (let i = 0; i < tri.length; i += 3) { const a = tri[i]; tri[i] = tri[i + 1]; tri[i + 1] = a; }
     return { pos, tri, cerrado: cerrada(tri) };
   }
@@ -1378,12 +1385,20 @@ function crearMotor(F, A, E) {
     }
     const junta = hecho ? { mueve: new Map(), sueltas: [] } : arrimar(partes); if (junta.mueve.size) { plano = moverPlano(plano, (x, y, z, i) => junta.mueve.get(i) || [0, 0, 0], eje, plano0); partes = F.leerPartes(plano); }
     let sinSitio = []; if (conPegadas) { const r = pegar({ ...plano, partes: plano.partes.map((p, i) => p || conPegadas[i]) }, partes, vistas, recto); plano = r.plano; sinSitio = r.fallos; partes = F.leerPartes(plano); }
-    const grupos = gruposDe(partes), s = A.acabar({ partes, grupos, vistas, bilineal, eje, plano0, triangulos: o.triangulos, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, fiel: recto, holgura: plano.esqueleto ? 40 : 0, calidad: o.calidad || 1, niveles: o.niveles });
-    const { C, manchas, ...listo } = s, entera = o.niveles ? unirTodo(partes) : null, salen = [listo, ...s.niveles], todo = [...salen, ...(entera ? [entera] : [])], grueso = num(o.grosor, 1);
+    const estilo = S && S.ESTILOS[o.estilo] ? o.estilo : null;
+    if (estilo) {      // el modelo del que sale el estilo no necesita mucho detalle; en pocas caras, lo diminuto solo haría ruido
+      const talla = o.talla || S.tallaDe(estilo, partes); o = { ...o, talla, triangulos: S.ESTILOS[estilo].triangulos(talla), textura: 1024, calidad: .45, niveles: o.niveles && [] };
+      // la roña y los bordes gastados, a este tamaño, solo serían ruido
+      partes = partes.map(p => { const C = p.def && p.def.capas; return !Array.isArray(C) ? p : { ...p, capas: undefined, def: { ...p.def, capas: C.filter(c => c && c.tipo !== "suciedad" && c.tipo !== "desgaste") } }; });
+      if (estilo === "lowpoly") { partes = S.preparar(partes, talla); o.tope = lim(1400 / Math.sqrt(talla), 12, 34); }
+    }
+    const grupos = gruposDe(partes), s = A.acabar({ partes, grupos, vistas, bilineal, eje, plano0, triangulos: o.triangulos, tope: o.tope, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, fiel: recto, holgura: plano.esqueleto ? 40 : 0, calidad: o.calidad || 1, niveles: o.niveles });
+    const { C, manchas, ...listo } = s, entera = o.niveles && (!estilo || estilo === "lowpoly") ? unirTodo(partes, estilo) : null, salen = [listo, ...s.niveles], todo = [...salen, ...(entera ? [entera] : [])], grueso = num(o.grosor, 1);
     const M = recto ? enderezar(plano) : null; if (M) for (const m of todo) for (const [a, n] of [[m.pos, 3], [m.nor, 3], [m.tan, 4]]) if (a) for (let i = 0; i < a.length; i += n) { const v = F.lleva(M, a[i], a[i + 1], a[i + 2]); a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2]; }
     const { origen, mete } = asentar(todo, s.pos.slice(), grueso), lleva = (x, y, z) => [...mete(M ? F.lleva(M, x, -y, z) : [x, -y, z])], T = M && [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
     const alPlano = (x, y, z) => { x += origen[0]; y += origen[1]; z = z / grueso + origen[2]; if (!T) return [x, -y, z]; const v = F.lleva(T, x, y, z); v[1] *= -1; return v; };
     ponerEjes(salen, plano, lleva, chocar(partes, alPlano), M); listo.entera = entera;
+    if (estilo) { const c = lleva(eje === 0 ? plano0 : 0, 0, eje === 2 ? plano0 : 0), deCodigo = !o.frente, centro = [eje === 0 || deCodigo ? c[0] : 0, eje === 2 || deCodigo ? c[2] : 0]; Object.assign(listo, S.aplicar(listo, { estilo, talla: o.talla, partes, alPlano, centro }), { estilo }); }
     // personajes y animales: huesos y cuánto tira cada uno de cada punto
     const J = E && huesosDe(plano, lleva), huesos = J && E.huesos(J, partes.some(p => p.quieta && !p.resta));
     if (huesos) {

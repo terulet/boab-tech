@@ -609,6 +609,6 @@ function crearFormas() {
   /** ¿Esta pieza se llama así? «escalón» vale también por «escalón 1», «escalón 2»… */
   const seLlama = (nombre, n) => { const a = String(nombre || "").trim().toLowerCase(), b = String(n || "").trim().toLowerCase(); return a === b || (!!b && a.startsWith(b + " ") && /^[\d\s.,-]+$/.test(a.slice(b.length + 1))); };
 
-  return { ruido, trazosDe, aLineas, contorno, forma, radioEn, seLlama, determinante, leerPartes, darVuelta, escalar, mallaDe, soldar, matriz, lleva, por, refinar, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
+  return { ruido, trazosDe, aLineas, contorno, forma, copiar, radioEn, seLlama, determinante, leerPartes, darVuelta, escalar, mallaDe, soldar, matriz, lleva, por, refinar, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
 }
 if (typeof module !== "undefined") module.exports = crearFormas;

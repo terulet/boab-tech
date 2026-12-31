@@ -311,6 +311,7 @@ async function procesar(it, cambio) {
   await conexion;
   if (!texto && !it.modelo && !it.plano) { dice(it, "Sacando el volumen de la silueta"); await rehacer(it, { rapido: true }); }
   if (!sample || (!texto && !puedeVer)) { if (texto) throw new Error("La IA solo responde al abrir esta página en claude.ai."); await rehacer(it); it.estado = "listo"; dice(it, "Solo silueta, sin IA"); return; }
+  if (it.modelo?.estilo) { dice(it, "Preparando el modelo"); if (texto && !it.plano) await prepararPlano(it); await rehacer(it, { rapido: true }); }      // la IA mira el modelo normal, no el de cubos
   if (cambio) { marcha.n = 1; marcha.piezas = 0; dice(it, "La IA hace el cambio"); await (texto ? cambiarCodigo : cambiarDeFotos)(it, cambio); guardarCola(); }
   else for (const [i, p] of pasos.entries()) {
     marcha.n = i + 1; marcha.piezas = 0; if (it.hecho[p]) continue; if (/^(comparar2|revisar[23])$/.test(p) && (it.hecho.sinMas || (texto && !puedeVer))) { it.hecho[p] = true; continue; }

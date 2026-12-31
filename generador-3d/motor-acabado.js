@@ -736,7 +736,7 @@ function crearAcabado(F) {
     const mirar = (x, y, z, a, b, c, de) => { let r = 0, g = 0, l = 0, s = 0, m = 0; for (const v of vistas) { const w = ve(v, x, y, z, a, b, c, de, false); if (w < .004) continue; const p = w * G2 * G2 * G2; r += sal[0] * p; g += sal[1] * p; l += sal[2] * p; s += p; if (w > m) m = w; } if (s) { acum[0] = r / s; acum[1] = g / s; acum[2] = l / s; } acum[3] = m; return m; };
 
     const nivel = (quiero, T) => {
-      let e = o.fino || .16, hay; for (;;) { const todos = mallar(C, e, o.calidad); if (quiero < 0 && e < .48 && todos > 170000) { e = .5; continue; } hay = tapar(partes, C); if (!quiero || hay <= (quiero > 0 ? quiero * 1.02 : 40000) || (quiero < 0 && e >= .48 && hay <= 90000) || e > 60) break; if (quiero < 0) { e *= lim(Math.pow(hay / (e < .48 ? 40000 : 90000), 1.1), 1.1, Math.max(1.1, e < .48 ? .5 / e : 2.6)); continue; } e *= lim(Math.pow(hay / quiero, 1.1), 1.1, 2.6); } marca("nivel");
+      let e = o.fino || .16, hay; for (;;) { const todos = mallar(C, e, o.calidad); if (quiero < 0 && e < .48 && todos > 170000) { e = .5; continue; } hay = tapar(partes, C); if (!quiero || hay <= (quiero > 0 ? quiero * 1.02 : 40000) || (quiero < 0 && e >= .48 && hay <= 90000) || e > (o.tope || 60)) break; if (quiero < 0) { e *= lim(Math.pow(hay / (e < .48 ? 40000 : 90000), 1.1), 1.1, Math.max(1.1, e < .48 ? .5 / e : 2.6)); continue; } e *= lim(Math.pow(hay / quiero, 1.1), 1.1, 2.6); } marca("nivel");
       const M0 = T > 3000 ? 3 : 2, R = [], donde = [], lejos = e > .8;
       for (const m of C.moldes) {
         const nt = m.malla.tri.length / 3, vale = new Uint8Array(nt); for (const c of m.copias) for (let i = 0; i < nt; i++) if (!c.tapa[i]) vale[i] = 1;

@@ -1,5 +1,6 @@
 /**
- * Los archivos del modelo: GLB (juegos), USDZ (iPhone, realidad aumentada), OBJ, STL (imprimir) y ZIP. Sin librerías.
+ * Los archivos del modelo: GLB (juegos), USDZ (iPhone, realidad aumentada), OBJ, STL (imprimir), VOX (cubos), LDR (ladrillos) y ZIP.
+ * Sin librerías.
  *
  * m: el modelo del motor, con la y hacia arriba. im: sus imágenes ya comprimidas, { color, relieve, material }, cada una { d: bytes, t: tipo }.
  * k: metros (o milímetros) por unidad del modelo.
@@ -105,6 +106,32 @@ function crearArchivos() {
     return new Uint8Array(v.buffer);
   }
 
+  /* ───── Cubos y ladrillos, para sus programas ───── */
+
+  const extremo = (L, e, f, a) => L.reduce((m, c) => f(m, c[e]), a);
+  /** Los cubos en el formato de MagicaVoxel, con la z hacia arriba. lista: [x, y, z, color], con la y hacia arriba. */
+  function vox({ colores, lista }) {
+    const a = [0, 1, 2].map(e => extremo(lista, e, Math.min, INF)), b = [0, 1, 2].map(e => extremo(lista, e, Math.max, 0)), n = lista.length, largo = 1076 + 4 * n, sal = new Uint8Array(20 + largo), v = new DataView(sal.buffer); let o = 0;
+    const id = (t, ...L) => { sal.set(letras.encode(t), o); o += 4; for (const x of L) { v.setInt32(o, x, true); o += 4; } };
+    id("VOX ", 150); id("MAIN", 0, largo); id("SIZE", 12, 0, b[0] - a[0] + 1, b[2] - a[2] + 1, b[1] - a[1] + 1); id("XYZI", 4 + 4 * n, 0, n);
+    for (const [x, y, z, c] of lista) { sal[o] = x - a[0]; sal[o + 1] = b[2] - z; sal[o + 2] = y - a[1]; sal[o + 3] = c + 1; o += 4; } id("RGBA", 1024, 0); colores.forEach((c, i) => sal.set([...c, 255], o + i * 4)); return sal;
+  }
+  const PIEZAS = { "1 × 1": 3005, "1 × 2": 3004, "1 × 3": 3622, "1 × 4": 3010, "2 × 2": 3003, "2 × 3": 3002, "2 × 4": 3001 }, medidaDe = (w, d) => Math.min(w, d) + " × " + Math.max(w, d);
+  /** Los ladrillos en LDraw, el formato de los programas de montaje, capa a capa y por pasos. lista: [x, y, z, ancho, fondo, color]. */
+  function ldr({ codigos, lista }, nombre) {
+    const cx = (extremo(lista, 0, Math.min, INF) + extremo(lista.map(c => [c[0] + c[3]]), 0, Math.max, 0)) / 2, cz = (extremo(lista, 2, Math.min, INF) + extremo(lista.map(c => [c[2] + c[4]]), 0, Math.max, 0)) / 2, l = ["0 " + nombre, "0 Name: ladrillos.ldr", "0 Author: Generador de objetos 3D"]; let capa = -1, van = 0;
+    for (const [x, y, z, w, d, c] of [...lista].sort((p, q) => p[1] - q[1] || p[2] - q[2] || p[0] - q[0])) {
+      if (van && (y !== capa || van >= 20)) { l.push("0 STEP"); van = 0; } capa = y; van++;
+      l.push(`1 ${codigos[c]} ${(x + w / 2 - cx) * 20} ${-(y + 1) * 24} ${-(z + d / 2 - cz) * 20} ${w >= d ? "1 0 0 0 1 0 0 0 1" : "0 0 1 0 1 0 -1 0 0"} ${PIEZAS[medidaDe(w, d)]}.dat`);
+    }
+    return letras.encode([...l, "0 STEP", ""].join("\r\n"));
+  }
+  /** Cuántos ladrillos hacen falta de cada medida y color. */
+  function listaDeLadrillos({ nombres, lista }, nombre) {
+    const C = new Map(); for (const [, , , w, d, c] of lista) { const k = nombres[c] + "|" + medidaDe(w, d); C.set(k, (C.get(k) || 0) + 1); } let color = ""; const l = [nombre, lista.length + " ladrillos"];
+    for (const [k, n] of [...C].sort((a, b) => a[0].localeCompare(b[0], "es"))) { const [t, m] = k.split("|"); if (t !== color) l.push("", color = t); l.push(String(n).padStart(6) + "  de " + m + "   (pieza " + PIEZAS[m] + ")"); } return letras.encode(l.join("\r\n") + "\r\n");
+  }
+
   /* ───── ZIP sin comprimir ───── */
 
   const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
@@ -123,6 +150,6 @@ function crearArchivos() {
     const todo = [...partes, ...indice, fin.b]; if (trozos) return todo; const sal = new Uint8Array(todo.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of todo) { sal.set(x, p); p += x.length; } return sal;
   }
 
-  return { glb, usdz, obj, mtl, stl, zip, limpio };
+  return { glb, usdz, obj, mtl, stl, vox, ldr, listaDeLadrillos, zip, limpio };
 }
 if (typeof module !== "undefined") module.exports = crearArchivos;

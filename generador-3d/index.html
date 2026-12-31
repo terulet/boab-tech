@@ -66,6 +66,8 @@ input[type=checkbox]{accent-color:var(--acento);width:18px;height:18px;margin:0}
 #zona.encima{border-color:var(--acento);background:var(--tenue)}
 .fichas{display:flex;flex-wrap:wrap;gap:6px}
 .fichas button{min-height:36px;padding:0 12px;border-radius:18px;font-size:14px}
+.fichas button[aria-pressed=true]{background:var(--acento);border-color:var(--acento);color:var(--sobre-acento)}
+.fila:not(:has(>:not([hidden]))){display:none}
 #estado{font-size:14px;overflow-wrap:anywhere} #estado:empty{display:none}
 #estado.error{color:var(--mal);white-space:pre-wrap}
 
@@ -173,6 +175,12 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
           <button id="descargarTodo" hidden>Descargar todos</button>
         </div>
       </div>
+      <div class="grupo" id="cajaEstilo" hidden>
+        <h2 id="tituloEstilo">Estilo</h2>
+        <div class="fichas" id="estilos" role="group" aria-labelledby="tituloEstilo"><button data-e="" aria-pressed="true">Normal</button><button data-e="lowpoly" aria-pressed="false">Low poly</button><button data-e="voxel" aria-pressed="false">Cubos</button><button data-e="ladrillos" aria-pressed="false">Ladrillos</button></div>
+        <label class="uno" id="cajaTalla" hidden>Detalle<input type="range" id="talla"></label>
+        <div class="fila"><button id="estiloTodos" hidden>Poner este estilo en todos</button></div>
+      </div>
       <div class="grupo" id="cajaCambiar" hidden>
         <label for="correccion"><h2>Cambia lo que quieras</h2></label>
         <textarea id="correccion" rows="2" placeholder="Ej.: ponle un casco azul y haz las ruedas más grandes"></textarea>
@@ -275,6 +283,7 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
 <script src="motor-formas.js"></script>
 <script src="motor-acabado.js"></script>
 <script src="esqueleto.js"></script>
+<script src="estilos.js"></script>
 <script src="motor-imagen.js"></script>
 <script src="taller.js"></script>
 <script src="visor.js"></script>
