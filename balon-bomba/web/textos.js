@@ -271,6 +271,7 @@ sup_cam: Tocar para cambiar de súper|Toca per canviar de súper|Tap to swap sup
 grande: Letra grande|Lletra gran|Larger text|Grand texte|Große Schrift|Testo grande|Letra grande
 reto_sale: Si sales o reinicias, cuenta como derrota|Si surts o reinicies, compta com a derrota|Quitting or restarting counts as a loss|Quitter ou recommencer compte comme une défaite|Abbrechen oder Neustart zählt als Niederlage|Uscire o ricominciare vale come sconfitta|Sair ou reiniciar conta como derrota
 p_donde: Copia este mensaje y abre en el juego: {a} > {b}.|Copia aquest missatge i obre al joc: {a} > {b}.|Copy this message, then open in the game: {a} > {b}.|Copie ce message puis ouvre dans le jeu : {a} > {b}.|Kopiere diese Nachricht und öffne im Spiel: {a} > {b}.|Copia questo messaggio e apri nel gioco: {a} > {b}.|Copie esta mensagem e abra no jogo: {a} > {b}.
+t_flojo: Gol flojo: con el cañonazo perfecto quita mucho más|Gol fluix: amb la canonada perfecta treu molt més|Weak goal: a perfect power shot hurts far more|But mou : un coup de canon parfait fait bien plus mal|Schwaches Tor: ein perfekter Kanonenschuss trifft viel härter|Gol debole: la cannonata perfetta toglie molto di più|Gol fraco: o canhonaço perfeito tira muito mais
 anterior: Anterior|Anterior|Previous|Précédent|Zurück|Precedente|Anterior
 fallo: No se ha podido abrir|No s'ha pogut obrir|Could not open|Ouverture impossible|Start fehlgeschlagen|Impossibile aprire|Não foi possível abrir
 otra_vez: Probar otra vez|Torna-ho a provar|Try again|Réessayer|Nochmal versuchen|Riprova|Tentar de novo

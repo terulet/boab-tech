@@ -6,7 +6,7 @@ float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
 float fb(vec3 p){return n3(p)*.5+n3(p*2.1+3.)*.27+n3(p*4.3+7.)*.15+n3(p*8.7)*.08;}`;
 const rnd = (a, b) => a + Math.random() * (b - a);
 // ---- escalera de calidad: lado de la sombra, muestras de borde, partículas, público, modelos ligeros. La resolución la baja motor.js, y es lo último
-const NIVEL = [[1536, 4, 1, 1, 0], [1024, 4, .85, .85, 0], [1024, 2, .7, .7, 1], [1024, 2, .55, .5, 2], [1024, 2, .55, .5, 2], [768, 2, .5, .5, 2], [768, 2, .45, .25, 2], [768, 0, .4, 0, 2]];
+const NIVEL = [[1536, 4, 1, 1, 0], [1024, 4, .85, .85, 0], [1024, 2, .7, .7, 1], [1024, 2, .55, .5, 2], [1024, 2, .55, .5, 2], [768, 2, .5, .5, 3], [768, 2, .45, .25, 3], [768, 0, .4, 0, 3]];
 export const CAL = { n: 0, sombra: 1536, bordes: 4, par: 1, gente: 1, bajo: 0, autos: 0 };
 export function ponCalidad(V, n) { CAL.n = n = Math.max(0, Math.min(NIVEL.length - 1, n)); [CAL.sombra, CAL.bordes, CAL.par, CAL.gente, CAL.bajo] = NIVEL[n]; const s = V.luz.sol.shadow, m = V.post.main; if (s.mapSize.x !== CAL.sombra) { s.mapSize.set(CAL.sombra, CAL.sombra); s.map?.dispose(); s.map = null; } if (m.samples !== CAL.bordes) { m.samples = CAL.bordes; m.dispose(); } }
 

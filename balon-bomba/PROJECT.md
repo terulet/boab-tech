@@ -31,7 +31,7 @@
 - **Taller**: cada coche se mejora con monedas en tres partes de cinco niveles (motor, parachoques, blindaje) y sube de nivel jugando (hasta 20); al nivel 10, aro dorado en la pista.
 - **Ayuda cuando te atascas**: a partir de la segunda derrota seguida en una misión el rival afloja un 14 % cada vez, hasta cuatro veces, y se ofrece otra misión. En patata, además, una vida más.
 - **Pesadilla distinta**: otros rivales, otros retos y jefes que usan también el ataque de otro jefe, desde la primera fase.
-- **Sin fin con tramos**: cada cinco rondas queda guardado el punto y hay premio; al perder se sigue desde ahí o desde la ronda 1. El reto del día crece con tus estrellas.
+- **Sin fin con tramos**: en la ronda 3 y cada cinco queda guardado el punto y hay premio; al perder se sigue desde ahí o desde la ronda 1. El reto del día crece con tus estrellas.
 - Un guardado dañado se repara solo; si el juego no arranca, ofrece empezar de cero y guarda copia.
 
 - **Copa semanal**: siete pruebas seguidas, tres vidas y dos reglas a la vez. Cambia cada lunes; ganarla sube de división (hasta 20) y la siguiente es más dura.
@@ -99,8 +99,13 @@
 - Jefe débil con la bomba lejos: cae otra cerca. Empate en caza a dos: gana quien más daño ha hecho.
 - **Retos**: el primer intento es el que cuenta; reiniciar o salir es derrota y la pausa lo avisa. No valen marcas de 0. El código copiado se pega solo si el móvil deja.
 - **Copa**: si la app se cierra sola en plena partida, se devuelve la vida una vez por prueba.
-- Texturas a la mitad en móviles justos o si se pierden los gráficos (de 155 a 40 MB). Ajuste «Letra grande».
+- Texturas a la mitad en móviles justos o si se pierden los gráficos (en el menú, de 155 a 40 MB). Con tres modelos de coche o más, los rivales van a la mitad (2 contra 2 en Desguace, de 269 a 183 MB). Ajuste «Letra grande».
 - Jefe débil sin transparencia, repetición mejor encuadrada, lava más oscura para que el amarillo sea de la bomba.
+- **El gol perfecto manda**: pasadas las primeras victorias, meterla con el cañonazo perfecto quita hasta 1,75 veces y empujarla sin más, algo más de la mitad; también contra jefes. Quien solo aporrea casi nunca hace uno. El cartel del gol lo dice.
+- **Bomba lejos**: en duelo, equipo y solo contra dos, si se te va lejos cae otra a tu lado.
+- **Dos en un móvil, parejo**: el rojo carga turbo y súper igual que el azul y de frente gana quien llega más rápido (`pruebas/reglas.mjs` lo vigila).
+- **Retos justos**: cuenta el primer intento con nombre o sin él, y repetir un reto propio cambia de partida. Un nombre raro ya no cuelga el resultado.
+- Jefes: a cada derrota se quedan con menos vida (84, 72, 64 y 58 %). La copa y Sin fin suben más suave.
 
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.
@@ -112,8 +117,9 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
-- Habilidad (120 partidas por piloto, reglas nuevas): liga normal, uno que persigue y aporrea 68 %, medio 75 %, muy bueno 89 %. Pesadilla: 52, 50 y 73 %. En Patata (190 por piloto): manos torpes 58 %, aporrea 84 %, medio 81 %, muy bueno 94 %; en Pesadilla 24, 68, 62 y 80 %.
-- Reto de duelo con la misma semilla (40 parejas): el piloto muy bueno queda por delante del flojo el 73 % de las veces y el bueno por delante del que aporrea el 75 %.
+- Habilidad (30 partidas por misión, sin la ayuda de las primeras partidas): misiones 1 a 4, quien persigue y aporrea gana el 51 % y el piloto medio el 89 %; de la 5 a la 30, 36 y 70 %; en Pesadilla, 19 y 49 %. Donde más renta aún aporrear: pruebas 2, 6 y 10 (entre 63 y 70 %).
+- Sin fin (24 partidas por piloto): aporreando se cae en la ronda 1, flojo en la 2, medio en la 4 y muy bueno en la 8 (medianas).
+- Retos con la misma semilla (40 parejas): el muy bueno gana al que aporrea el 88 % en duelo, 95 % en caza y 83 % en demolición; al medio, el 70, 75 y 63 %.
 - Dos personas con la misma semilla ven las bombas en el mismo sitio el 95-100 % de las veces (antes el 9 %).
 - Con el piloto medio, el quinto estadio se abre a los 37-39 minutos (antes 22-25) y las 60 misiones se ganan en 2 horas y media largas, sin contar copa, sin fin ni pruebas de coche.
 - La bomba más cercana queda fuera de la pantalla entre el 1 y el 8 % del tiempo (antes hasta el 17 %).
@@ -123,11 +129,11 @@
 - Sin tocar nada se gana como mucho un 20 % de las veces en una misión (Resiste: entre 0 y 15 %, 40 partidas por misión).
 - Copa (`pruebas/copa.mjs`): un piloto bueno gana la copa el 85 % de las veces en la división 1, el 35 % en la 6 y el 3 % en la 20 (12 partidas por prueba: cifras orientativas).
 - Habilidad en Pesadilla (60 partidas): piloto flojo, medio y bueno ganan 35, 52 y 62 % en la prueba 54 (mecha corta y bomba gigante) y 38, 48 y 77 % en la 46.
-- Los seis coches en duelo (40 a 80 partidas cada uno): ganan entre el 43 % (Avispa, antes de subirle la punta) y el 57 % (Topadora).
+- Los seis coches en duelo (60 partidas cada uno): ganan entre el 48 % (Cometa) y el 63 % (Topadora y Yunque); Avispa, 50 %.
 - Tras una explosión se vuelve a tocar la bomba en unos 2,1 s de mediana (antes de 3,5 a 4,2). En patata, lejos de la bomba o sin ella un tercio del tiempo (antes la mitad).
-- Triángulos por fotograma, sombra incluida, a calidad máxima: hasta 264.000 en vertical y 336.000 en apaisado (cuatro coches y rocas en Desguace); hasta 128 dibujos. Con cuatro coches se usan antes los modelos ligeros.
+- Triángulos por fotograma, sombra incluida, a calidad máxima: hasta 263.000 en vertical y 350.000 en apaisado (cuatro coches y rocas en Desguace); hasta 128 dibujos. Con cuatro coches se usan antes los modelos ligeros.
 - Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del tercero, poco a poco.
-- En la calidad mínima, 2 contra 2: entre 107.000 y 166.000 triángulos, sombra incluida.
+- En la calidad mínima, 2 contra 2 en Desguace: hasta 197.000 triángulos en apaisado, sombra incluida; el decorado repetido ya no da sombra en los niveles 5 a 7.
 - Caza: el rato más largo sin que te pase nada baja a unos 5 s de mediana (antes entre 6 y 14).
 - El juego se recupera si iOS le quita los gráficos (comprobado forzándolo en el simulador).
 
