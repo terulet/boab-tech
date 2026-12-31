@@ -1,5 +1,5 @@
 /**
- * Los archivos del modelo: GLB (juegos), USDZ (iPhone, realidad aumentada), OBJ, STL (imprimir), VOX (cubos), LDR (ladrillos) y ZIP.
+ * Los archivos del modelo: GLB (juegos), USDZ (iPhone, realidad aumentada), FBX (Unity, Unreal), OBJ, STL (imprimir), VOX (cubos), LDR (ladrillos) y ZIP.
  * Sin librerías.
  *
  * m: el modelo del motor, con la y hacia arriba. im: sus imágenes ya comprimidas, { color, relieve, material }, cada una { d: bytes, t: tipo }.
@@ -96,6 +96,90 @@ function crearArchivos() {
     return zip({ "modelo.usda": letras.encode(l.join("\n")), ["texturas/color." + ext(im.color.t)]: im.color.d, ["texturas/relieve." + ext(im.relieve.t)]: im.relieve.d, ["texturas/material." + ext(im.material.t)]: im.material.d }, 64);
   }
 
+  /* ───── FBX ───── */
+
+  const enGiros = q => { const [x, y, z, w] = q, s = Math.max(-1, Math.min(1, 2 * (w * y - x * z))), r = 180 / Math.PI; return Math.abs(s) < .999999 ? [Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)) * r, Math.asin(s) * r, Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) * r] : [Math.atan2(2 * (w * x - y * z), 1 - 2 * (x * x + z * z)) * r, Math.asin(s) * r, 0]; };
+  /** Cuaterniones a giros en x, y, z, uno detrás de otro sin saltos: de las dos maneras de escribir cada postura, la más cercana a la anterior. */
+  function girosSeguidos(Q) {
+    let a = null; return Q.map(q => {
+      const g = enGiros(q); if (!a) return a = g; const cerca = v => v.map((x, e) => x - Math.round((x - a[e]) / 360) * 360), lejos = v => v.reduce((s, x, e) => s + Math.abs(x - a[e]), 0), u = cerca(g), v = cerca([g[0] + 180, 180 - g[1], g[2] + 180]); return a = lejos(v) < lejos(u) - 1e-6 ? v : u;
+    });
+  }
+  /**
+   * El formato de Unity, Unreal, Mixamo y Maya: FBX binario 7.4, en centímetros y con la y hacia arriba. Las texturas van al lado, en la misma
+   * carpeta, y esos programas las ponen solos. Cada pieza móvil en su nodo, con su movimiento; y, si es un personaje, el esqueleto con todas sus animaciones.
+   */
+  function fbx(m, k, nombre, animaciones = []) {
+    const K = k * 100, H = m.huesos, SEG = 46186158000, e = v => ({ t: "I", v }), d = v => ({ t: "D", v }), l = v => ({ t: "L", v }), objetos = [], lazos = [], cuenta = {}; let num = 100000;
+    const nodo = (n, p = [], h = []) => ({ n: letras.encode(n), p: p.map(x => typeof x === "string" ? { t: "S", v: letras.encode(x) } : x), h }), P = (n, tipo, sub, f, ...v) => nodo("P", [n, tipo, sub, f, ...v]), props = L => nodo("Properties70", [], L);
+    const crea = (clase, nom, tipo, hijos, grupo = clase) => { objetos.push(nodo(clase, [l(++num), nom + "\0\x01" + grupo, tipo], hijos)); cuenta[clase] = (cuenta[clase] || 0) + 1; return num; }, une = (hijo, padre, prop) => lazos.push(nodo("C", [prop ? "OP" : "OO", l(hijo), l(padre), ...(prop ? [prop] : [])]));
+    const modelo = (nom, tipo, sitio) => crea("Model", nom, tipo, [nodo("Version", [e(232)]), props([P("InheritType", "enum", "", "", e(1)), P("DefaultAttributeIndex", "int", "Integer", "", e(0)), P("Lcl Translation", "Lcl Translation", "", "A", ...sitio.map(x => d(x * K))), P("Lcl Rotation", "Lcl Rotation", "", "A", d(0), d(0), d(0)), P("Lcl Scaling", "Lcl Scaling", "", "A", d(1), d(1), d(1))]), nodo("Shading", [{ t: "C", v: 1 }]), nodo("Culling", ["CullingOff"])]);
+
+    // materiales, con las mismas imágenes que el OBJ
+    const texturas = {}, textura = a => texturas[a] ??= (() => {
+      const v = crea("Video", a, "Clip", [nodo("Type", ["Clip"]), props([P("Path", "KString", "XRefUrl", "", a)]), nodo("UseMipMap", [e(0)]), nodo("Filename", [a]), nodo("RelativeFilename", [a])]);
+      const t = crea("Texture", a, "", [nodo("Type", ["TextureVideoClip"]), nodo("Version", [e(202)]), nodo("TextureName", [a + "\0\x01Texture"]), props([P("UVSet", "KString", "", "", "UV"), P("UseMaterial", "bool", "", "", e(1)), P("WrapModeU", "enum", "", "", e(1)), P("WrapModeV", "enum", "", "", e(1))]), nodo("Media", [a + "\0\x01Video"]), nodo("FileName", [a]), nodo("RelativeFilename", [a]), nodo("ModelUVTranslation", [d(0), d(0)]), nodo("ModelUVScaling", [d(1), d(1)]), nodo("Texture_Alpha_Source", ["None"]), nodo("Cropping", [e(0), e(0), e(0), e(0)])]); une(v, t); return t;
+    })();
+    const deClase = {}, material = c => deClase[c] ??= (() => {
+      const pasa = c === "cristal" ? .3 : 1, color = (n, v) => P(n, "Color", "", "A", d(v), d(v), d(v)), valor = (n, v) => P(n, "Number", "", "A", d(v)), i = crea("Material", { "": "material", cristal: "cristal", luz: "luz" }[c], "", [nodo("Version", [e(102)]), nodo("ShadingModel", ["phong"]), nodo("MultiLayer", [e(0)]), props([color("DiffuseColor", 1), valor("DiffuseFactor", 1), color("EmissiveColor", c === "luz" ? 1 : 0), valor("EmissiveFactor", c === "luz" ? 1 : 0), color("AmbientColor", 0), color("TransparentColor", pasa < 1 ? 1 : 0), valor("TransparencyFactor", 1 - pasa), valor("Opacity", pasa), color("SpecularColor", 1), valor("SpecularFactor", .25), valor("Shininess", 25), valor("ShininessExponent", 25), valor("ReflectionFactor", 0)])]);
+      for (const [n, a] of [["DiffuseColor", "textura.jpg"], ["NormalMap", "relieve.png"], ["ShininessExponent", "rugosidad.jpg"], ["ReflectionFactor", "metal.jpg"], ...(c === "luz" ? [["EmissiveColor", "textura.jpg"]] : [])]) une(textura(a), i, n); return i;
+    })();
+
+    // animaciones: una por nombre, y en cada una las curvas de lo que mueve
+    const vida = [], anima = (nom, dura) => { const fin = Math.round(dura * SEG), s = crea("AnimationStack", nom, "", [props([P("LocalStart", "KTime", "Time", "", l(0)), P("LocalStop", "KTime", "Time", "", l(fin)), P("ReferenceStart", "KTime", "Time", "", l(0)), P("ReferenceStop", "KTime", "Time", "", l(fin))])], "AnimStack"), c = crea("AnimationLayer", nom, "", [], "AnimLayer"); une(c, s); vida.push({ nom, fin }); return c; };
+    const curva = (capa, quien, tiempos, giros, V) => {
+      const n = crea("AnimationCurveNode", giros ? "R" : "T", "", [props(["X", "Y", "Z"].map((q, i) => P("d|" + q, "Number", "", "A", d(V[0][i]))))], "AnimCurveNode"), T = { t: "l", v: tiempos.map(t => Math.round(t * SEG)) }; une(n, capa); une(n, quien, giros ? "Lcl Rotation" : "Lcl Translation");
+      ["X", "Y", "Z"].forEach((q, i) => une(crea("AnimationCurve", "", "", [nodo("Default", [d(V[0][i])]), nodo("KeyVer", [e(4008)]), nodo("KeyTime", [T]), nodo("KeyValueFloat", [Float32Array.from(V, v => v[i])]), nodo("KeyAttrFlags", [Int32Array.of(24836)]), nodo("KeyAttrDataFloat", [Float32Array.of(0, 0, 9.419963346924634e-30, 0)]), nodo("KeyAttrRefCount", [Int32Array.of(V.length)])], "AnimCurve"), n, "d|" + q));
+    };
+
+    const grupos = m.grupos.length ? m.grupos : [{ nombre: "", desde: 0, n: m.idx.length, pivote: [0, 0, 0], eje: [0, 0, 1], giro: 0 }], nombres = [...new Set(grupos.map(g => H ? "" : g.nombre))], raiz = nombres.length > 1 ? modelo(nombre, "Null", [0, 0, 0]) : 0; if (raiz) une(raiz, 0);
+    for (const n of nombres) {
+      const G = grupos.filter(g => H || g.nombre === n), p = H ? [0, 0, 0] : G[0].pivote, clases = [...new Set(G.map(g => g.clase || ""))], pol = [], sitio = [], mat = [], punto = new Map(), nuevo = new Map(), V = [], N = [], U = [], de = [];
+      const pasa = j => {      // los puntos se sueldan: las costuras de la textura van aparte, en su propia lista
+        let q = nuevo.get(j); if (q) return q; const x = [0, 1, 2].map(a => m.pos[j * 3 + a]), c = x.join(); let v = punto.get(c); if (v === undefined) { punto.set(c, v = de.length); de.push(j); V.push(...x.map((y, a) => (y - p[a]) * K)); }
+        nuevo.set(j, q = { v, n: U.length / 2 }); N.push(m.nor[j * 3], m.nor[j * 3 + 1], m.nor[j * 3 + 2]); U.push(m.uv[j * 2], 1 - m.uv[j * 2 + 1]); return q;
+      };
+      for (const g of G) for (let i = g.desde; i < g.desde + g.n; i += 3) { const [a, b, c] = [0, 1, 2].map(q => pasa(m.idx[i + q])); if (a.v === b.v || b.v === c.v || c.v === a.v) continue; pol.push(a.v, b.v, -c.v - 1); sitio.push(a.n, b.n, c.n); mat.push(clases.indexOf(g.clase || "")); }
+      const capa = (t, nom, como, ref, datos, L) => nodo("LayerElement" + t, [e(0)], [nodo("Version", [e(101)]), nodo("Name", [nom]), nodo("MappingInformationType", [como]), nodo("ReferenceInformationType", [ref]), ...datos]);
+      const nom = n || (nombres.length > 1 ? "cuerpo" : nombre), geo = crea("Geometry", nom, "Mesh", [nodo("GeometryVersion", [e(124)]), nodo("Vertices", [Float64Array.from(V)]), nodo("PolygonVertexIndex", [Int32Array.from(pol)]), capa("Normal", "", "ByPolygonVertex", "IndexToDirect", [nodo("Normals", [Float64Array.from(N)]), nodo("NormalsIndex", [Int32Array.from(sitio)])]), capa("UV", "UV", "ByPolygonVertex", "IndexToDirect", [nodo("UV", [Float64Array.from(U)]), nodo("UVIndex", [Int32Array.from(sitio)])]), capa("Material", "", clases.length > 1 ? "ByPolygon" : "AllSame", "IndexToDirect", [nodo("Materials", [Int32Array.from(clases.length > 1 ? mat : [0])])]), nodo("Layer", [e(0)], [nodo("Version", [e(100)]), ...["Normal", "UV", "Material"].map(t => nodo("LayerElement", [], [nodo("Type", ["LayerElement" + t]), nodo("TypedIndex", [e(0)])]))])]);
+      const yo = modelo(nom, "Mesh", p); une(yo, raiz); une(geo, yo); for (const c of clases) une(material(c), yo); const g = G[0];
+      if (!H && g.giro) {      // las ruedas dan vueltas; las tapas abren y cierran
+        const vueltas = Math.abs(g.giro) >= 360, dura = vueltas ? 2 : 3, T = Array.from({ length: dura * 30 + 1 }, (_, i) => i / 30); curva(anima((vueltas ? "girar " : "abrir ") + nom, dura), yo, T, true, girosSeguidos(T.map(t => giroDe(g.eje, vueltas ? t / 2 * 2 * Math.PI * Math.sign(g.giro) : (.5 - .5 * Math.cos(t / 3 * 2 * Math.PI)) * g.giro * Math.PI / 180))));
+      }
+      if (H) {      // esqueleto, con el reposo sin giros, y cuánto manda cada hueso en cada punto
+        const mete = (v, s) => Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, v[0] * K * s, v[1] * K * s, v[2] * K * s, 1), antes = h => h.padre < 0 ? [0, 0, 0] : H[h.padre].pos, hueso = H.map(h => { const i = modelo(h.nombre, "LimbNode", h.pos.map((x, a) => x - antes(h)[a])); une(crea("NodeAttribute", h.nombre, "LimbNode", [props([P("Size", "double", "Number", "", d(1))]), nodo("TypeFlags", ["Skeleton"])]), i); return i; }); H.forEach((h, i) => une(hueso[i], h.padre < 0 ? 0 : hueso[h.padre]));
+        const I = H.map(() => []), W = H.map(() => []); de.forEach((j, v) => { for (let a = 0; a < 4; a++) { const w = m.hw[j * 4 + a]; if (w > 0) { const b = m.hj[j * 4 + a], z = I[b].length - 1; if (I[b][z] === v) W[b][z] += w; else { I[b].push(v); W[b].push(w); } } } });
+        const piel = crea("Deformer", nom, "Skin", [nodo("Version", [e(101)]), nodo("Link_DeformAcuracy", [d(50)])]); une(piel, geo);
+        H.forEach((h, b) => { const c = crea("Deformer", h.nombre, "Cluster", [nodo("Version", [e(100)]), nodo("UserData", ["", ""]), ...(I[b].length ? [nodo("Indexes", [Int32Array.from(I[b])]), nodo("Weights", [Float64Array.from(W[b])])] : []), nodo("Transform", [mete(h.pos, -1)]), nodo("TransformLink", [mete(h.pos, 1)])], "SubDeformer"); une(c, piel); une(hueso[b], c); });
+        const pose = [[yo, [0, 0, 0]], ...H.map((h, i) => [hueso[i], h.pos])]; crea("Pose", nombre, "BindPose", [nodo("Type", ["BindPose"]), nodo("Version", [e(100)]), nodo("NbPoseNodes", [e(pose.length)]), ...pose.map(([i, v]) => nodo("PoseNode", [], [nodo("Node", [l(i)]), nodo("Matrix", [mete(v, 1)])]))]);
+        for (const a of animaciones) { const c = anima(a.nombre, a.tiempos[a.tiempos.length - 1]); for (const q of a.pistas) { const h = H[q.hueso], b = antes(h); if (q.giros) curva(c, hueso[q.hueso], a.tiempos, true, girosSeguidos(q.giros)); if (q.sitios) curva(c, hueso[q.hueso], a.tiempos, false, q.sitios.map(s => s.map((x, i) => (x + h.pos[i] - b[i]) * K))); } }
+      }
+    }
+
+    // la hora y la marca del archivo van a juego: el programa las comprueba
+    const hora = "1970-01-01 10:00:00:000", marca = Uint8Array.of(40, 179, 42, 235, 182, 36, 204, 194, 191, 200, 176, 42, 169, 43, 252, 241), pie = [250, 188, 171, 9, 208, 200, 212, 102, 177, 118, 251, 131, 28, 247, 38, 126], cola = [248, 90, 140, 106, 222, 245, 217, 126, 236, 233, 12, 227, 117, 143, 41, 11], autor = "Generador de objetos 3D", fin = vida.reduce((s, a) => Math.max(s, a.fin), SEG), entero = (n, v) => P(n, "int", "Integer", "", e(v));
+    const todo = [
+      nodo("FBXHeaderExtension", [], [nodo("FBXHeaderVersion", [e(1003)]), nodo("FBXVersion", [e(7400)]), nodo("EncryptionType", [e(0)]), nodo("CreationTimeStamp", [], [["Version", 1000], ["Year", 1970], ["Month", 1], ["Day", 1], ["Hour", 10], ["Minute", 0], ["Second", 0], ["Millisecond", 0]].map(([n, v]) => nodo(n, [e(v)]))), nodo("Creator", [autor]), nodo("SceneInfo", ["GlobalInfo\0\x01SceneInfo", "UserData"], [nodo("Type", ["UserData"]), nodo("Version", [e(100)]), nodo("MetaData", [], [nodo("Version", [e(100)]), ...["Title", "Subject", "Author", "Keywords", "Revision", "Comment"].map(n => nodo(n, [n === "Title" ? nombre : ""]))]), props([P("Original|ApplicationName", "KString", "", "", autor), P("LastSaved|ApplicationName", "KString", "", "", autor)])])]),
+      nodo("FileId", [{ t: "R", v: marca }]), nodo("CreationTime", [hora]), nodo("Creator", [autor]),
+      nodo("GlobalSettings", [], [nodo("Version", [e(1000)]), props([entero("UpAxis", 1), entero("UpAxisSign", 1), entero("FrontAxis", 2), entero("FrontAxisSign", 1), entero("CoordAxis", 0), entero("CoordAxisSign", 1), entero("OriginalUpAxis", 1), entero("OriginalUpAxisSign", 1), P("UnitScaleFactor", "double", "Number", "", d(1)), P("OriginalUnitScaleFactor", "double", "Number", "", d(1)), P("TimeMode", "enum", "", "", e(6)), P("TimeSpanStart", "KTime", "Time", "", l(0)), P("TimeSpanStop", "KTime", "Time", "", l(fin)), P("CustomFrameRate", "double", "Number", "", d(-1))])]),
+      nodo("Documents", [], [nodo("Count", [e(1)]), nodo("Document", [l(99999), nombre, "Scene"], [props([P("SourceObject", "object", "", ""), P("ActiveAnimStackName", "KString", "", "", vida.length ? vida[0].nom : "")]), nodo("RootNode", [l(0)])])]), nodo("References"),
+      nodo("Definitions", [], [nodo("Version", [e(100)]), nodo("Count", [e(1 + objetos.length)]), ...Object.entries({ GlobalSettings: 1, ...cuenta }).map(([t, n]) => nodo("ObjectType", [t], [nodo("Count", [e(n)])]))]), nodo("Objects", [], objetos), nodo("Connections", [], lazos),
+      nodo("Takes", [], [nodo("Current", [vida.length ? vida[0].nom : ""]), ...vida.map(a => nodo("Take", [a.nom], [nodo("FileName", [a.nom + ".tak"]), nodo("LocalTime", [l(0), l(a.fin)]), nodo("ReferenceTime", [l(0), l(a.fin)])]))])
+    ];
+    const lista = x => x.t === "l" ? x.v.length * 8 : x.byteLength, largo = x => ({ I: 5, D: 9, L: 9, C: 2 })[x.t] || (x.t === "S" || x.t === "R" ? 5 + x.v.length : 13 + lista(x)), mide = q => { q.lp = q.p.reduce((s, x) => s + largo(x), 0); q.cierra = q.h.length || !q.p.length || q.p.length === 3 && /^Animation(Stack|Layer)$/.test(String.fromCharCode(...q.n)); return q.z = 13 + q.n.length + q.lp + q.h.reduce((s, c) => s + mide(c), 0) + (q.cierra ? 13 : 0); };
+    const cuerpo = 27 + todo.reduce((s, q) => s + mide(q), 0) + 13, relleno = 16 - (cuerpo + 20) % 16, sal = new Uint8Array(cuerpo + 20 + relleno + 140), v = new DataView(sal.buffer); let o = 0;
+    const u32 = x => { v.setUint32(o, x, true); o += 4; }, i64 = x => { u32(x % 4294967296); u32(Math.floor(x / 4294967296)); }, pega = b => { sal.set(b, o); o += b.length; }, crudo = a => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    const pon = q => {
+      u32(o + q.z); u32(q.p.length); u32(q.lp); sal[o++] = q.n.length; pega(q.n);
+      for (const x of q.p) {
+        const t = x.t || (x instanceof Float64Array ? "d" : x instanceof Float32Array ? "f" : "i"); sal[o++] = t.charCodeAt(0);
+        if (t === "I") { v.setInt32(o, x.v, true); o += 4; } else if (t === "D") { v.setFloat64(o, x.v, true); o += 8; } else if (t === "L") i64(x.v); else if (t === "C") sal[o++] = x.v; else if (t === "S" || t === "R") { u32(x.v.length); pega(x.v); } else { const n = lista(x); u32(t === "l" ? x.v.length : x.length); u32(0); u32(n); if (t === "l") x.v.forEach(i64); else pega(crudo(x)); }
+      }
+      q.h.forEach(pon); if (q.cierra) o += 13;
+    };
+    pega(letras.encode("Kaydara FBX Binary  \0\x1a\0")); u32(7400); todo.forEach(pon); o += 13; pega(pie); o += 4 + relleno; u32(7400); o += 120; pega(cola); return sal;
+  }
+
   /* ───── OBJ y STL ───── */
 
   const limpio = t => String(t).normalize("NFD").replace(/[^\w -]/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "modelo";
@@ -170,6 +254,6 @@ function crearArchivos() {
   /** Un ZIP entero sin comprimir, en bytes seguidos. */
   function zip(archivos, alinea = 0) { const Z = nuevoZip(alinea); for (const [n, d] of Object.entries(archivos)) Z.mete(n, d); const todo = Z.fin(), sal = new Uint8Array(todo.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of todo) { sal.set(x, p); p += x.length; } return sal; }
 
-  return { glb, usdz, obj, mtl, stl, vox, ldr, listaDeLadrillos, zip, nuevoZip, limpio };
+  return { glb, usdz, fbx, obj, mtl, stl, vox, ldr, listaDeLadrillos, zip, nuevoZip, limpio };
 }
 if (typeof module !== "undefined") module.exports = crearArchivos;

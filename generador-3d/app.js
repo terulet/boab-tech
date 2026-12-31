@@ -409,7 +409,7 @@ const LEEME = {
   "conjunto.usdz": "Las mismas, para verlas juntas en tu habitación con el iPhone.",
   "conjunto.png": "Una foto de todas.",
   "imagen.png": "Una foto del modelo.",
-  "otros": "OBJ y las texturas sueltas (color, relieve, rugosidad y metal), para otros programas o para un SurfaceAppearance de Roblox."
+  "otros": "FBX con sus texturas: arrastra la carpeta entera a Unity o a Unreal y sale puesto, con el esqueleto y las animaciones. También OBJ, y las texturas sueltas valen para un SurfaceAppearance de Roblox."
 };
 const leeme = hay => new TextEncoder().encode("Tu modelo 3D\n\n" + Object.entries(LEEME).filter(([n]) => n === "otros" ? hay["otros/modelo.obj"] : hay[n]).map(([n, t]) => n.padEnd(24) + t + "\n").join(""));
 const enBytes = async (px, w, h, t) => ({ d: new Uint8Array(await (await aBlob(dePixeles(px, w, h), t)).arrayBuffer()), t });
@@ -430,7 +430,7 @@ async function paquete(it) {
   const e = m.entera, mm = +$("impresion").value || 100; sal["modelo-impresion.stl"] = e ? archivos.stl(e.pos, e.tri, mm / altoDe(e.pos)) : archivos.stl(m.pos, m.idx, mm / m.alto);
   if (b?.tipo === "cubos") sal["cubos.vox"] = archivos.vox(b); else if (b) { sal["ladrillos.ldr"] = archivos.ldr(b, nombre); sal["ladrillos-lista.txt"] = archivos.listaDeLadrillos(b, nombre); }
   if (visor.ok) sal["imagen.png"] = await fotoPNG(m, [[vista.giro, vista.alza]], 1200);
-  Object.assign(sal, { "otros/modelo.obj": archivos.obj(m, k), "otros/modelo.mtl": archivos.mtl(), "otros/textura.jpg": im.color.d, "otros/relieve.png": im.relieve.d, "otros/rugosidad.jpg": (await enGris(m, 1)).d, "otros/metal.jpg": (await enGris(m, 2)).d }, it.codigo && { "otros/codigo.js": new TextEncoder().encode(it.codigo) }); return { "LEEME.txt": leeme(sal), ...sal };
+  Object.assign(sal, { "otros/modelo.fbx": archivos.fbx(m, k, nombre, an), "otros/modelo.obj": archivos.obj(m, k), "otros/modelo.mtl": archivos.mtl(), "otros/textura.jpg": im.color.d, "otros/relieve.png": im.relieve.d, "otros/rugosidad.jpg": (await enGris(m, 1)).d, "otros/metal.jpg": (await enGris(m, 2)).d }, it.codigo && { "otros/codigo.js": new TextEncoder().encode(it.codigo) }); return { "LEEME.txt": leeme(sal), ...sal };
 }
 async function guardarArchivo(filename, data) { if (descargas) return descargas.save({ filename, data }); const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 const comprimir = async d => { try { return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); } catch { return null; } };      // si el navegador no sabe, van sin comprimir
