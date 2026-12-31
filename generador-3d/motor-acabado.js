@@ -392,7 +392,7 @@ function crearAcabado(F) {
       const e = m.siembra ? es : eb;
       const fino = Math.max(...m.lista.map(i => m.partes[i].detalle || 1)) > 1 ? Math.max(...m.lista.map(i => m.partes[i].detalle || 1)) : Math.min(1, ...m.lista.map(i => m.partes[i].detalle || 1));      // ojos y caras, con más lados; lo que pide menos, con menos
       if (m.una && m.una.malla) {      // lo de una sola curva, con más lados, que es donde se notan las caras; lo largo se trocea fino y se quita lo que sobra
-        if (m.e !== e) { const p = m.partes[m.lista[0]], bola = REDONDAS.has(p.def && p.def.tipo); m.malla = F.soldar(m.una.malla(e * (bola ? .45 : .6) / fino)); if (!bola || e > 2.4) m.malla = simplificar(m.malla, e * (bola || e > 2.4 ? .4 : .26) / Math.min(fino, 2), m.siembra ? 30 : 60); m.e = e; } continue;
+        if (m.e !== e) { const p = m.partes[m.lista[0]], bola = REDONDAS.has(p.def && p.def.tipo); m.malla = F.soldar(m.una.malla(e * (bola ? .45 : .6) / fino)); if (!bola || e > 2.4) m.malla = simplificar(m.malla, e * (bola || e > 2.4 ? .4 : .26) / Math.min(fino, 2), e > 2.4 ? 8 : m.siembra ? 30 : 60); m.e = e; } continue; /* el tope de abajo es para lo que se ve de cerca; la versión ligera y el low poly bajan más */
       }
       if (!m.densa) { const h = pasoDe(m.partes, m.lista, calidad); m.densa = sinMigas(contornear(m.partes, m.lista, h, pasosDe(m.partes, m.lista, h, 80000 * calidad))); m.malla = m.densa; m.e = 0; }
       if (m.e < e) { m.malla = enderezar(simplificar(m.malla, e * .55 / Math.min(fino, 2)), campo(m.partes, m.lista)); m.e = e; }
@@ -866,7 +866,7 @@ function crearAcabado(F) {
         const hs = deSiembra(c => c.vistos), hb = hay - hs;
         if (quiero < 0) { const cb = e < .48 ? 40000 : 110000, cs = 70000; const masB = hb > cb && e < 60 && !(e > 2.4 && hb > peorB * .98), masS = hs > cs && es < 60 && !(es > 2.4 && hs > peorS * .98); peorB = hb; peorS = hs; if (!masB && !masS) break; if (masB) e *= sube(hb, cb, Math.max(1.1, e < .48 ? .5 / e : 2.6)); if (masS) es = Math.max(.5, es * sube(hs, cs)); continue; }
         if (hay <= quiero * 1.02 || (o.tope && Math.max(e, es) > o.tope)) break; const cs = Math.min(hs, Math.max(quiero * .45, quiero - hb)), cb = quiero - cs, masS = hs > cs * 1.02, masB = hb > cb * 1.02 || !masS;
-        if (o.tope) { if (masB) e *= sube(hb, cb); if (masS) es *= sube(hs, cs); continue; }
+        if (o.tope) { if (o.estilo && masS && es > 6 && claro < 3 && aclarar(partes, C, claro + 1)) { claro++; continue; } if (masB) e *= sube(hb, cb); if (masS) es *= sube(hs, cs); continue; }
         if (masS && es > 2.4 && claro < 4) { claro = aclarar(partes, C, claro + 1) ? claro + 1 : 4; continue; }      // antes que deformar lo grande, menos hojas
         if (Math.max(masB ? e : 0, masS ? es : 0) >= 16 || (ligera && Math.min(masB ? e : 99, masS ? es : 99) >= 6 && hay <= 19500)) break; const pon = (e, n, cabe) => e < 6 ? Math.min(6, e * sube(n, cabe)) : e * 1.25; if (masB) e = pon(e, hb, cb); if (masS) es = pon(es, hs, cs);
       }

@@ -312,7 +312,7 @@ function crearEstilos(F, A) {
   };
   /** Cuánto detalle pide un modelo: en cubos, más cuanto más delgado es, para que salgan más o menos los mismos. */
   function tallaDe(estilo, partes) {
-    const E = ESTILOS[estilo]; if (!E.max) return E.talla; const S = partes.filter(p => !p.resta), l = [0, 1, 2].map(e => Math.max(...S.map(p => p.caja[e + 3])) - Math.min(...S.map(p => p.caja[e]))), g = Math.max(...l);
+    const E = ESTILOS[estilo]; if (!E.max) return Math.round(Math.min(12000, Math.max(E.talla, partes.filter(p => !p.resta && !p.raiz).length * 35)) / 500) * 500;      /* un cofre queda bien con 5000 caras; un personaje con cien cosas encima, no */ const S = partes.filter(p => !p.resta), l = [0, 1, 2].map(e => Math.max(...S.map(p => p.caja[e + 3])) - Math.min(...S.map(p => p.caja[e]))), g = Math.max(...l);
     return Math.round(Math.min(E.max, E.talla * Math.pow(l.reduce((s, x) => s * Math.max(x / g, .12), 1), -1 / 6)));
   }
   /** Rehace el modelo en un estilo. o: { estilo, talla, partes, alPlano, centro }. Devuelve los mismos campos que el modelo normal. */
