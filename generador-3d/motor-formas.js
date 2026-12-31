@@ -253,17 +253,17 @@ function crearFormas() {
     };
   }
 
-  /** Cadena de cápsulas con radio que cambia. pts: [x, y, z, r]. ancho: medio ancho plano en z (cinta). */
+  /** Cadena de cápsulas con radio que cambia. pts: [x, y, z, r, medio ancho]. ancho: el mayor medio ancho plano en z (cinta), 0 si es redonda. */
   function cadena(pts, ancho, comba, C, rz2, zc) {
-    const n = pts.length - 1, L = new Float64Array(n * 9), G = [], POR = 5; let ultimo = 0;
-    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; L.set([a[0], a[1], a[2], a[3], e[0], e[1], e[2], b[3] - a[3], 1 / ((ancho ? e[0] ** 2 + e[1] ** 2 : e[0] ** 2 + e[1] ** 2 + e[2] ** 2) || 1)], i * 9); }
+    const n = pts.length - 1, L = new Float64Array(n * 11), G = [], POR = 5; let ultimo = 0;
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; L.set([a[0], a[1], a[2], a[3], e[0], e[1], e[2], b[3] - a[3], 1 / ((ancho ? e[0] ** 2 + e[1] ** 2 : e[0] ** 2 + e[1] ** 2 + e[2] ** 2) || 1), a[4] || 0, (b[4] || 0) - (a[4] || 0)], i * 11); }
     for (let i = 0; i < n; i += POR) { const P = pts.slice(i, Math.min(n, i + POR) + 1), c = [0, 1, 2].map(e => P.reduce((s, p) => s + p[e], 0) / P.length); G.push(...c, Math.max(...P.map(p => hip(p[0] - c[0], p[1] - c[1], p[2] - c[2]))) + Math.max(...P.map(p => p[3])) + ancho); }
     const g = Float64Array.from(G), ng = g.length / 4;
     /** Distancia a un grupo de tramos, si mejora la que ya hay. */
     const mide = (k, x, y, z, m) => {
-      for (let i = k * POR * 9, fin = Math.min(n, (k + 1) * POR) * 9; i < fin; i += 9) {
+      for (let i = k * POR * 11, fin = Math.min(n, (k + 1) * POR) * 11; i < fin; i += 11) {
         const X = x - L[i], Y = y - L[i + 1]; let Z = z - L[i + 2], t = (X * L[i + 4] + Y * L[i + 5] + (ancho ? 0 : Z * L[i + 6])) * L[i + 8]; t = t < 0 ? 0 : t > 1 ? 1 : t; Z -= L[i + 6] * t;
-        if (ancho) { Z = (Z < 0 ? -Z : Z) - ancho; if (Z < 0) Z = 0; }
+        if (ancho) { Z = (Z < 0 ? -Z : Z) - L[i + 9] - L[i + 10] * t; if (Z < 0) Z = 0; }
         const a = X - L[i + 4] * t, b = Y - L[i + 5] * t, v = Math.sqrt(a * a + b * b + Z * Z) - L[i + 3] - L[i + 7] * t; if (v < m) m = v;
       }
       return m;
@@ -282,10 +282,10 @@ function crearFormas() {
   }
   /** Quita los puntos que casi caen en la recta entre sus vecinos. */
   function aclarar(pts, e) {
-    const vale = new Uint8Array(pts.length); vale[0] = vale[pts.length - 1] = 1;
+    const vale = new Uint8Array(pts.length), cinta = pts[0].length > 4; vale[0] = vale[pts.length - 1] = 1;
     const parte = (a, b) => {
       let m = 0, k = -1; const A = pts[a], B = pts[b], d = [0, 1, 2, 3].map(i => B[i] - A[i]), l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1;
-      for (let i = a + 1; i < b; i++) { const w = [0, 1, 2, 3].map(j => pts[i][j] - A[j]), t = lim((w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / l, 0, 1), q = hip(w[0] - d[0] * t, w[1] - d[1] * t, w[2] - d[2] * t) + Math.abs(w[3] - d[3] * t); if (q > m) { m = q; k = i; } }
+      for (let i = a + 1; i < b; i++) { const w = [0, 1, 2, 3].map(j => pts[i][j] - A[j]), t = lim((w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / l, 0, 1), q = hip(w[0] - d[0] * t, w[1] - d[1] * t, w[2] - d[2] * t) + Math.abs(w[3] - d[3] * t) + (cinta ? Math.abs(pts[i][4] - A[4] - (B[4] - A[4]) * t) : 0); if (q > m) { m = q; k = i; } }
       if (m > e) { vale[k] = 1; parte(a, k); parte(k, b); }
     };
     parte(0, pts.length - 1); return pts.filter((_, i) => vale[i]);
@@ -327,16 +327,16 @@ function crearFormas() {
         if (p.tipo === "muelle") {
           const a = v3(p.a, 0), b = v3(p.b, 100), R = Math.max(3, num(p.R, 30)), r = Math.max(MIN, num(p.r, 5)), v = lim(num(p.vueltas, 6), 1, 40), n = Math.ceil(v * 14), d = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), u = unit(cruz(d, Math.abs(d[2]) < .8 ? [0, 0, 1] : [1, 0, 0])), w = cruz(d, u);
           pts = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, g = t * v * TAU, c = Math.cos(g) * R, s = Math.sin(g) * R; return [0, 1, 2].map(e => a[e] + (b[e] - a[e]) * t + u[e] * c + w[e] * s).concat(r); });
-        } else pts = (p.puntos || []).filter(Array.isArray).map(k => [num(k[0], 0), num(k[1], 0), num(k[2], 0), Math.max(MIN, num(k[3], num(p.r, 10)))]);
+        } else pts = (p.puntos || []).filter(Array.isArray).map(k => [num(k[0], 0), num(k[1], 0), num(k[2], 0), Math.max(MIN, num(k[3], num(p.r, 10))), ...(p.rz ? [Math.max(0, num(k[4], num(p.rz, 0)))] : [])]);
         if (pts.length < 2) return null;
         const suave = p.curvo !== false && p.tipo === "tubo"; if (p.cerrado === true && pts.length > 2) { if (suave) pts = refinar(pts, true, 181, 4.5, 3); pts.push(pts[0].slice()); } else if (suave) pts = refinar(pts, false, 181, 4.5, 3);
-        const mx = Math.max(...pts.map(k => k[3])), ancho = Math.max(0, num(p.rz, 0) - mx), comba = ancho && Array.isArray(p.centro) ? num(p.comba, 0) : 0, C = [num(p.centro && p.centro[0], 0), num(p.centro && p.centro[1], 0)], rz = Math.max(1, num(p.rz, 0)), zc = pts[0][2];
+        const mx = Math.max(...pts.map(k => k[3])); if (p.rz) pts = pts.map(k => [k[0], k[1], k[2], k[3], Math.max(0, num(k[4], 0) - mx)]); const ancho = p.rz ? Math.max(...pts.map(k => k[4])) : 0, comba = ancho && Array.isArray(p.centro) ? num(p.comba, 0) : 0, C = [num(p.centro && p.centro[0], 0), num(p.centro && p.centro[1], 0)], rz = Math.max(1, num(p.rz, 0)), zc = pts[0][2];
         const m = e => {
           if (!ancho) return mallaTubo(pts, e, !suave && p.tipo === "tubo");
           // cinta: la sección es un rectángulo con los cantos redondos; los bordes pueden caer hacia el centro
           const p0 = p, Q = aclarar(pts, e * .6), n = Q.length, q = Math.max(1, cuartos(mx, e * .7)), w = comba ? lim(Math.ceil(Math.sqrt(Math.abs(comba) / e) * .8), 2, 8) : 1;
           const an = Q.map((p, i) => {
-            const cierra = p0.cerrado === true, a = Q[i ? i - 1 : cierra ? n - 2 : 0], b = Q[i < n - 1 ? i + 1 : cierra ? 1 : n - 1], l = hip(b[0] - a[0], b[1] - a[1]) || 1, N = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], S = [];
+            const cierra = p0.cerrado === true, a = Q[i ? i - 1 : cierra ? n - 2 : 0], b = Q[i < n - 1 ? i + 1 : cierra ? 1 : n - 1], l = hip(b[0] - a[0], b[1] - a[1]) || 1, N = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], S = [], ancho = p[4];
             for (let j = 0; j <= w; j++) S.push([1, -ancho + 2 * ancho * j / w]); for (let j = 1; j < 2 * q; j++) { const g = Math.PI / 2 - j / q * Math.PI / 2; S.push([Math.sin(g), ancho + p[3] * Math.cos(g)]); }
             for (let j = 0; j <= w; j++) S.push([-1, ancho - 2 * ancho * j / w]); for (let j = 1; j < 2 * q; j++) { const g = -Math.PI / 2 + j / q * Math.PI / 2; S.push([Math.sin(g), -ancho - p[3] * Math.cos(g)]); }
             const fin = i === 0 || i === n - 1 ? (i ? 1 : -1) * p[3] * .7 : 0;
@@ -529,7 +529,7 @@ function crearFormas() {
   const nombres = c => (Array.isArray(c) ? c : [c]).filter(n => typeof n === "string" && n.trim()).map(n => n.trim().toLowerCase()), FINO = /(^|[\s_-])(ojos?|iris|pupilas?|parpados?|párpados?|nariz|labios?|pestañas?|dientes?|colmillos?)(?![a-zñáéíóú])|^brillo/i;
   function leerPartes(plano, tope = 1600) {
     const sal = [];
-    for (const [orden, p] of (plano && Array.isArray(plano.partes) ? plano.partes : []).slice(0, 400).entries()) {
+    for (const [orden, p] of (plano && Array.isArray(plano.partes) ? plano.partes : []).slice(0, 900).entries()) {
       if (!p || typeof p !== "object") continue;
       let una; try { una = forma(p); } catch { una = null; }
       if (!una || !una.caja.every(Number.isFinite)) continue;
@@ -584,7 +584,7 @@ function crearFormas() {
     return { ...plano, partes, ...(moviles && { moviles }), ...(plano.esqueleto && { esqueleto: Object.fromEntries(Object.entries(plano.esqueleto).map(([n, p]) => [n, y3(p)])) }) };
   }
   /** Agranda o encoge un plano entero: todo lo que es una longitud. */
-  const SIN_MEDIDA = new Set(["rot", "n", "dientes", "vueltas", "cuadrado", "abombado", "aplasta", "inclina", "arco", "cantidad", "ancho", "borde", "fuerza", "rug", "metal", "giro", "A", "alto_cm", "semilla", "varia", "abre", "lado", "hacia", "detalle", "eje"]);
+  const SIN_MEDIDA = new Set(["rot", "n", "dientes", "vueltas", "cuadrado", "abombado", "aplasta", "inclina", "arco", "cantidad", "ancho", "borde", "fuerza", "rug", "metal", "giro", "A", "alto_cm", "semilla", "varia", "abre", "lado", "hacia", "detalle", "eje", "recto"]);
   function escalar(plano, k) {
     const va = v => typeof v === "number" ? v * k : Array.isArray(v) ? v.map(va) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, SIN_MEDIDA.has(n) ? x : va(x)])) : v;
     const partes = plano.partes.map(p => { const q = va(p); if (p && (p.tipo === "neumatico" || p.tipo === "texto") && Number.isFinite(p.ancho)) q.ancho = p.ancho * k; return q; });      // en estas dos, «ancho» es una medida

@@ -126,11 +126,13 @@ function paraIA(plano) {
   p.partes = p.partes.filter(Boolean).map(({ en, ...q }) => { if (Array.isArray(q.traza)) { const { tipo, puntos, ...r } = q; return r; } if (Array.isArray(q.calco)) { const { tipo, puntos, ...r } = q; return r; } return Array.isArray(q.foto) || Array.isArray(q.desde) ? q : en ? { ...q, en } : q; });
   if (fotos) p.fotos = fotos.map(f => ({ puntos: f.puntos })); return JSON.stringify(corto(p));
 }
+/** Lo que una pieza conserva aunque pase a tener otra forma. */
+const NO_ES_FORMA = new Set(["nombre", "color", "material", "detras", "dibujo", "pintar", "transparente", "luz", "rug", "metal", "detalle", "capas", "relieve", "movil", "espejo", "espejoZ", "unico", "resta", "fusion", "con", "sobre", "n", "foto", "desde", "hacia", "quieta"]);
 /** La IA manda solo los cambios: se aplican sobre el plano. sin: "cambia" para dejar quietas las piezas que ya estaban. */
 function conCambios(plano, r, sin) {
   const p = structuredClone(plano), lista = x => Array.isArray(x) ? x.filter(Boolean) : [], quita = new Set(sin ? [] : lista(r.quita).map(x => claveDe(x.nombre || x))), cambia = new Map(sin ? [] : lista(r.cambia).filter(x => x.nombre).map(x => [claveDe(x.nombre), x])), puestas = new Map(), i0 = claveDe; delete p.ajustado; let n = quita.size + cambia.size;
   p.partes = p.partes.filter(x => x && !quita.has(claveDe(x.nombre))).map(x => {
-    const c = cambia.get(claveDe(x.nombre)); if (!c) return x; cambia.delete(claveDe(x.nombre)); const y = { ...x, ...c, nombre: x.nombre }; delete y.tras; for (const k in y) if (y[k] === null) delete y[k];
+    const c = cambia.get(claveDe(x.nombre)); if (!c) return x; cambia.delete(claveDe(x.nombre)); const y = { ...(c.tipo && x.tipo && c.tipo !== x.tipo ? Object.fromEntries(Object.entries(x).filter(([k]) => NO_ES_FORMA.has(k))) : x), ...c, nombre: x.nombre }; delete y.tras; for (const k in y) if (y[k] === null) delete y[k];
     if (["foto", "traza", "calco", "desde"].some(k => c[k])) for (const k of ["foto", "traza", "calco", "desde"]) if (!c[k]) delete y[k]; if (c.c || c.puntos || c.a) for (const k of ["foto", "traza", "calco", "desde", "en"]) if (!c[k]) delete y[k]; return y;
   });
   const nuevas = [...cambia.values(), ...lista(r.nuevas)].filter(esPieza); n += nuevas.length;
@@ -181,7 +183,7 @@ function medido(it) {
     if (!N) cada("No asoman en la foto: ", it.plano.partes.filter((p, i) => p && !p.resta && !ve.has(i + 1)).map(p => p.nombre).slice(0, 60));
   }
   cada("Zonas de la foto sin ninguna pieza encima, [u0,v0,u1,v1] (el rectángulo que las rodea; pueden ser tiras finas): ", (m.camaras || []).flatMap(c => (c.huecos || []).map(h => `[${h}]${N ? ` en la foto ${c.foto + 1}` : ""}`)).slice(0, 12));
-  cada("Piezas que se salen de la silueta de la foto, y por qué lado les sobra: ", m.avisos); cada("Puede que tapadas por otra que en la foto está detrás (se deduce por el color; mira si es verdad): ", m.tapadas); cada("Sueltas en el aire: ", m.sueltas); cada("Pegadas que no han encontrado superficie: ", m.sinSitio); return L.join("\n");
+  cada("Piezas que se salen de la silueta de la foto, y por qué lado les sobra: ", m.avisos); cada("Puede que tapadas por otra que en la foto está detrás (se deduce por el color; mira si es verdad): ", m.tapadas); cada("Sueltas en el aire: ", m.sueltas); cada("Pegadas que no han encontrado superficie: ", m.sinSitio); cada("Al moverse el personaje (corta la pieza en la articulación, tapa el hueco con otra o haz que toque lo que la lleva): ", m.separadas); if (m.uso?.copias >= m.uso?.tope) L.push(`No caben más de ${m.uso.tope} copias y las últimas de la lista no han salido: quita repeticiones que no se vean.`); return L.join("\n");
 }
 /** Desde dónde mira la foto principal, dicho con los ejes del objeto. */
 function deDonde(it) { const c = it.modelo.camaras?.[0]; if (!c) return ""; const d = [Math.sin(c.giro) * Math.cos(c.alza), -Math.sin(c.alza), Math.cos(c.giro) * Math.cos(c.alza)]; return "La foto principal mira el objeto desde: " + d.map((x, e) => Math.abs(x) < .2 ? "" : ["x", "y", "z"][e] + (x > 0 ? " mayor" : " menor") + (Math.abs(x) > .75 ? " (sobre todo)" : "")).filter(Boolean).join(", ") + ". Lo que da al lado contrario es lo que no se ve."; }
@@ -255,7 +257,7 @@ async function probarCodigo(it, codigo, guia, valores = {}) {
     try { it.nuevo = { codigo, ...await ejecutarCodigo(codigo, valores) }; return codigo; }
     catch (e) {
       if (e.anulado || n >= 2) throw e.anulado ? e : new Error("El código de la IA no funciona: " + e.message); dice(it, "La IA arregla un error de su código");
-      const t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(codigo) }, { role: "user", content: `Ese código da este error: ${e.message}\nCorrígelo. Responde solo con los trozos que cambian, uno o varios bloques con este formato exacto:\n<<<<\nlíneas del código actual, copiadas tal cual\n====\nlíneas nuevas\n>>>>` }], null, cuentaCodigo);
+      const t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(codigo) }, { role: "user", content: `Ese código da este error: ${e.message}\nCorrígelo. ${BLOQUES}` }], null, cuentaCodigo);
       codigo = await ponerBloques(it, codigo, t, guia);
     }
   }
@@ -276,21 +278,28 @@ async function escribirCodigo(it) {
 async function ponerCodigo(it, codigo, valores = {}) {
   if (it.codigo) guardarVersion(it); it.codigo = codigo; it.valores = valores; it.retoques = {}; await prepararPlano(it, it.nuevo?.codigo === codigo ? it.nuevo : null); it.nuevo = null; const n = it.plano.nombre; if (n) it.nombre = n; dice(it, "Esculpiendo"); await rehacer(it, { rapido: true });
 }
-/** Las vistas del modelo y, si tiene algo que se mueve, una más con todo abierto o andando. */
+/** Las vistas del modelo, de lejos y de cerca, y si tiene algo que se mueve, con todo abierto o andando. nota: lo que se ve en cada imagen. */
 function vistasTexto(it) {
-  const m = it.modelo, L = [fotografiar(m, SEIS.texto)], abre = m.grupos.some(g => g.giro && Math.abs(g.giro) < 360), an = m.huesos && esqueleto.animaciones(m.huesos).find(a => a.nombre === "andar") || null;
-  if (abre) L.push(fotografiar(m, [[.6, .3, .72], [-.7, .15, .72], [.3, .9, .8]], { mover: true, tiempo: Math.PI / 1.6 })); if (an) L.push(fotografiar(m, [[.6, .15], [Math.PI / 2, .05], [Math.PI + .6, .15]], { pose: esqueleto.matrices(m.huesos, an.f(.25)) }));
-  return { L, nota: (abre ? " Va otra imagen con las piezas móviles abiertas del todo: comprueba el eje, el sentido y lo que se ve dentro." : "") + (an ? " Y otra con el personaje andando: comprueba que nada se rompe por las articulaciones." : "") };
+  const m = it.modelo, L = [fotografiar(m, SEIS.texto)], abre = m.grupos.some(g => g.giro && Math.abs(g.giro) < 360), an = m.huesos && esqueleto.animaciones(m.huesos).find(a => a.nombre === "andar") || null, t = visor.ok && ladosDe(m), ancho = t && Math.max(t[0], t[2]) > t[1] * 1.35, nota = ["La primera imagen tiene seis vistas: arriba, de frente, tres cuartos y de lado; abajo, por detrás, desde arriba y de cerca."];
+  const cerca = ancho ? [[.5, .2, 1.9, .85, 0], [.5, .2, 1.9, -.85, 0]] : [[.4, .14, 1.9, 0, -.85], [.4, .14, 1.9, 0, .85]]; L.push(fotografiar(m, [...cerca, [Math.PI + .6, .2, 1.35], [.6, -.8]], {}, 540, 2)); nota.push(`La segunda, el mismo modelo más de cerca: arriba, ${ancho ? "su mitad izquierda y su mitad derecha" : "su mitad de arriba y su mitad de abajo"}; abajo, por detrás y visto desde debajo del suelo.`);
+  if (abre) { L.push(fotografiar(m, [[.6, .3, .82], [-.7, .15, .82], [.2, .5, 1.5]], { mover: true, tiempo: Math.PI / 1.6 })); nota.push("Otra, con las piezas móviles abiertas del todo: comprueba el eje, el sentido y lo que se ve dentro."); }
+  if (an) { L.push(fotografiar(m, [[.6, .15], [Math.PI / 2, .05], [Math.PI + .6, .15]], { pose: esqueleto.matrices(m.huesos, an.f(.25)) })); nota.push("Otra, con el personaje andando: comprueba que nada se abre ni se suelta por las articulaciones."); }
+  return { L, nota: nota.join(" ") };
 }
-const avisosTexto = it => [...(it.avisos || []), it.modelo.sueltas?.length && "Sueltas en el aire: " + it.modelo.sueltas.join("; "), it.modelo.sinSitio?.length && "No encuentran dónde pegarse: " + it.modelo.sinSitio.join("; ")].filter(Boolean).map(a => "Medido por el programa. " + a + ".").join("\n");
+/** Lo que mide el modelo en cada eje. */
+function ladosDe(m) { const P = m.pos, a = [1 / 0, 1 / 0, 1 / 0], b = [-1 / 0, -1 / 0, -1 / 0]; for (let i = 0; i < P.length; i++) { const e = i % 3; if (P[i] < a[e]) a[e] = P[i]; if (P[i] > b[e]) b[e] = P[i]; } return b.map((v, e) => v - a[e]); }
+const avisosTexto = it => {
+  const m = it.modelo, u = m.uso, L = [...(it.avisos || []), m.sueltas?.length && "Sueltas en el aire: " + m.sueltas.join("; "), m.sinSitio?.length && "No encuentran dónde pegarse: " + m.sinSitio.join("; "), m.separadas?.length && "Al moverse el personaje, " + m.separadas.join("; ") + ": corta la pieza en la articulación, tapa el hueco con otra o haz que toque lo que la lleva", u && `Usadas ${u.piezas} de 400 piezas y ${u.copias} de ${u.tope} copias${u.copias >= u.tope ? ": no caben más, y las últimas de la lista no han salido; quita repeticiones que no se vean" : ""}`];
+  return L.filter(Boolean).map(a => "Medido por el programa. " + a + ".").join("\n");
+};
 async function revisarCodigo(it) {
   if (!puedeVer) return false;      // sin ver el modelo no hay nada que revisar
-  const guia = guiaTexto(it), v = vistasTexto(it), t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_REVISION_TEXTO, v.nota.trim(), avisosTexto(it)].filter(Boolean).join("\n\n") }], puedeVer ? caber(v.L, maxImagenes) : null, cuentaCodigo);
+  const guia = guiaTexto(it), v = vistasTexto(it), t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_REVISION_TEXTO.replace("{VISTAS}", v.nota), avisosTexto(it)].filter(Boolean).join("\n\n") }], puedeVer ? caber(v.L, maxImagenes) : null, cuentaCodigo);
   if (!/<<<<|```/.test(t)) return false; const nuevo = await ponerBloques(it, it.codigo, t, guia); if (nuevo.trim() === it.codigo.trim()) return false; await ponerCodigo(it, await probarCodigo(it, nuevo, guia)); return true;
 }
 async function cambiarCodigo(it, cambio) {
   if (!it.modelo) { await prepararPlano(it); await rehacer(it, { rapido: true }); } const guia = guiaTexto(it), v = vistasTexto(it), tocadas = Object.entries(it.retoques || {}).map(([n, r]) => `«${n}»: ${r.quita ? "quitada" : [r.color && "color " + r.color, r.material && "material " + r.material].filter(Boolean).join(", ")}`), mov = Object.entries(it.valores || {}).map(([n, x]) => `${n} = ${x}`);
-  const t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_CAMBIO_TEXTO, "El cambio: «" + cambio + "»", tocadas.length && "La persona ya ha retocado a mano estas piezas; pásalo también al código: " + tocadas.join("; ") + ".", mov.length && "Y ha movido estos controles; déjalos como valores iniciales: " + mov.join(", ") + ".", "En la imagen, el modelo actual en seis vistas: arriba, de frente, tres cuartos y de lado; abajo, por detrás, desde arriba y de cerca." + v.nota].filter(Boolean).join("\n\n") }], puedeVer ? caber(v.L, maxImagenes) : null, cuentaCodigo);
+  const t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_CAMBIO_TEXTO, "El cambio: «" + cambio + "»", tocadas.length && "La persona ya ha retocado a mano estas piezas; pásalo también al código: " + tocadas.join("; ") + ".", mov.length && "Y ha movido estos controles; déjalos como valores iniciales: " + mov.join(", ") + ".", "El modelo actual. " + v.nota].filter(Boolean).join("\n\n") }], puedeVer ? caber(v.L, maxImagenes) : null, cuentaCodigo);
   const nuevo = await ponerBloques(it, it.codigo, t, guia); if (nuevo.trim() === it.codigo.trim()) throw new Error("La IA no ha encontrado qué cambiar. Dilo con otras palabras, nombrando la parte."); await ponerCodigo(it, await probarCodigo(it, nuevo, guia));
 }
 

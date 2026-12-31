@@ -55,21 +55,44 @@ function crearEsqueleto() {
     const porPieza = piezas.map(() => []); for (let i = 0; i < n; i++) porPieza[de[i]].push(i); const bulto = piezas.map(p => (p.caja[3] - p.caja[0]) * (p.caja[4] - p.caja[1]) * (p.caja[5] - p.caja[2])), hecha = new Uint8Array(piezas.length);
     /** Lo que pesa cada hueso en un punto de una pieza ya resuelta. */
     const enPieza = (k, x, y, z) => { const w = new Float32Array(nh); if (dentro[k].length) { pesos(x, y, z, dentro[k]).forEach((v, q) => { w[dentro[k][q]] = v; }); return w; } const V = porPieza[k]; let m = 1e18, c = V[0]; for (let q = 0, s = Math.max(1, V.length / 700 | 0); q < V.length; q += s) { const i = V[q], d = (P[i * 3] - x) ** 2 + (P[i * 3 + 1] - y) ** 2 + (P[i * 3 + 2] - z) ** 2; if (d < m) { m = d; c = i; } } for (let b = 0; b < nh; b++) w[b] = W[c * nh + b]; return w; };
-    const cerca = talla * .035, resolver = (j, fondo) => {
-      if (hecha[j]) return; hecha[j] = 1; const V = porPieza[j]; if (!V.length) return; const todas = w => { for (const i of V) W.set(w, i * nh); };
-      if (piezas[j].quieta && raiz >= 0) { const w = new Float32Array(nh); w[raiz] = 1; return todas(w); }
-      if (dentro[j].length) { for (const i of V) W.set(enPieza(j, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i * nh); return; }
-      // sin hueso propio: cuelga de la pieza que más toca, que puede ser otra sin hueso (el botón de una capa, la joya de un cinturón)
-      const S = V.filter((_, q) => q % Math.max(1, V.length / 140 | 0) === 0).map(i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]), toca = new Map(); let mejor = [1e9, -1];
-      piezas.forEach((p, k) => { if (k === j || !porPieza[k].length || p.quieta || !(dentro[k].length || bulto[k] > bulto[j] * 1.4)) return; const A = cajas[k], B = cajas[j]; if (mejor[1] >= 0 && (A[0] - cerca > B[3] || B[0] - cerca > A[3] || A[1] - cerca > B[4] || B[1] - cerca > A[4] || A[2] - cerca > B[5] || B[2] - cerca > A[5])) return; let c = 0, s = 0; for (const q of S) { if (lejos(cajas[k], ...q) > cerca) continue; const d = Math.max(0, p.d(...q)); if (d < cerca) { c++; s += 1 - d / cerca; } if (d < mejor[0]) mejor = [d, k]; } if (c) toca.set(k, s); });
-      let amo = [...toca].sort((a, b) => b[1] - a[1])[0]?.[0] ?? mejor[1]; if (amo < 0) { let m = 1e9; piezas.forEach((p, k) => { if (k === j || !dentro[k].length || !porPieza[k].length) return; let s = 0; for (const q of S) s += Math.max(0, p.d(...q)); if (s < m) { m = s; amo = k; } }); } if (amo < 0) { const w = new Float32Array(nh); w[0] = 1; return todas(w); }
-      resolver(amo, fondo + 1); const f = piezas[amo].d, D = S.map(q => [Math.max(0, f(...q)), q]).sort((a, b) => a[0] - b[0]), juntos = D.filter(d => d[0] < cerca);
+    // lo que no lleva hueso cuelga de lo que toca, y puede ser otra pieza sin hueso (el botón de una capa, la joya de un cinturón). Se tira
+    // primero del enlace más fuerte: así el escudo sigue al asa y el asa a la mano, aunque el escudo roce también la pierna
+    const cerca = talla * .035, todas = (j, w) => { for (const i of porPieza[j]) W.set(w, i * nh); }, sin = [], roza = new Map(), quien = piezas.map(() => []), une = new Map();
+    piezas.forEach((p, j) => {
+      const V = porPieza[j]; if (!V.length) return; if (p.quieta && raiz >= 0) { const w = new Float32Array(nh); w[raiz] = 1; hecha[j] = 2; todas(j, w); } else if (dentro[j].length) { hecha[j] = 1; for (const i of V) W.set(enPieza(j, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i * nh); } else sin.push(j);
+    });
+    const muestras = new Map(sin.map(j => { const V = porPieza[j]; return [j, V.filter((_, q) => q % Math.max(1, V.length / 140 | 0) === 0).map(i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])]; }));
+    for (const j of sin) { const S = muestras.get(j), B = cajas[j], L = []; piezas.forEach((p, k) => { if (k === j || hecha[k] === 2 || !porPieza[k].length) return; const A = cajas[k]; if (A[0] - cerca > B[3] || B[0] - cerca > A[3] || A[1] - cerca > B[4] || B[1] - cerca > A[4] || A[2] - cerca > B[5] || B[2] - cerca > A[5]) return; let s = 0, m = cerca, c = null; for (const q of S) { if (lejos(A, ...q) > cerca) continue; const d = Math.max(0, p.d(...q)); if (d < cerca) s += 1 - d / cerca; if (d < m) { m = d; c = q; } } if (c) { L.push([k, s / S.length, c]); quien[k].push(j); } }); roza.set(j, L); }
+    const enMano = (k, q) => { const w = enPieza(k, ...q); let b = 0; for (let i = 1; i < nh; i++) if (w[i] > w[b]) b = i; return H[b].rol === "mano"; };
+    const tira = k => { for (const j of quien[k]) if (!hecha[j]) { const [, s, q] = roza.get(j).find(l => l[0] === k), v = s * (enMano(k, q) ? 2.5 : 1); if (!une.has(j) || v > une.get(j)[0]) une.set(j, [v, k]); } };
+    const cuelga = (j, amo) => {
+      const f = piezas[amo].d, S = muestras.get(j), D = S.map(q => [Math.max(0, f(...q)), q]).sort((a, b) => a[0] - b[0]), juntos = D.filter(d => d[0] < cerca); hecha[j] = 1;
       // muy pegada (un cinturón, una manga): cada punto sigue al de debajo. Si no (una espada, una capa), va rígida desde donde se sujeta
-      if (juntos.length > S.length * .6 && bulto[amo] > bulto[j] * .5) { for (const i of V) W.set(enPieza(amo, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i * nh); return; }
+      if (juntos.length > S.length * .6 && bulto[amo] > bulto[j] * .5) { for (const i of porPieza[j]) W.set(enPieza(amo, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i * nh); return; }
       let K = (juntos.length > 2 ? juntos : D.slice(0, Math.max(3, Math.ceil(S.length * .12)))).map(d => d[1]); const y0 = piezas[j].caja[1], alto = piezas[j].caja[4] - y0, arriba = Math.max(...K.map(q => q[1])); if (alto > talla * .2 && arriba > y0 + alto * .7) K = K.filter(q => q[1] > arriba - alto * .18);      // lo que cuelga se sujeta por arriba
-      const w = new Float32Array(nh); for (const q of K) enPieza(amo, ...q).forEach((v, b) => { w[b] += v; }); const m = Math.max(...w); let s = 0; for (let b = 0; b < nh; b++) { if (w[b] < m * .3) w[b] = 0; s += w[b]; } for (let b = 0; b < nh; b++) w[b] /= s; todas(w);
+      const w = new Float32Array(nh); for (const q of K) enPieza(amo, ...q).forEach((v, b) => { w[b] += v; }); const m = Math.max(...w); let s = 0; for (let b = 0; b < nh; b++) { if (w[b] < m * .3) w[b] = 0; s += w[b]; } for (let b = 0; b < nh; b++) w[b] /= s; todas(j, w);
     };
-    piezas.forEach((_, j) => resolver(j, 0));
+    piezas.forEach((_, k) => { if (hecha[k] === 1) tira(k); });
+    for (let falta = sin.length; falta > 0; falta--) {
+      let j = -1, amo = -1, v = 0; for (const [i, [s, k]] of une) if (s > v) { v = s; j = i; amo = k; }
+      if (j < 0) { let m = 1e9; for (const i of sin) if (!hecha[i]) piezas.forEach((p, k) => { if (hecha[k] !== 1 || !dentro[k].length || !porPieza[k].length) return; const S = muestras.get(i); let s = 1e9; for (let q = 0; q < S.length; q += 4) s = Math.min(s, Math.max(0, p.d(...S[q]))); if (s < m) { m = s; j = i; amo = k; } }); }
+      if (j < 0) { const w = new Float32Array(nh); w[0] = 1; for (const i of sin) if (!hecha[i]) todas(i, w); break; }
+      une.delete(j); cuelga(j, amo); tira(j);
+    }
+    /** Qué se suelta del cuerpo en una postura. Dos piezas que se tocaban siguen juntas si algún punto de contacto se mueve igual con las dos. */
+    let roces = null; const separa = posturas => {
+      if (!roces) { roces = []; for (let j = 0; j < piezas.length; j++) { const V = porPieza[j]; if (!V.length || piezas[j].quieta) continue; const S = V.filter((_, q) => q % Math.max(1, V.length / 90 | 0) === 0).map(i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); piezas.forEach((p, k) => { if (k === j || p.quieta || !porPieza[k].length || cajas[k].some((v, e) => e < 3 ? v - 2 > cajas[j][e + 3] : v + 2 < cajas[j][e - 3])) return; const L = S.filter(q => lejos(cajas[k], ...q) < talla * .004 && p.d(...q) < talla * .004).slice(0, 24); if (L.length) roces.push([j, k, L.map(q => [q, enPieza(j, ...q), enPieza(k, ...q)])]); }); } }
+      const lleva = (M, w, [x, y, z]) => { const s = [0, 0, 0]; for (let b = 0; b < nh; b++) if (w[b]) for (let e = 0; e < 3; e++) s[e] += w[b] * (M[b * 16 + e] * x + M[b * 16 + 4 + e] * y + M[b * 16 + 8 + e] * z + M[b * 16 + 12 + e]); return s; }, sale = new Map(), tope = talla * .03;
+      const grupos = falta => { const r = piezas.map((_, i) => i), f = i => { while (r[i] !== i) i = r[i] = r[r[i]]; return i; }; roces.forEach(([j, k], n) => { if (falta[n] < tope) r[f(j)] = f(k); }); return f; }, quietos = grupos(roces.map(() => 0));
+      for (const M of posturas) {
+        const falta = roces.map(([, , L]) => Math.min(...L.map(([q, a, b]) => largo(menos(lleva(M, a, q), lleva(M, b, q)))))), f = grupos(falta), peso = new Map(), cuerpo = new Map(); piezas.forEach((_, i) => { if (porPieza[i].length) peso.set(f(i), (peso.get(f(i)) || 0) + bulto[i]); });
+        piezas.forEach((_, i) => { if (porPieza[i].length) { const c = quietos(i); if (!cuerpo.has(c) || peso.get(f(i)) > peso.get(cuerpo.get(c))) cuerpo.set(c, f(i)); } });
+        const cerca = new Map(); roces.forEach(([j, k], n) => { for (const [a, b] of [[j, k], [k, j]]) { const g = f(a); if (g === f(b) || g === cuerpo.get(quietos(a))) continue; const m = cerca.get(g); if (!m || falta[n] < m[0]) cerca.set(g, [falta[n], a, b]); } });
+        for (const [g, [m, a, b]] of cerca) { const v = sale.get(a); if (!v || m > v.falta) sale.set(a, { pieza: a, de: b, falta: m, con: piezas.reduce((s, _, i) => s + (porPieza[i].length && f(i) === g ? 1 : 0), 0) - 1 }); }
+      }
+      // una hojita suelta no se nota: solo cuenta lo que tiene cierto tamaño
+      return [...sale.values()].filter(s => s.con > 2 || Math.max(...[0, 1, 2].map(e => cajas[s.pieza][e + 3] - cajas[s.pieza][e])) > talla * .09).sort((a, b) => b.falta - a.falta);
+    };
     // donde dos piezas se funden, el paso de un hueso a otro se suaviza por la superficie
     const llave = new Map(), id = new Int32Array(n), una = []; for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 20)},${Math.round(P[i * 3 + 1] * 20)},${Math.round(P[i * 3 + 2] * 20)}`; let q = llave.get(k); if (q === undefined) { llave.set(k, q = una.length); una.push(i); } id[i] = q; }
     const m = una.length, aristas = new Set(); for (let t = 0; t < T.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[T[t + e]], b = id[T[t + (e + 1) % 3]]; if (a !== b) aristas.add(a < b ? a * 4194304 + b : b * 4194304 + a); }
@@ -79,7 +102,7 @@ function crearEsqueleto() {
     for (let v = 0; v < vueltas; v++) { const N = V.slice(), s = new Float32Array(m).fill(0); let medio = 0; for (const x of lg) medio += x; medio /= lg.length || 1; for (let q = 0; q < m; q++) { s[q] = medio * 2; for (let b = 0; b < nh; b++) N[q * nh + b] = V[q * nh + b] * s[q]; } for (let e = 0; e < lg.length; e++) { const a = A[e * 2], b = A[e * 2 + 1], w = lg[e]; s[a] += w; s[b] += w; for (let k = 0; k < nh; k++) { N[a * nh + k] += V[b * nh + k] * w; N[b * nh + k] += V[a * nh + k] * w; } } for (let q = 0; q < m; q++) for (let b = 0; b < nh; b++) N[q * nh + b] /= s[q]; V = N; }
     const hj = new Uint8Array(n * 4), hw = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) { const o = id[i] * nh, L = []; for (let b = 0; b < nh; b++) if (V[o + b] > .004) L.push([V[o + b], b]); L.sort((a, b) => b[0] - a[0]); const Q = L.slice(0, 4), s = Q.reduce((a, q) => a + q[0], 0) || 1; Q.forEach(([w, b], e) => { hj[i * 4 + e] = b; hw[i * 4 + e] = w / s; }); if (!Q.length) hw[i * 4] = 1; }
-    return { hj, hw };
+    return { hj, hw, separa };
   }
 
   /* ───── Animaciones ───── */

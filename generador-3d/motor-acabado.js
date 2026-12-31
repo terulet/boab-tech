@@ -37,7 +37,11 @@ function crearAcabado(F) {
     papel:    { metal: 0, rug: .96, bajo: .4, claro: .95, oscuro: 1, relieve: .4, grano: ["liso", 4, .02, .03] }
   };
   const SIN = { metal: 0, rug: .62, bajo: .35, claro: .9, oscuro: .95, relieve: .5, grano: ["liso", 3, .02, .05] }, ALIAS = { acero: "metal", aluminio: "metal", oro: "metal", hierro: "metal", vidrio: "cristal", caucho: "goma", neumatico: "goma", lana: "tela", cera: "piel", carne: "piel", barro: "tierra", arena: "tierra", nieve: "tierra", cesped: "hierba", musgo: "hierba", pasto: "hierba", planta: "hierba", arbusto: "hierba", hojas: "hoja", petalo: "hoja", flor: "hoja", fruta: "hoja", cuerno: "hueso", marfil: "hueso", diente: "hueso", una: "hueso", carton: "papel", ladrillo: "piedra", ladrillos: "piedra", teja: "ceramica", corcho: "madera", mimbre: "madera", hormigon: "piedra", laca: "pintura", esmalte: "ceramica", carbono: "plastico" };
-  const materialDe = p => MATERIALES[p.material] || MATERIALES[ALIAS[p.material]] || SIN;
+  /** Lo que hace la luz en una pieza: lo de su material, salvo el brillo (rug) o el metal que ella misma diga. */
+  const materialDe = p => {
+    if (p.mat) return p.mat; const M = MATERIALES[p.material] || MATERIALES[ALIAS[p.material]] || SIN, d = p.def; if (!d || !(Number.isFinite(d.rug) || Number.isFinite(d.metal))) return M;
+    const rug = lim(num(d.rug, M.rug), .04, 1); return p.mat = { ...M, rug, bajo: Math.min(M.bajo, rug), metal: lim(num(d.metal, M.metal), 0, 1) };
+  };
   const BLANDOS = new Set(["piel", "pelo", "tela", "cuero", "carne", "lana", "cera", ""]);
 
   /* ───── 1. Conchas ───── */
@@ -758,7 +762,7 @@ function crearAcabado(F) {
         const peso = vistas.length ? .55 + .45 * Math.min(1, a / b * 2.2) : 1; R.push([s.w * peso, s.h * peso]); donde.push([l, i]); return { peso, visto: a / b }; }); }
       const caben = (k, W, H) => empaquetar(R.map(r => [Math.ceil(r[0] * k) + 2 * M0 + 1, Math.ceil(r[1] * k) + 2 * M0 + 1]), W, H), area = R.reduce((s, r) => s + r[0] * r[1], 0), tope = esc * (o.nitidez || 1.3);
       let W = T, H = T, k = 0, P2 = null; const busca = (W, H) => { let a = 0, b = Math.min(tope, Math.sqrt(W * H / area) * 1.02), p = null; const q = caben(b, W, H); if (q) return [b, q]; for (let i = 0; i < 9; i++) { const c = (a + b) / 2, r = caben(c, W, H); if (r) { a = c; p = r; } else b = c; } return [a, p]; };
-      for (;;) { [k, P2] = busca(W, H); if (!P2) throw new Error("El modelo tiene demasiadas piezas para esta textura."); if (k < tope || W <= 512) break; const [w, h] = W === H ? [W, H / 2] : [W / 2, H], r = busca(w, h); if (r[0] < tope) break; W = w; H = h; }
+      for (;;) { [k, P2] = busca(W, H); if (!P2) { if (W >= 4096) throw new Error("El modelo tiene demasiadas piezas para esta textura."); W *= 2; H *= 2; continue; } if (k < tope || W <= 512) break; const [w, h] = W === H ? [W, H / 2] : [W / 2, H], r = busca(w, h); if (r[0] < tope) break; W = w; H = h; }
       P2.forEach(([x, y, g], n) => { const [l, i] = donde[n], s = l.m.islas[i], q = l.sitios[i], z = k * q.peso; q.k = z; if (g) { q.E1 = s.Y; q.E2 = s.X.map(v => -v); q.x = x + M0 - s.y0 * z; q.y = y + M0 + (s.x0 + s.w) * z; } else { q.E1 = s.X; q.E2 = s.Y; q.x = x + M0 - s.x0 * z; q.y = y + M0 - s.y0 * z; } });
       marca("reparto");
 

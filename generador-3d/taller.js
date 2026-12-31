@@ -67,7 +67,7 @@ function crearTaller(F) {
         const e = pila[pila.length - 1]; let q = e.k === 1 ? p : F.escalar({ partes: [p] }, e.k).partes[0]; const cae = Array.isArray(p.desde), suelta = cae || (p.esparce && typeof p.esparce === "object");
         q = centrarCapas(colocar(q), e.k === 1 ? p : { ...p, c: Array.isArray(p.c) ? v3(p.c).map(x => x * e.k) : p.c }); if (p.fusion === undefined && !SE_FUNDE.test(F.limpiaMaterial(p.material))) q.fusion = 0; if (suelta && !cae && p.fusion === undefined) q.fusion = 0; if (e.movil && !p.movil) q.movil = e.movil; if (e.quieta && p.quieta === undefined) q.quieta = true;
         const pone = q => { if (partes.length >= 400) throw new Error("Hay más de 400 piezas, contando las de los bucles. Usa repite, radial, espejo o esparce para lo que se repite, o quita las que no se ven."); partes.push(q); };
-        if (e.cae && !(suelta && !cae)) { const D = v3(p.desde), local = cae ? e.L.map(M => junta(M, { A: I, t: D.map(x => x * e.k) })) : e.L; pone({ ...q, sobre: e.cae.sobre, hacia: e.cae.hacia, desde: e.cae.sitios.map(s => s.t), voltea: e.cae.sitios.map(s => s.voltea), local }); }      // todo el conjunto apoyado en otra pieza
+        if (e.cae && !(suelta && !cae)) { const D = v3(p.desde), local = cae ? e.L.map(M => junta(M, { A: I, t: D.map(x => x * e.k) })) : e.L; if (e.cae.esparce) { delete q.desde; pone({ ...q, esparce: e.cae.esparce, local }); } else pone({ ...q, sobre: e.cae.sobre, hacia: e.cae.hacia, desde: e.cae.sitios.map(s => s.t), voltea: e.cae.sitios.map(s => s.voltea), local }); }      // todo el conjunto apoyado en otra pieza
         else if (cae) for (const M of e.L) pone({ ...q, desde: F.lleva(M.A, ...v3(q.desde)).map((x, i) => x + M.t[i]) });
         else pone(suelta || (e.L.length === 1 && quieto(e.L[0].A) && !e.L[0].t.some(Boolean)) ? q : { ...q, en: e.L });
         return q;
@@ -76,6 +76,9 @@ function crearTaller(F) {
       grupo(o, f) {
         if (typeof o === "function") { f = o; o = {}; } if (typeof f !== "function") throw new Error("grupo() necesita una función con sus piezas."); o = o || {};
         const e = pila[pila.length - 1], k = e.k * F.lim(num(o.escala, 1), .01, 100);
+        if (o.esparce && typeof o.esparce === "object" && !e.cae) {      // todo el conjunto, repartido por una superficie: flores, árboles, farolas
+          pila.push({ L: copiasDe({ ...o, radial: null, repite: null, espejo: false, espejoZ: false }, { A: giro(o.rot), t: v3(o.c).map(x => x * k) }, k), k, movil: "", quieta: o.quieta === true || e.quieta, cae: { esparce: e.k === 1 ? o.esparce : F.escalar({ partes: [{ esparce: o.esparce }] }, e.k).partes[0].esparce } }); try { return f(); } finally { pila.pop(); }
+        }
         if (Array.isArray(o.desde) && !e.cae) {      // cae sobre una superficie: dentro, z mira hacia fuera de ella
           const S = copiasDe(o, { A: I, t: v3(o.desde).map(x => x * e.k) }, e.k), sitios = e.L.flatMap(P => S.map(Q => junta(P, Q))).slice(0, 200).map(M => ({ t: M.t, voltea: F.determinante(M.A) < 0 }));
           pila.push({ L: [{ A: giro(o.rot), t: v3(o.c).map(x => x * k) }], k, movil: o.movil || e.movil, quieta: o.quieta === true || e.quieta, cae: { sitios, sobre: o.sobre, hacia: o.hacia } }); try { return f(); } finally { pila.pop(); }
@@ -100,7 +103,7 @@ function crearTaller(F) {
     if (!L.some(p => !p.resta)) throw new Error("Ninguna pieza es válida. " + avisos.join(" "));
     const nombres = new Set(partes.map(p => String(p.nombre || "").trim().toLowerCase())), perdidas = partes.flatMap(p => [...(Array.isArray(p.con) ? p.con : p.con ? [p.con] : []), p.sobre, p.esparce && p.esparce.sobre].filter(n => typeof n === "string" && ![...nombres].some(m => F.seLlama(m, n))).map(n => `«${p.nombre || p.tipo}» busca la pieza «${n}», que no existe`)); if (perdidas.length) avisos.push([...new Set(perdidas)].slice(0, 8).join("; "));
     const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const p of L) if (!p.resta && !p.def.desde && !p.def.esparce) for (let e = 0; e < 3; e++) { a[e] = Math.min(a[e], p.caja[e]); b[e] = Math.max(b[e], p.caja[e + 3]); } const lado = Math.max(...b.map((x, e) => x - a[e]));
-    if (lado > 0 && (lado < 550 || lado > 1700)) plano = F.escalar(plano, 1000 / lado);
+    if (lado > 0 && (lado < 550 || lado > 1700)) plano = { ...F.escalar(plano, 1000 / lado), escala: 1000 / lado };
     return { plano: F.darVuelta(plano), medidas, avisos };
   }
 

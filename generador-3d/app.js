@@ -82,13 +82,13 @@ addEventListener("keydown", e => { if (e.key === "Escape") { if (elegida) elegir
 async function graficaLista() { for (let i = 0; i < 60 && visor.ok && visor.perdido(); i++) await new Promise(r => setTimeout(r, 500)); }
 const SEIS = { fotos: [[0, .06], [.75, .3], [Math.PI / 2, .06], [Math.PI, .06], [0, 1.35], [Math.PI + .75, .3]], texto: [[0, .06], [.7, .28], [Math.PI / 2, .06], [Math.PI, .06], [.5, 1.1], [.7, .2, 1.9]] };
 /**
- * Fotografía un modelo desde varios sitios, aunque en pantalla haya otro. vistas: [giro, alza, zoom]. El modelo llena cada recuadro, que es más
+ * Fotografía un modelo desde varios sitios, aunque en pantalla haya otro. vistas: [giro, alza, zoom, dx, dy]. El modelo llena cada recuadro, que es más
  * ancho o más alto según lo que se vea. Devuelve un lienzo.
  */
 function fotografiar(m, vistas, extra = {}, L = vistas.length > 1 ? 560 : 512, columnas = 3) {
   const c0 = lienzoNuevo(2, 2, "#fff"); if (!visor.ok) return c0; const antes = visor.malla?.g; if (antes !== m) visor.cargar(m); const t = visor.malla.tam, ancho = Math.max(t[0], t[2]), k = vistas.length > 1 ? Math.max(.62, Math.min(1.5, ancho / Math.max(t[1], ancho * .3))) : 1;
   const w = Math.round(L * Math.sqrt(k)), h = Math.round(L / Math.sqrt(k)), n = Math.min(columnas, vistas.length), c = lienzoNuevo(w * n, h * Math.ceil(vistas.length / n), "#fff"), g = c.getContext("2d"); lienzo.width = w; lienzo.height = h;
-  vistas.forEach(([giro, alza, zoom = 1], i) => { visor.pintar({ modo: "final", suelo: true, fondo: [.925, .93, .93], ...extra, ...visor.encajar({ giro, alza, zoom, w, h }) }); g.drawImage(lienzo, i % n * w, Math.floor(i / n) * h); });
+  vistas.forEach(([giro, alza, zoom = 1, dx = 0, dy = 0], i) => { visor.pintar({ modo: "final", suelo: true, fondo: [.925, .93, .93], ...extra, ...visor.encajar({ giro, alza, zoom, dx, dy, w, h }) }); g.drawImage(lienzo, i % n * w, Math.floor(i / n) * h); });
   if (!antes) visor.vaciar(); else if (antes !== m) visor.cargar(antes); dibujar(performance.now()); return c;
 }
 const retratar = m => { try { return visor.ok ? fotografiar(m, [[.6, .22]], {}, 160).toDataURL("image/jpeg", .85) : null; } catch { return null; } };
@@ -111,7 +111,7 @@ async function esculpir(it, plano, { rapido = 0, miradas, archivos, aparte, sinF
   if (!aparte) it.anular?.(); const orden = {}, foto = it.tipo !== "texto" && !sinFoto, tx = rapido > 1 ? 512 : rapido ? 1024 : +$("textura").value; if (!aparte) it.anular = () => { orden.no = true; it.anular = null; };
   const tope = foto && Math.max(1280, Math.round(MAX_FOTO / Math.sqrt(Math.max(1, (it.tomas.length + 1) / 2))));      // con muchas fotos, más pequeñas: el móvil tiene poca memoria
   const entrada = async f => { const p = { ...pixeles(f.lienzo), tolerancia: f.tolerancia }; if (tx > 1024 && f.url) try { const g = reducir(await lienzoDe(f.url), tope); if (g.width > p.w * 1.1) p.hd = pixeles(g); } catch {} return p; };      // si no se puede, vale la normal
-  const datos = { plano, miradas, tolerancia: it.tolerancia, calidad: rapido > 1 ? .32 : rapido ? .45 : +$("detalle").value, triangulos: rapido > 1 ? 14000 : rapido ? 24000 : +$("triangulos").value, textura: plano ? tx : tx / 2, detalle: rapido ? 110 : 160, luces: $("luces").value, grosor: foto ? +$("grosor").value : 1, niveles: archivos ? [[5000, 1024]] : null, ...(!rapido && plano && it.estilo && { estilo: it.estilo, talla: it.tallas?.[it.estilo] }) };      // la IA siempre mira el modelo normal
+  const datos = { plano, miradas, tolerancia: it.tolerancia, calidad: rapido > 1 ? .32 : rapido ? .45 : +$("detalle").value, triangulos: rapido > 1 ? 14000 : rapido ? 24000 : +$("triangulos").value, avance: rapido === 1, textura: plano ? tx : tx / 2, detalle: rapido ? 110 : 160, luces: $("luces").value, grosor: foto ? +$("grosor").value : 1, niveles: archivos ? [[5000, 1024]] : null, ...(!rapido && plano && it.estilo && { estilo: it.estilo, talla: it.tallas?.[it.estilo] }) };      // la IA siempre mira el modelo normal
   if (foto) { datos.frente = await entrada(it.fotos.frente); datos.otras = []; for (const t of it.tomas) datos.otras.push(await entrada(t)); } if (orden.no) throw ANULADO;
   urlMotor ||= URL.createObjectURL(new Blob([FUENTE_MOTOR()], { type: "text/javascript" }));
   return new Promise((bien, mal) => {
@@ -126,7 +126,7 @@ async function rehacer(it, { plano = it.plano, rapido = false, miradas } = {}) {
 
 /** Ejecuta el código de un modelo, aislado y con límite de tiempo. Devuelve { plano, medidas, avisos }. */
 function ejecutarCodigo(codigo, valores = {}) {
-  const L = codigo.split("\n"), donde = n => n > 1 && n <= L.length + 1 ? ` (línea ${n - 1}: ${L[n - 2].trim().slice(0, 140)})` : "", url = URL.createObjectURL(new Blob([`const __correr = taller => { const { pieza, medida, grupo, movil, esqueleto, modelo, azar, radioEn } = taller;\n${codigo}\n};
+  const L = codigo.split("\n"), donde = n => n > 1 && n <= L.length + 1 ? ` (línea ${n - 1}: ${L[n - 2].trim().slice(0, 140)})` : "", url = URL.createObjectURL(new Blob([`const __correr = taller => { const { pieza, medida, grupo, movil, esqueleto, modelo, azar, radioEn } = taller; {\n${codigo}\n} };
 const F = (${crearFormas})(), T = (${crearTaller})(F);
 onmessage = e => { try { postMessage(T.ejecutar(__correr, e.data)); } catch (x) { postMessage({ fallo: String(x && x.message || x), pila: String(x && x.stack || "") }); } };`], { type: "text/javascript" }));
   return new Promise((bien, mal) => {

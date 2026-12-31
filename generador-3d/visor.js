@@ -80,6 +80,7 @@ function crearVisor(lienzo) {
       vec3 f0 = mix(vec3(.04), b, met), dif = b * (1.0 - met), R = reflect(-v, n); float nv = clamp(dot(n, v), .001, 1.0);
       vec4 c = r * vec4(-1.0, -.0275, -.572, .022) + vec4(1.0, .0425, 1.04, -.04); float a4 = min(c.x * c.x, exp2(-9.28 * nv)) * c.x + c.y; vec2 ab = vec2(-1.04, 1.04) * a4 + c.zw;
       float oe = clamp(pow(nv + ao, exp2(-16.0 * r - 1.0)) - 1.0 + ao, 0.0, 1.0);
+      dif *= 1.0 - .24 * max(n.y, 0.0);      // lo que mira al cielo recibe todas las luces a la vez: sin esto, un césped se quema
       vec3 luz = dif * difusa(n) * ao + reflejo(R, r) * (f0 * ab.x + ab.y) * oe;
       float nl = max(dot(n, sol), 0.0), s = nl > 0.0 ? tapada(vl, .0022) * smoothstep(0.0, .15, dot(normalize(vn), sol)) : 0.0;
       if (s > 0.0) { vec3 h = normalize(sol + v); float nh = max(dot(n, h), 0.0), a = r * r, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * d * d), k = a * .5, V = .25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); vec3 F = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0); luz += (dif / 3.14159 + min(D * V, 12.0) * F) * nl * s * vec3(1.42, 1.37, 1.3); }
