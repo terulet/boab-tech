@@ -1,0 +1,477 @@
+/**
+ * Las formas del plano. Cada una sabe dos cosas: medir la distancia a su superficie (con eso se funde, se vacía
+ * y se sacan normales exactas) y hacerse su propia malla limpia, con más o menos lados según el error permitido.
+ * Sin librerías: es una sola función para poder mandarla entera a un Worker o probarla en Node.
+ *
+ * Ejes del plano: x a la derecha, y hacia ABAJO, z hacia quien mira. El lado mayor del objeto mide 1000.
+ */
+function crearFormas() {
+  "use strict";
+  const INF = 1e20, TAU = 2 * Math.PI;
+  const lim = (v, a, b) => v < a ? a : v > b ? b : v;
+  const num = (v, d) => Number.isFinite(+v) && v !== null && v !== "" ? +v : d;
+  const MIN = 1;      // nada más fino que esto
+
+  /* ───── Giros: matrices 3×3 por filas ───── */
+
+  const por = (A, B) => [0, 1, 2].flatMap(i => [0, 1, 2].map(j => A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]));
+  const lleva = (A, x, y, z) => [A[0] * x + A[1] * y + A[2] * z, A[3] * x + A[4] * y + A[5] * z, A[6] * x + A[7] * y + A[8] * z];
+  /** Primero rx (z hacia y), luego ry (z hacia x), luego rz (x hacia y), en grados. */
+  function matriz(rot) {
+    const [a, b, c] = (Array.isArray(rot) ? rot : [0, 0, num(rot, 0)]).map(g => num(g, 0) * Math.PI / 180);
+    if (!a && !b && !c) return null;
+    const sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b), sc = Math.sin(c), cc = Math.cos(c);
+    return por(por([cc, -sc, 0, sc, cc, 0, 0, 0, 1], [cb, 0, sb, 0, 1, 0, -sb, 0, cb]), [1, 0, 0, 0, ca, sa, 0, -sa, ca]);
+  }
+
+  /* ───── Curvas y contornos ───── */
+
+  /**
+   * Pasa una curva suave por los puntos. Los quiebros de más de `umbral` grados se quedan en esquina.
+   * dim: cuántas coordenadas son posición; las demás (el radio) se interpolan sin pasarse.
+   */
+  function refinar(pts, cerrado, umbral, paso, dim) {
+    const n = pts.length; if (n < 3) return pts.map(p => p.slice());
+    const P = i => pts[(i + n) % n], resta = (a, b) => { const r = []; let l = 0; for (let e = 0; e < dim; e++) { r.push(a[e] - b[e]); l += r[e] * r[e]; } l = Math.sqrt(l) || 1e-9; return [r.map(x => x / l), l]; };
+    const ang = (a, b) => { let s = 0; for (let e = 0; e < dim; e++) s += a[e] * b[e]; return Math.acos(lim(s, -1, 1)) * 180 / Math.PI; };
+    const tramos = cerrado ? n : n - 1, seg = Array.from({ length: tramos }, (_, i) => resta(P(i + 1), P(i)));
+    const tan = pts.map((_, i) => {
+      if (!cerrado && (i === 0 || i === n - 1)) return null;
+      const a = seg[(i - 1 + tramos) % tramos][0], b = seg[i][0]; return ang(a, b) > umbral ? null : resta(P(i + 1), P(i - 1))[0];
+    });
+    const dobla = (s, t) => { const r = s.map((x, e) => 2 * x - t[e]); const l = Math.hypot(...r) || 1; return r.map(x => x / l); };
+    // pendiente de lo que no es posición: sin pasarse de los valores vecinos
+    const pend = (i, c) => { if (!cerrado && (i === 0 || i === n - 1)) return 0; const j = (i - 1 + tramos) % tramos, a = (P(i)[c] - P(i - 1)[c]) / seg[j][1], b = (P(i + 1)[c] - P(i)[c]) / seg[i][1]; return a * b <= 0 ? 0 : 2 * a * b / (a + b); };
+    const sal = [];
+    for (let i = 0; i < tramos; i++) {
+      const a = P(i), b = P(i + 1), [s, L] = seg[i], j = (i + 1) % n; let u = tan[i], v = tan[j];
+      const esq0 = !u && (cerrado || i > 0), esq1 = !v && (cerrado || j < n - 1 || (!cerrado && j === n));
+      if (!u) u = v && !esq0 ? dobla(s, v) : s; if (!v) v = tan[i] && !esq1 ? dobla(s, tan[i]) : s;
+      const k = lim(Math.ceil((ang(u, s) + ang(s, v)) / paso), 1, 40);
+      for (let q = 0; q < k; q++) {
+        const t = q / k, t2 = t * t, t3 = t2 * t, h0 = 2 * t3 - 3 * t2 + 1, h1 = t3 - 2 * t2 + t, h2 = 3 * t2 - 2 * t3, h3 = t3 - t2;
+        sal.push(a.map((x, e) => h0 * x + h2 * b[e] + L * (e < dim ? h1 * u[e] + h3 * v[e] : h1 * pend(i, e) + h3 * pend(j, e))));
+      }
+    }
+    if (!cerrado) sal.push(pts[n - 1].slice());
+    return sal;
+  }
+
+  const area2 = P => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
+  const sinRepetir = P => P.filter((p, i) => { const q = P[(i + 1) % P.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4; });
+
+  /** Distancia exacta con signo a un contorno cerrado (el primero) con agujeros (los demás). Cada celda recuerda los segmentos que le pueden tocar. */
+  function contorno(polis) {
+    const S = [];
+    polis.forEach((poli, k) => {
+      const P = sinRepetir(poli), n = P.length, sg = (area2(P) > 0) === (k === 0) ? 1 : -1; if (n < 3) return;
+      const N = P.map((p, i) => { const q = P[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [sg * (q[1] - p[1]) / l, -sg * (q[0] - p[0]) / l]; });
+      P.forEach((p, i) => { const q = P[(i + 1) % n], a = N[(i - 1 + n) % n], b = N[(i + 1) % n], e = [q[0] - p[0], q[1] - p[1]]; S.push([p[0], p[1], e[0], e[1], e[0] ** 2 + e[1] ** 2, N[i][0], N[i][1], a[0] + N[i][0], a[1] + N[i][1], b[0] + N[i][0], b[1] + N[i][1]]); });
+    });
+    if (!S.length) return () => 1e3;
+    const xs = S.map(s => s[0]), ys = S.map(s => s[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), M = Math.max(8, Math.max(w, h) * .1), x0 = Math.min(...xs) - M, y0 = Math.min(...ys) - M;
+    const c = Math.max(w + 2 * M, h + 2 * M) / 56, nx = Math.ceil((w + 2 * M) / c), ny = Math.ceil((h + 2 * M) / c), celdas = new Array(nx * ny);
+    const dist = (s, x, y) => { const wx = x - s[0], wy = y - s[1], t = lim((wx * s[2] + wy * s[3]) / s[4], 0, 1); return Math.hypot(wx - s[2] * t, wy - s[3] * t); };
+    const llena = (i, j) => { const x = x0 + (i + .5) * c, y = y0 + (j + .5) * c, D = S.map(s => dist(s, x, y)), m = Math.min(...D) + c * 1.4143; return celdas[j * nx + i] = S.filter((_, k) => D[k] <= m); };
+    return (x, y) => {
+      const i = lim(Math.floor((x - x0) / c), 0, nx - 1), j = lim(Math.floor((y - y0) / c), 0, ny - 1), L = celdas[j * nx + i] || llena(i, j);
+      let m = INF, sg = 1;
+      for (let k = 0; k < L.length; k++) {
+        const s = L[k], wx = x - s[0], wy = y - s[1], t = (wx * s[2] + wy * s[3]) / s[4], q = t < 0 ? 0 : t > 1 ? 1 : t, dx = wx - s[2] * q, dy = wy - s[3] * q, d = dx * dx + dy * dy;
+        if (d < m) { m = d; sg = t <= 0 ? dx * s[7] + dy * s[8] : t >= 1 ? dx * s[9] + dy * s[10] : dx * s[5] + dy * s[6]; }
+      }
+      return sg < 0 ? -Math.sqrt(m) : Math.sqrt(m);
+    };
+  }
+
+  /** Triángulos de un polígono con agujeros, cortando orejas. */
+  function orejas(polis) {
+    const orienta = (P, mas) => (area2(P) > 0) === mas ? P : P.slice().reverse();
+    let V = orienta(sinRepetir(polis[0]), true).map(p => [p[0], p[1]]);
+    for (const H of polis.slice(1).map(sinRepetir).filter(p => p.length > 2).map(p => orienta(p, false)).sort((a, b) => Math.max(...b.map(p => p[0])) - Math.max(...a.map(p => p[0])))) {
+      let m = 0; H.forEach((p, i) => { if (p[0] > H[m][0]) m = i; });
+      const M = H[m]; let mejor = -1, d = INF;      // el vértice visible más cercano hace de puente
+      const cruza = (a, b, p, q) => { const o = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); return o(a, b, p) * o(a, b, q) < -1e-9 && o(p, q, a) * o(p, q, b) < -1e-9; };
+      V.forEach((p, i) => {
+        const l = Math.hypot(p[0] - M[0], p[1] - M[1]); if (l >= d) return;
+        for (let k = 0; k < V.length; k++) if (cruza(M, p, V[k], V[(k + 1) % V.length])) return;
+        for (let k = 0; k < H.length; k++) if (cruza(M, p, H[k], H[(k + 1) % H.length])) return;
+        d = l; mejor = i;
+      });
+      if (mejor < 0) continue;
+      V = [...V.slice(0, mejor + 1), ...H.slice(m), ...H.slice(0, m + 1), ...V.slice(mejor)];
+    }
+    const n = V.length, L = Array.from({ length: n }, (_, i) => i), tri = [], cr = (a, b, c) => (V[b][0] - V[a][0]) * (V[c][1] - V[a][1]) - (V[b][1] - V[a][1]) * (V[c][0] - V[a][0]);
+    for (let guarda = 0; L.length > 3 && guarda < n * 3; guarda++) {
+      let mejor = -1, nota = -INF; const k = L.length;
+      for (let i = 0; i < k; i++) {
+        const a = L[(i - 1 + k) % k], b = L[i], c = L[(i + 1) % k], s = cr(a, b, c); if (s <= 1e-9) continue;
+        let libre = true;
+        for (let j = 0; j < k && libre; j++) {
+          const q = L[j]; if (q === a || q === b || q === c) continue; const Q = V[q];
+          if ((Q[0] === V[a][0] && Q[1] === V[a][1]) || (Q[0] === V[b][0] && Q[1] === V[b][1]) || (Q[0] === V[c][0] && Q[1] === V[c][1])) continue;
+          if (cr(a, b, q) >= 0 && cr(b, c, q) >= 0 && cr(c, a, q) >= 0) libre = false;
+        }
+        if (!libre) continue;
+        const l = Math.max((V[a][0] - V[c][0]) ** 2 + (V[a][1] - V[c][1]) ** 2, (V[a][0] - V[b][0]) ** 2 + (V[a][1] - V[b][1]) ** 2, (V[b][0] - V[c][0]) ** 2 + (V[b][1] - V[c][1]) ** 2), f = s / l;      // las orejas más redondas primero
+        if (f > nota) { nota = f; mejor = i; if (f > .85) break; }
+      }
+      if (mejor < 0) { mejor = L.findIndex((_, i) => Math.abs(cr(L[(i - 1 + k) % k], L[i], L[(i + 1) % k])) < 1e-6); if (mejor < 0) mejor = 0; L.splice(mejor, 1); continue; }
+      tri.push(L[(mejor - 1 + k) % k], L[mejor], L[(mejor + 1) % k]); L.splice(mejor, 1);
+    }
+    if (L.length === 3) tri.push(...L);
+    return { pts: V, tri };
+  }
+
+  /* ───── Mallas a partir de anillos ───── */
+
+  /** Lados de un círculo de radio r para que la cuerda no se aparte más de e. */
+  const lados = (r, e, minimo = 6) => lim(Math.ceil(Math.PI / Math.acos(1 - Math.min(.7, e / Math.max(r, 1e-6)))), minimo, 160);
+  /** Trozos de un cuarto de círculo. El relieve ya redondea el canto: basta con un chaflán casi siempre. */
+  const cuartos = (r, e) => r < e * 1.2 ? 0 : lim(Math.ceil(Math.PI / 4 / Math.acos(1 - Math.min(.9, e * 2.5 / r))), 1, 12);
+  const circulo = (n, f) => Array.from({ length: n }, (_, i) => f(Math.cos(i * TAU / n), Math.sin(i * TAU / n)));
+
+  /** Une anillos con los mismos puntos (o de un solo punto: un polo). Los extremos abiertos se tapan. */
+  function piel(anillos, cerrado) {
+    const pos = [], tri = [], ini = [];
+    for (const a of anillos) { ini.push(pos.length / 3); for (const p of a) pos.push(p[0], p[1], p[2]); }
+    const une = (i, j) => {
+      const A = anillos[i].length, B = anillos[j].length, a = ini[i], b = ini[j], n = Math.max(A, B);
+      if (n > 1) for (let k = 0; k < n; k++) { const l = (k + 1) % n; if (A === 1) tri.push(a, b + k, b + l); else if (B === 1) tri.push(a + k, b, a + l); else tri.push(a + k, b + k, b + l, a + k, b + l, a + l); }
+    };
+    for (let i = 0; i + 1 < anillos.length; i++) une(i, i + 1);
+    const tapa = (i, alReves) => {      // en zigzag: triángulos menos afilados que en abanico
+      let a = 0, b = anillos[i].length - 1; const o = ini[i], t = (x, y, z) => alReves ? tri.push(o + x, o + z, o + y) : tri.push(o + x, o + y, o + z);
+      for (let turno = 0; b - a > 1; turno ^= 1) if (turno) { t(a, a + 1, b); a++; } else { t(a, b - 1, b); b--; }
+    };
+    if (cerrado) une(anillos.length - 1, 0); else { tapa(0, false); tapa(anillos.length - 1, true); }
+    return { pos, tri };
+  }
+
+  /** Junta puntos iguales, quita triángulos vacíos y deja las caras mirando hacia fuera. */
+  function soldar({ pos, tri }, tol = 1e-3) {
+    const sitio = new Map(), a = new Int32Array(pos.length / 3), P = [], T = [];
+    for (let i = 0; i < a.length; i++) {
+      const k = Math.round(pos[i * 3] / tol) + "," + Math.round(pos[i * 3 + 1] / tol) + "," + Math.round(pos[i * 3 + 2] / tol); let j = sitio.get(k);
+      if (j === undefined) { sitio.set(k, j = P.length / 3); P.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); } a[i] = j;
+    }
+    let v = 0;
+    for (let t = 0; t < tri.length; t += 3) {
+      const [x, y, z] = [a[tri[t]], a[tri[t + 1]], a[tri[t + 2]]]; if (x === y || y === z || x === z) continue; T.push(x, y, z);
+      const X = x * 3, Y = y * 3, Z = z * 3; v += P[X] * (P[Y + 1] * P[Z + 2] - P[Y + 2] * P[Z + 1]) - P[X + 1] * (P[Y] * P[Z + 2] - P[Y + 2] * P[Z]) + P[X + 2] * (P[Y] * P[Z + 1] - P[Y + 1] * P[Z]);
+    }
+    if (v < 0) for (let t = 0; t < T.length; t += 3) { const x = T[t]; T[t] = T[t + 1]; T[t + 1] = x; }
+    return { pos: P, tri: T };
+  }
+
+  /** Placa: un contorno (con agujeros) entre dos alturas de z. */
+  function placa(polis, z0, z1) {
+    const { pts, tri: caras } = orejas(polis), n = pts.length, pos = [], tri = [];
+    for (const z of [z0, z1]) for (const p of pts) pos.push(p[0], p[1], z(p[0], p[1]));
+    for (let t = 0; t < caras.length; t += 3) tri.push(caras[t], caras[t + 2], caras[t + 1], n + caras[t], n + caras[t + 1], n + caras[t + 2]);
+    // paredes: los bordes que solo usa una cara (los puentes a los agujeros los usan dos)
+    const clave = i => Math.round(pts[i][0] * 1e3) + "," + Math.round(pts[i][1] * 1e3), hay = new Set(); for (let t = 0; t < caras.length; t++) hay.add(clave(caras[t]) + "|" + clave(caras[t % 3 === 2 ? t - 2 : t + 1]));
+    for (let t = 0; t < caras.length; t++) { const a = caras[t], b = caras[t % 3 === 2 ? t - 2 : t + 1]; if (!hay.has(clave(b) + "|" + clave(a))) tri.push(a, b, n + b, a, n + b, n + a); }
+    return { pos, tri };
+  }
+
+  /* ───── Las formas ───── */
+
+  const v3 = (a, d) => [0, 1, 2].map(i => num(a && a[i], d));
+
+  /** Forma centrada en c que se puede girar: f mide y m hace la malla en sus propios ejes. */
+  function centrada(p, c, alcance, f, m, fino) {
+    const F = matriz(p.rot), e = F ? [0, 1, 2].map(i => Math.abs(F[i * 3]) * alcance[0] + Math.abs(F[i * 3 + 1]) * alcance[1] + Math.abs(F[i * 3 + 2]) * alcance[2]) : alcance;
+    const [a, b, k] = c;
+    return {
+      d: F ? (x, y, z) => { x -= a; y -= b; z -= k; return f(F[0] * x + F[3] * y + F[6] * z, F[1] * x + F[4] * y + F[7] * z, F[2] * x + F[5] * y + F[8] * z); } : (x, y, z) => f(x - a, y - b, z - k),
+      caja: [a - e[0], b - e[1], k - e[2], a + e[0], b + e[1], k + e[2]], fino,
+      malla: er => { const r = m(er), P = r.pos; for (let i = 0; i < P.length; i += 3) { const q = F ? lleva(F, P[i], P[i + 1], P[i + 2]) : [P[i], P[i + 1], P[i + 2]]; P[i] = q[0] + a; P[i + 1] = q[1] + b; P[i + 2] = q[2] + k; } return r; }
+    };
+  }
+
+  /** Cadena de cápsulas con radio que cambia. pts: [x, y, z, r]. ancho: medio ancho plano en z (cinta). */
+  function cadena(pts, ancho, comba, C, rz2, zc) {
+    const n = pts.length - 1, L = [], G = [];
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; L.push([a[0], a[1], a[2], a[3], e[0], e[1], e[2], b[3] - a[3], (ancho ? e[0] ** 2 + e[1] ** 2 : e[0] ** 2 + e[1] ** 2 + e[2] ** 2) || 1]); }
+    for (let i = 0; i < n; i += 5) { const P = pts.slice(i, Math.min(n, i + 5) + 1), c = [0, 1, 2].map(e => P.reduce((s, p) => s + p[e], 0) / P.length); G.push([...c, Math.max(...P.map(p => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]))) + Math.max(...P.map(p => p[3])) + ancho, i, Math.min(n, i + 5)]); }
+    return (x, y, z) => {
+      if (comba) { const l = Math.hypot(x - C[0], y - C[1]) || 1, k = 1 + comba * Math.min(1.3, (z - zc) ** 2 / rz2) / l; x = C[0] + (x - C[0]) * k; y = C[1] + (y - C[1]) * k; }      // los bordes caen hacia la rueda
+      let m = INF;
+      for (let g = 0; g < G.length; g++) {
+        const q = G[g], ux = x - q[0], uy = y - q[1], uz = z - q[2], lejos = m + q[3]; if (lejos > 0 && ux * ux + uy * uy + uz * uz > lejos * lejos) continue;
+        for (let i = q[4]; i < q[5]; i++) {
+          const s = L[i], X = x - s[0], Y = y - s[1]; let Z = z - s[2]; const t = lim((X * s[4] + Y * s[5] + (ancho ? 0 : Z * s[6])) / s[8], 0, 1); Z -= s[6] * t;
+          if (ancho) Z = Math.max(0, Math.abs(Z) - ancho);
+          const v = Math.hypot(X - s[4] * t, Y - s[5] * t, Z) - s[3] - s[7] * t; if (v < m) m = v;
+        }
+      }
+      return m;
+    };
+  }
+  /** Lo mismo que aclarar, para un contorno cerrado en el plano. */
+  function aclararPoli(P, e) {
+    if (P.length < 5) return P; let a = 0, b = 0, m = -1; P.forEach((p, i) => { const d = Math.hypot(p[0] - P[0][0], p[1] - P[0][1]); if (d > m) { m = d; b = i; } });
+    const Q = P.map(p => [p[0], p[1], 0, 0]), r = [...aclarar(Q.slice(a, b + 1), e).slice(0, -1), ...aclarar([...Q.slice(b), Q[0]], e).slice(0, -1)]; return r.length > 2 ? r : P;
+  }
+  /** Quita los puntos que casi caen en la recta entre sus vecinos. */
+  function aclarar(pts, e) {
+    const vale = new Uint8Array(pts.length); vale[0] = vale[pts.length - 1] = 1;
+    const parte = (a, b) => {
+      let m = 0, k = -1; const A = pts[a], B = pts[b], d = [0, 1, 2, 3].map(i => B[i] - A[i]), l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1;
+      for (let i = a + 1; i < b; i++) { const w = [0, 1, 2, 3].map(j => pts[i][j] - A[j]), t = lim((w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / l, 0, 1), q = Math.hypot(w[0] - d[0] * t, w[1] - d[1] * t, w[2] - d[2] * t) + Math.abs(w[3] - d[3] * t); if (q > m) { m = q; k = i; } }
+      if (m > e) { vale[k] = 1; parte(a, k); parte(k, b); }
+    };
+    parte(0, pts.length - 1); return pts.filter((_, i) => vale[i]);
+  }
+  const unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  /** Tubo redondo a lo largo de los puntos, con las puntas en media esfera. */
+  function mallaTubo(pts, e, esquinas) {
+    const Q = aclarar(pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]) > 1e-3), e * .6), n = Q.length, r = Math.max(...Q.map(p => p[3])), N = lados(r, e, 5);
+    if (n < 2) return piel([[[Q[0][0], Q[0][1], Q[0][2]]]]);
+    const D = Q.slice(1).map((p, i) => unit([p[0] - Q[i][0], p[1] - Q[i][1], p[2] - Q[i][2]])), an = [], d0 = D[0], d1 = D[n - 2], m = lim(Math.ceil(lados(r, e * 1.6, 4) / 4), 1, 8);
+    let u = unit(cruz(d0, Math.abs(d0[2]) < .8 ? [0, 0, 1] : [1, 0, 0]));
+    const anillo = (c, R, d) => { const k = u[0] * d[0] + u[1] * d[1] + u[2] * d[2]; u = unit([u[0] - d[0] * k, u[1] - d[1] * k, u[2] - d[2] * k]); const v = cruz(d, u); an.push(R < 1e-6 ? [c] : circulo(N, (a, b) => [0, 1, 2].map(i => c[i] + R * (u[i] * a + v[i] * b)))); };
+    const punta = (p, d, s) => { for (let i = 0; i < m; i++) { const f = (s > 0 ? i + 1 : m - i) / m * Math.PI / 2, x = p[3] * Math.sin(f) * s, R = p[3] * Math.cos(f); anillo([p[0] + d[0] * x, p[1] + d[1] * x, p[2] + d[2] * x], i === (s > 0 ? m - 1 : 0) ? 0 : R, d); } };
+    punta(Q[0], d0, -1);
+    for (let i = 0; i < n; i++) {
+      const a = D[Math.max(0, i - 1)], b = D[Math.min(n - 2, i)], g = Math.acos(lim(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1)), k = esquinas && g > .5 ? Math.ceil(g / .55) : 0;
+      if (!k) anillo(Q[i], Q[i][3], unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]]));
+      else for (let j = 0; j <= k; j++) anillo(Q[i], Q[i][3], unit([0, 1, 2].map(q => a[q] * (1 - j / k) + b[q] * j / k)));      // codo
+    }
+    punta(Q[n - 1], d1, 1);
+    return piel(an);
+  }
+
+  /** Dientes de un engranaje en el plano xy. */
+  const rueda = (n, R, hondo) => { const P = []; for (let i = 0; i < n; i++) for (const [f, r] of [[.02, R - hondo], [.24, R - hondo], [.38, R], [.62, R], [.76, R - hondo]]) { const a = (i + f) / n * TAU; P.push([Math.cos(a) * r, Math.sin(a) * r]); } return P; };
+
+  /** Devuelve { d(x, y, z), caja, malla(error), fino } o null si faltan datos. */
+  function forma(p) {
+    // cinta con el ancho en x o en y: es la misma pieza con dos ejes cambiados
+    if (p.tipo === "tubo" && !p.rz && (p.rx || p.ry)) {
+      const e = p.rx ? 0 : 1, cambia = k => { const q = k.slice(); while (q.length < 3) q.push(0); [q[e], q[2]] = [q[2], q[e]]; return q; }, c = Array.isArray(p.centro) ? p.centro : null;
+      const u = forma({ ...p, rx: 0, ry: 0, rz: p.rx || p.ry, puntos: (p.puntos || []).filter(Array.isArray).map(cambia), centro: c && (c.length > 2 ? cambia(c) : e ? c : [c[1], c[0]]) }); if (!u) return null;
+      return { ...u, d: e ? (x, y, z) => u.d(x, z, y) : (x, y, z) => u.d(z, y, x), caja: [...cambia(u.caja.slice(0, 3)), ...cambia(u.caja.slice(3))], malla: u.malla && (er => { const m = u.malla(er), P = m.pos, T = m.tri; for (let i = 0; i < P.length; i += 3) { const v = P[i + e]; P[i + e] = P[i + 2]; P[i + 2] = v; } for (let i = 0; i < T.length; i += 3) { const v = T[i]; T[i] = T[i + 1]; T[i + 1] = v; } return m; }) };
+    }
+    switch (p.tipo) {
+      case "tubo": case "muelle": {      // rz: medio ancho en z (cinta, guardabarros)
+        let pts;
+        if (p.tipo === "muelle") {
+          const a = v3(p.a, 0), b = v3(p.b, 100), R = Math.max(3, num(p.R, 30)), r = Math.max(MIN, num(p.r, 5)), v = lim(num(p.vueltas, 6), 1, 40), n = Math.ceil(v * 14), d = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), u = unit(cruz(d, Math.abs(d[2]) < .8 ? [0, 0, 1] : [1, 0, 0])), w = cruz(d, u);
+          pts = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, g = t * v * TAU, c = Math.cos(g) * R, s = Math.sin(g) * R; return [0, 1, 2].map(e => a[e] + (b[e] - a[e]) * t + u[e] * c + w[e] * s).concat(r); });
+        } else pts = (p.puntos || []).filter(Array.isArray).map(k => [num(k[0], 0), num(k[1], 0), num(k[2], 0), Math.max(MIN, num(k[3], num(p.r, 10)))]);
+        if (pts.length < 2) return null;
+        const suave = p.curvo !== false && p.tipo === "tubo"; if (p.cerrado === true && pts.length > 2) { if (suave) pts = refinar(pts, true, 181, 4.5, 3); pts.push(pts[0].slice()); } else if (suave) pts = refinar(pts, false, 181, 4.5, 3);
+        const mx = Math.max(...pts.map(k => k[3])), ancho = Math.max(0, num(p.rz, 0) - mx), comba = ancho && Array.isArray(p.centro) ? num(p.comba, 0) : 0, C = [num(p.centro && p.centro[0], 0), num(p.centro && p.centro[1], 0)], rz = Math.max(1, num(p.rz, 0)), zc = pts[0][2];
+        const m = e => {
+          if (!ancho) return mallaTubo(pts, e, !suave && p.tipo === "tubo");
+          // cinta: la sección es un rectángulo con los cantos redondos; los bordes pueden caer hacia el centro
+          const p0 = p, Q = aclarar(pts, e * .6), n = Q.length, q = Math.max(1, cuartos(mx, e * .7)), w = comba ? lim(Math.ceil(Math.sqrt(Math.abs(comba) / e) * .8), 2, 8) : 1;
+          const an = Q.map((p, i) => {
+            const cierra = p0.cerrado === true, a = Q[i ? i - 1 : cierra ? n - 2 : 0], b = Q[i < n - 1 ? i + 1 : cierra ? 1 : n - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, N = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], S = [];
+            for (let j = 0; j <= w; j++) S.push([1, -ancho + 2 * ancho * j / w]); for (let j = 1; j < 2 * q; j++) { const g = Math.PI / 2 - j / q * Math.PI / 2; S.push([Math.sin(g), ancho + p[3] * Math.cos(g)]); }
+            for (let j = 0; j <= w; j++) S.push([-1, ancho - 2 * ancho * j / w]); for (let j = 1; j < 2 * q; j++) { const g = -Math.PI / 2 + j / q * Math.PI / 2; S.push([Math.sin(g), -ancho - p[3] * Math.cos(g)]); }
+            const fin = i === 0 || i === n - 1 ? (i ? 1 : -1) * p[3] * .7 : 0;
+            return S.map(([k, z]) => { let x = p[0] + N[0] * p[3] * k + (b[0] - a[0]) / l * fin, y = p[1] + N[1] * p[3] * k + (b[1] - a[1]) / l * fin; z += p[2]; if (comba) { const L = Math.hypot(x - C[0], y - C[1]) || 1, f = 1 - comba * Math.min(1.3, (z - zc) ** 2 / rz ** 2) / L; x = C[0] + (x - C[0]) * f; y = C[1] + (y - C[1]) * f; } return [x, y, z]; });
+          });
+          return piel(an);
+        };
+        const cb = Math.abs(comba) * 1.3;
+        return { d: cadena(pts, ancho, comba, C, rz ** 2, zc), malla: m, fino: Math.min(...pts.map(k => k[3])), caja: [0, 1, 2].map(i => Math.min(...pts.map(k => k[i])) - mx - (i === 2 ? ancho : cb)).concat([0, 1, 2].map(i => Math.max(...pts.map(k => k[i])) + mx + (i === 2 ? ancho : cb))) };
+      }
+      case "capsula": {
+        const a = v3(p.a, 0), b = v3(p.b, 0), ra = Math.max(MIN, num(p.ra, num(p.r, 20))), rb = Math.max(MIN, num(p.rb, ra)), e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = e[0] ** 2 + e[1] ** 2 + e[2] ** 2 || 1, R = Math.max(ra, rb);
+        return {
+          d: (x, y, z) => { const X = x - a[0], Y = y - a[1], Z = z - a[2], t = lim((X * e[0] + Y * e[1] + Z * e[2]) / l, 0, 1); return Math.hypot(X - e[0] * t, Y - e[1] * t, Z - e[2] * t) - ra - (rb - ra) * t; },
+          malla: er => mallaTubo([[...a, ra], l > 1.01 ? [...b, rb] : [b[0] + .01, b[1], b[2], rb]], er), fino: Math.min(ra, rb),
+          caja: [0, 1, 2].map(i => Math.min(a[i], b[i]) - R).concat([0, 1, 2].map(i => Math.max(a[i], b[i]) + R))
+        };
+      }
+      case "cuerpo": {     // secciones [x, y, z, medio alto, medio fondo] a lo largo de x; con eje "y", [y, x, z, medio ancho, medio fondo]; con eje "z", [z, x, y, medio ancho, medio alto]
+        const S = (p.secciones || []).filter(k => Array.isArray(k) && k.length > 4).map(k => k.slice(0, 5).map(v => num(v, 0))).sort((a, b) => a[0] - b[0]).filter((k, i, L) => !i || k[0] - L[i - 1][0] > .01);
+        if (S.length < 2) return null;
+        const e = 2 + 6 * lim(num(p.cuadrado, 0), 0, 1), n = S.length, val = [0, 0, 0, 0, 0], ie = 2 / e;
+        const pend = (i, j) => i <= 0 || i >= n - 1 ? (S[Math.min(n - 1, i + 1)][j] - S[Math.max(0, i - 1)][j]) / (S[Math.min(n - 1, i + 1)][0] - S[Math.max(0, i - 1)][0] || 1) : (S[i + 1][j] - S[i - 1][j]) / (S[i + 1][0] - S[i - 1][0] || 1);
+        const T = S.map((_, i) => [0, 1, 2, 3, 4].map(j => pend(i, j))), a0 = S[0][0], a1 = S[n - 1][0];
+        const en = u => {
+          let i = 0; while (i < n - 2 && u > S[i + 1][0]) i++;
+          const A = S[i], B = S[i + 1], w = B[0] - A[0], t = (u - A[0]) / w, t2 = t * t, t3 = t2 * t, h0 = 2 * t3 - 3 * t2 + 1, h1 = (t3 - 2 * t2 + t) * w, h2 = 3 * t2 - 2 * t3, h3 = (t3 - t2) * w;
+          for (let j = 1; j < 5; j++) val[j] = h0 * A[j] + h1 * T[i][j] + h2 * B[j] + h3 * T[i + 1][j];
+          if (val[3] < MIN) val[3] = MIN; if (val[4] < MIN) val[4] = MIN;
+        };
+        const d = (x, y, z) => {
+          en(lim(x, a0, a1)); const Y = Math.abs(y - val[1]) / val[3], Z = Math.abs(z - val[2]) / val[4];
+          const k = e === 2 ? Math.hypot(Y, Z) : Math.pow(Math.pow(Y, e) + Math.pow(Z, e), 1 / e), v = (k - 1) * Math.min(val[3], val[4]), c = Math.max(a0 - x, x - a1);
+          return v > 0 && c > 0 ? Math.hypot(v, c) : Math.max(v, c);
+        };
+        const m = er => {
+          const us = [a0];
+          for (let i = 0; i < n - 1; i++) {
+            let k = 1; const A = S[i], B = S[i + 1];
+            for (const t of [.25, .5, .75]) { en(A[0] + (B[0] - A[0]) * t); for (let j = 1; j < 5; j++) k = Math.max(k, Math.ceil(Math.sqrt(Math.abs(val[j] - A[j] - (B[j] - A[j]) * t) / er * 1.1))); }
+            k = Math.min(k, 10); for (let q = 1; q <= k; q++) us.push(A[0] + (B[0] - A[0]) * q / k);
+          }
+          const N = Math.max(e > 2.5 ? 12 : 8, Math.ceil(lados(Math.max(...S.map(k => Math.max(k[3], k[4]))), er) / 4) * 4), po = v => Math.sign(v) * Math.pow(Math.abs(v), ie);
+          const r = piel(us.map(u => { en(u); return circulo(N, (a, b) => [u, val[1] + val[3] * po(a), val[2] + val[4] * po(b)]); }));
+          return r;
+        };
+        const lim2 = [INF, -INF, INF, -INF]; for (let i = 0; i < n - 1; i++) for (let q = 0; q <= 12; q++) { en(S[i][0] + (S[i + 1][0] - S[i][0]) * q / 12); for (const j of [0, 1]) { lim2[j * 2] = Math.min(lim2[j * 2], val[j + 1] - val[j + 3] - .5); lim2[j * 2 + 1] = Math.max(lim2[j * 2 + 1], val[j + 1] + val[j + 3] + .5); } }
+        const y = [lim2[0], lim2[1]], z = [lim2[2], lim2[3]], fino = Math.min(...S.map(k => Math.max(MIN, Math.min(k[3], k[4]))));
+        const cambia = (r, f) => { for (let i = 0; i < r.pos.length; i += 3) { const q = f(r.pos[i], r.pos[i + 1], r.pos[i + 2]); r.pos[i] = q[0]; r.pos[i + 1] = q[1]; r.pos[i + 2] = q[2]; } return r; };
+        if (p.eje === "y") return { salto: 2, d: (X, Y, Z) => d(Y, X, Z), malla: er => cambia(m(er), (u, a, b) => [a, u, b]), caja: [y[0], a0, z[0], y[1], a1, z[1]], fino };
+        if (p.eje === "z") return { salto: 2, d: (X, Y, Z) => d(Z, X, Y), malla: er => cambia(m(er), (u, a, b) => [a, b, u]), caja: [y[0], z[0], a0, y[1], z[1], a1], fino };
+        return { salto: 2, d, malla: m, caja: [a0, y[0], z[0], a1, y[1], z[1]], fino };
+      }
+      case "esfera": case "elipsoide": {
+        const c = v3(p.c, 0), r = (Array.isArray(p.r) ? v3(p.r, 50) : [p.r, p.r, p.r].map(n => num(n, 50))).map(n => Math.max(MIN, Math.abs(n))), q = r.indexOf(Math.min(...r)), [i, j] = [(q + 1) % 3, (q + 2) % 3];
+        return centrada(p, c, r, (x, y, z) => {
+          const a = x / r[0], b = y / r[1], e = z / r[2], k0 = Math.hypot(a, b, e), k1 = Math.hypot(a / r[0], b / r[1], e / r[2]);
+          return k1 < 1e-9 ? -Math.min(...r) : k0 * (k0 - 1) / k1;
+        }, er => {
+          const R = Math.max(r[i], r[j]), N = lados(R, er), m = Math.max(3, Math.ceil(lados(R, er * 1.3) / 2)), an = [], pt = (u, a, b) => { const s = [0, 0, 0]; s[q] = u * r[q]; s[i] = a * r[i]; s[j] = b * r[j]; return s; };
+          for (let k = 0; k <= m; k++) { const f = k / m * Math.PI; an.push(k && k < m ? circulo(N, (a, b) => pt(-Math.cos(f), Math.sin(f) * a, Math.sin(f) * b)) : [pt(k ? 1 : -1, 0, 0)]); }
+          return piel(an);
+        }, r[q]);
+      }
+      case "caja": {
+        const c = v3(p.c, 0), r = v3(p.r, 50).map(n => Math.max(MIN, Math.abs(n))), mn = Math.min(...r), o = lim(num(p.redondeo, Math.min(8, mn * .35)), 0, mn);
+        return centrada(p, c, r, (x, y, z) => {
+          const a = Math.abs(x) - r[0] + o, b = Math.abs(y) - r[1] + o, e = Math.abs(z) - r[2] + o;
+          return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(e, 0)) + Math.min(Math.max(a, b, e), 0) - o;
+        }, er => {
+          const n = cuartos(o, er), O = n ? o : 0, an = [], anillo = (ro, y) => { const A = []; for (let q = 0; q < 4; q++) for (let i = 0; i <= n; i++) { const g = (q + (n ? i / n : .5)) * Math.PI / 2, sx = q === 0 || q === 3 ? 1 : -1, sz = q < 2 ? 1 : -1; A.push([sx * (r[0] - O) + ro * Math.cos(g), y, sz * (r[2] - O) + ro * Math.sin(g)]); } return A; };
+          for (let i = 0; i <= n; i++) { const f = n ? i / n * Math.PI / 2 : 0; an.push(anillo(O * Math.sin(f), -r[1] + O * (1 - Math.cos(f)))); }
+          for (let i = n; i >= 0; i--) { const f = n ? i / n * Math.PI / 2 : 0; an.push(anillo(O * Math.sin(f), r[1] - O * (1 - Math.cos(f)))); }
+          return piel(an);
+        }, mn);
+      }
+      case "cilindro": {   // eje vertical antes de girar; r = [radio x, media altura, radio z]
+        const c = v3(p.c, 0), r = v3(p.r, 50).map(n => Math.max(MIN, Math.abs(n))), mn = Math.min(...r), o = lim(num(p.redondeo, Math.min(6, mn * .3)), 0, mn), R = Math.min(r[0], r[2]);
+        return centrada(p, c, r, (x, y, z) => {
+          const k = Math.hypot(x / r[0], z / r[2]), a = (k - 1) * R + o, b = Math.abs(y) - r[1] + o;
+          return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - o;
+        }, er => {
+          const n = cuartos(o, er), O = n ? o : 0, N = lados(Math.max(r[0], r[2]), er), an = [], anillo = (f, y) => circulo(N, (a, b) => [a * r[0] * (1 - (O - O * Math.sin(f)) / R), y, b * r[2] * (1 - (O - O * Math.sin(f)) / R)]);
+          for (let i = 0; i <= n; i++) { const f = n ? i / n * Math.PI / 2 : Math.PI / 2; an.push(anillo(f, -r[1] + (n ? O * (1 - Math.cos(f)) : 0))); }
+          for (let i = n; i >= 0; i--) { const f = n ? i / n * Math.PI / 2 : Math.PI / 2; an.push(anillo(f, r[1] - (n ? O * (1 - Math.cos(f)) : 0))); }
+          return piel(an);
+        }, mn);
+      }
+      case "toro": {       // anillo en el plano xy antes de girar
+        const c = v3(p.c, 0), R = Math.max(3, num(p.R, 60)), r = Math.max(MIN, num(p.r, 12));
+        return centrada(p, c, [R + r, R + r, r], (x, y, z) => Math.hypot(Math.hypot(x, y) - R, z) - r, er => {
+          const N = lados(R + r, er, 10), n = lados(r, er); return piel(circulo(N, (a, b) => circulo(n, (u, v) => [a * (R + r * u), b * (R + r * u), r * v])), true);
+        }, r);
+      }
+      case "aro": {        // anillo plano, como un disco de freno: R por fuera, r por dentro, grosor en z
+        const c = v3(p.c, 0), R = Math.max(3, num(p.R, 60)), r = lim(num(p.r, R * .7), 0, R - 1), g = Math.max(MIN, num(p.grosor, 8) / 2), m = (R + r) / 2, a = (R - r) / 2;
+        return centrada(p, c, [R, R, g], (x, y, z) => { const u = Math.abs(Math.hypot(x, y) - m) - a, v = Math.abs(z) - g; return Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0); },
+          er => piel(circulo(lados(R, er, 10), (u, v) => [[R, -g], [R, g], [r, g], [r, -g]].map(([q, z]) => [u * q, v * q, z])), true), Math.min(a, g));
+      }
+      case "torno": {      // perfil [[y, radio], …] girado alrededor de un eje vertical en (x, z)
+        let perfil = (p.perfil || []).map(k => [Math.max(0, num(k && k[1], NaN)), num(k && k[0], NaN)]).filter(k => k[0] === k[0] && k[1] === k[1]); const hueco = p.hueco === true && perfil.length > 3;      // hueco: el perfil va por fuera y vuelve por dentro
+        if (!hueco) perfil.sort((a, b) => a[1] - b[1]);
+        if (perfil.length < 2) return null;
+        // el eje cuenta como tapa: un perfil que llega a él no se redondea en la punta
+        if (p.curvo !== false) perfil = refinar(perfil, hueco && perfil[0][0] > 0 && perfil[perfil.length - 1][0] > 0, 38, 2.5, 2).map(k => [Math.max(0, k[0]), k[1]]);
+        const c = v3(p.c, 0), aplasta = lim(num(p.aplasta, 1), .1, 3), ys = perfil.map(k => k[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), ym = (y0 + y1) / 2, R = Math.max(...perfil.map(k => k[0]), 2);
+        const medio = perfil.map(k => [k[0] || -1, k[1] - ym]), mide = contorno([hueco ? medio : [[-1, y0 - ym], ...medio, [-1, y1 - ym]]]);
+        return centrada(p, [c[0], ym, c[2]], [R, (y1 - y0) / 2, R * aplasta], (x, y, z) => mide(Math.hypot(x, z / aplasta), y), er => {
+          const N = lados(R * Math.max(1, aplasta), er, 8), Q = aclarar(perfil.map(k => [k[0], k[1] - ym, 0, 0]), er * .5);
+          return piel(Q.map(k => k[0] > .02 ? circulo(N, (a, b) => [a * k[0], k[1], b * k[0] * aplasta]) : [[0, k[1], 0]]), hueco);
+        }, Math.max(MIN, hueco ? Math.min(...perfil.slice(1).map((k, i) => Math.hypot(k[0] - perfil[i][0], k[1] - perfil[i][1])).filter(x => x > .5), 6) : Math.min(R, (y1 - y0) / 2)));
+      }
+      case "silueta": case "engranaje": {    // contorno dibujado en el plano xy, con grosor
+        const eng = p.tipo === "engranaje", c = v3(p.c, 0), limpia = L => (L || []).map(k => [num(k && k[0], NaN), num(k && k[1], NaN)]).filter(k => k[0] === k[0] && k[1] === k[1]);
+        let pts = eng ? rueda(lim(num(p.dientes, 24) | 0, 5, 80), Math.max(4, num(p.R, 60)), lim(num(p.hondo, num(p.R, 60) * .12), .5, num(p.R, 60) * .5)) : limpia(p.puntos); if (pts.length < 3) return null;
+        let agujeros = eng ? (num(p.r, 0) > 1 ? [circulo(Math.max(12, Math.min(48, Math.round(num(p.r, 0))))
+          , (a, b) => [a * num(p.r, 0), b * num(p.r, 0)])] : []) : (Array.isArray(p.agujeros) ? p.agujeros : []).map(h => h && Number.isFinite(h[2]) && !Array.isArray(h[0]) ? circulo(24, (a, b) => [num(h[0], 0) + a * h[2], num(h[1], 0) + b * h[2]]) : limpia(h)).filter(h => h.length > 2);
+        if (!eng && p.curvo !== false) { pts = refinar(pts, true, 42, 3, 2); agujeros = agujeros.map(h => refinar(h, true, 42, 3, 2)); }
+        const z0 = eng ? 0 : num(p.z, 0), g = Math.max(MIN, num(p.grosor, eng ? 10 : 40) / 2), ab = eng ? 0 : lim(num(p.abombado, .3), 0, 1), inc = num(p.inclina, 0) / 100;
+        const xs = pts.map(k => k[0]), ys = pts.map(k => k[1]), ym = (Math.min(...ys) + Math.max(...ys)) / 2, al = Math.abs(inc) * (Math.max(...ys) - ym), polis = [pts, ...agujeros], mide = contorno(polis);
+        const d = (x, y, z) => { const a = mide(x, y), t = lim(-a / g, 0, 1), b = Math.abs(z - z0 - (y - ym) * inc) - (ab ? g * (1 - ab + ab * Math.sqrt(t * (2 - t))) : g); return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b); };
+        const malla = ab > .03 ? null : er => placa(eng && num(p.hondo, num(p.R, 60) * .12) < er * 1.6 ? [circulo(lados(num(p.R, 60), er), (a, b) => [a * num(p.R, 60), b * num(p.R, 60)]), ...agujeros.map(h => aclararPoli(h, er * .6))] : polis.map(h => aclararPoli(h, er * .6)), (x, y) => z0 - g + (y - ym) * inc, (x, y) => z0 + g + (y - ym) * inc), caja = [Math.min(...xs), Math.min(...ys), z0 - g - al, Math.max(...xs), Math.max(...ys), z0 + g + al];
+        if (!eng && !p.rot && !Array.isArray(p.c)) return { d, malla, caja, fino: g };
+        // con c o rot, los puntos van respecto a su propio centro
+        const lx = (caja[0] + caja[3]) / 2, ly = (caja[1] + caja[4]) / 2, base = eng || Array.isArray(p.c) ? [0, 0, 0] : [lx, ly, z0], al2 = [0, 1, 2].map(i => Math.max(Math.abs(caja[i] - base[i]), Math.abs(caja[i + 3] - base[i])));
+        return centrada(p, eng || Array.isArray(p.c) ? c : base, al2, (x, y, z) => d(x + base[0], y + base[1], z + base[2]), malla && (er => { const r = malla(er); for (let i = 0; i < r.pos.length; i++) r.pos[i] -= base[i % 3]; return r; }), g);
+      }
+      case "tornillo": {   // cabeza hexagonal con su arandela, de cara a z antes de girar
+        const c = v3(p.c, 0), r = Math.max(MIN, num(p.r, 7)), h = Math.max(MIN, num(p.alto, r * .8)) / 2, q = Math.sqrt(3) / 2, W = r * 1.3, a = h * .35;
+        return centrada(p, c, [W, W, h], (x, y, z) => {
+          const X = Math.abs(x), Y = Math.abs(y), hex = Math.max(X * q + Y * .5, Y) - r * q, v = Math.abs(z) - h, d1 = Math.hypot(Math.max(hex, 0), Math.max(v, 0)) + Math.min(Math.max(hex, v), 0), u = Math.hypot(x, y) - W, w = Math.abs(z + h - a) - a;
+          return Math.min(d1, Math.hypot(Math.max(u, 0), Math.max(w, 0)) + Math.min(Math.max(u, w), 0));
+        }, er => {
+          const N = lados(W, er, 8), A = piel([circulo(N, (u, v) => [u * W, v * W, -h]), circulo(N, (u, v) => [u * W, v * W, -h + 2 * a])]), o = r * .14, B = piel([circulo(6, (u, v) => [u * r, v * r, -h + 2 * a]), circulo(6, (u, v) => [u * r, v * r, h - o]), circulo(6, (u, v) => [u * (r - o), v * (r - o), h])]), n = A.pos.length / 3;
+          B.tri.splice(72, 12);      // la base de la cabeza queda tapada por la arandela
+          return { pos: [...A.pos, ...B.pos], tri: [...A.tri, ...B.tri.map(i => i + n)] };
+        }, Math.min(r, h));
+      }
+    }
+    return null;
+  }
+
+  /* ───── Del plano de la IA a la lista de piezas, con sus copias ───── */
+
+  function leerColor(c) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "").trim());
+    return m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)) : null;
+  }
+  const limpiaMaterial = m => String(m || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase();
+
+  /** Una copia es la pieza de partida llevada por x' = A·x + t. */
+  function copiar(una, A, t) {
+    const [a, b, c] = t, f = una.d, igual = A.every((v, i) => Math.abs(v - (i % 4 ? 0 : 1)) < 1e-12), k = una.caja;
+    const C = [0, 1, 2].map(i => (k[i] + k[i + 3]) / 2), E = [0, 1, 2].map(i => (k[i + 3] - k[i]) / 2), Q = lleva(A, ...C).map((v, i) => v + t[i]), H = [0, 1, 2].map(i => Math.abs(A[i * 3]) * E[0] + Math.abs(A[i * 3 + 1]) * E[1] + Math.abs(A[i * 3 + 2]) * E[2]);
+    const d = igual ? (a || b || c ? (x, y, z) => f(x - a, y - b, z - c) : f) : (x, y, z) => { x -= a; y -= b; z -= c; return f(A[0] * x + A[3] * y + A[6] * z, A[1] * x + A[4] * y + A[7] * z, A[2] * x + A[5] * y + A[8] * z); };
+    return { d, caja: [...Q.map((v, i) => v - H[i]), ...Q.map((v, i) => v + H[i])], A, t };
+  }
+
+  const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  function leerPartes(plano, tope = 1600) {
+    const sal = [];
+    for (const [orden, p] of (plano && Array.isArray(plano.partes) ? plano.partes : []).slice(0, 400).entries()) {
+      if (!p || typeof p !== "object") continue;
+      let una; try { una = forma(p); } catch { una = null; }
+      if (!una || !una.caja.every(Number.isFinite)) continue;
+      const base = { nombre: String(p.nombre || p.tipo).slice(0, 40), material: limpiaMaterial(p.material), movil: typeof p.movil === "string" ? p.movil.trim().slice(0, 40) : "", de: sal.length, orden, unico: p.unico === true, fusion: Number.isFinite(p.fusion) ? lim(p.fusion, 0, 80) : null, resta: p.resta === true, dibujo: p.dibujo === true, color: leerColor(p.color), detras: p.detras === "igual" ? "igual" : leerColor(p.detras), una, def: p };
+      // copias: en fila o siguiendo un camino, luego alrededor de un eje, y por último los espejos
+      let L = [[I3, [0, 0, 0]]];
+      const R = p.repite, nr = R ? lim(num(R.n, 1) | 0, 1, 200) : 1, G = p.radial, ng = G ? lim(num(G.n, 1) | 0, 1, 120) : 1;
+      if (R && Array.isArray(R.camino) && R.camino.length > 1) {      // cadena, oruga, collar: la pieza va descrita en [0,0,0] mirando a x
+        const cam = refinar(R.camino.map(k => v3(k, 0)), R.cerrado === true, 100, 8, 3), C = R.cerrado === true ? [...cam, cam[0]] : cam, largo = [0]; for (let i = 1; i < C.length; i++) largo.push(largo[i - 1] + Math.hypot(...[0, 1, 2].map(e => C[i][e] - C[i - 1][e])));
+        L = Array.from({ length: nr }, (_, i) => { const s = largo[C.length - 1] * (R.cerrado === true ? i / nr : nr > 1 ? i / (nr - 1) : 0); let j = 1; while (j < C.length - 1 && largo[j] < s) j++; const f = (s - largo[j - 1]) / (largo[j] - largo[j - 1] || 1), q = [0, 1, 2].map(e => C[j - 1][e] + (C[j][e] - C[j - 1][e]) * f), X = unit([0, 1, 2].map(e => C[j][e] - C[j - 1][e])), Y = unit(cruz(Math.abs(X[2]) < .95 ? [0, 0, 1] : [0, 1, 0], X)), Z = cruz(X, Y); return [[X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]], q]; });
+      } else if (nr > 1) L = Array.from({ length: nr }, (_, i) => [I3, [0, 1, 2].map(e => num(R.paso && R.paso[e], 0) * i)]);
+      if (ng > 1) {
+        const eje = { x: 0, y: 1, z: 2 }[G.eje] ?? 2, [u, v] = [[1, 2], [0, 2], [0, 1]][eje], c = [0, 0, 0], arco = lim(num(G.arco, 360), 1, 360); c[u] = num(G.c && G.c[0], 0); c[v] = num(G.c && G.c[1], 0);
+        const vueltas = Array.from({ length: ng }, (_, i) => { const w = (arco >= 360 ? i / ng : i / (ng - 1)) * arco * Math.PI / 180, A = I3.slice(); A[u * 3 + u] = A[v * 3 + v] = Math.cos(w); A[u * 3 + v] = -Math.sin(w); A[v * 3 + u] = Math.sin(w); return A; });
+        L = L.flatMap(([A, t]) => vueltas.map(B => [por(B, A), lleva(B, t[0] - c[0], t[1] - c[1], t[2] - c[2]).map((x, i) => x + c[i])]));
+      }
+      const ex = 2 * num(plano.ejeX, 500), ez = 2 * num(plano.ejeZ, 0), X = p.espejo === true, Z = p.espejoZ === true;
+      const enX = [-1, 0, 0, 0, 1, 0, 0, 0, 1], enZ = [1, 0, 0, 0, 1, 0, 0, 0, -1];
+      for (const [A, t] of L) {
+        if (sal.length >= tope) break;
+        const pon = (A, t, espejo) => sal.push({ ...base, par: X || Z, espejo, ...copiar(una, A, t), copia: sal.length - base.de });
+        pon(A, t, false);
+        if (X) pon(por(enX, A), [ex - t[0], t[1], t[2]], true);
+        if (Z) pon(por(enZ, A), [t[0], t[1], ez - t[2]], true);
+        if (X && Z) pon(por(enZ, por(enX, A)), [ex - t[0], t[1], ez - t[2]], false);
+      }
+    }
+    return sal;
+  }
+
+  /** Malla de una copia, ya en su sitio, con las caras hacia fuera. */
+  function mallaDe(parte, e, cache) {
+    if (!parte.una.malla) return null;
+    let m = cache && cache.get(parte.de); if (!m) { m = soldar(parte.una.malla(e)); if (cache) cache.set(parte.de, m); }
+    const { A, t } = parte, P = m.pos, pos = new Float32Array(P.length), det = A[0] * (A[4] * A[8] - A[5] * A[7]) - A[1] * (A[3] * A[8] - A[5] * A[6]) + A[2] * (A[3] * A[7] - A[4] * A[6]), tri = Uint32Array.from(m.tri);
+    for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; pos[i] = A[0] * x + A[1] * y + A[2] * z + t[0]; pos[i + 1] = A[3] * x + A[4] * y + A[5] * z + t[1]; pos[i + 2] = A[6] * x + A[7] * y + A[8] * z + t[2]; }
+    if (det < 0) for (let i = 0; i < tri.length; i += 3) { const x = tri[i]; tri[i] = tri[i + 1]; tri[i + 1] = x; }
+    return { pos, tri };
+  }
+
+  return { forma, leerPartes, mallaDe, soldar, matriz, lleva, por, refinar, contorno, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
+}
+if (typeof module !== "undefined") module.exports = crearFormas;

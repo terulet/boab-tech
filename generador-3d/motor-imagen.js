@@ -11,7 +11,7 @@
  *
  * Va todo dentro de una función para poder convertirla en texto y arrancarla en un Worker.
  */
-function crearMotor() {
+function crearMotor(F, A) {
   "use strict";
   const INF = 1e20;
   let MINIMO = 4;      // grosor mínimo de una parte, para que la malla no la pierda
@@ -1033,124 +1033,58 @@ function crearMotor() {
     return { cam, P, D, nombres };
   }
 
-  function volumenEspacio(partes, vistas, sit, eje, plano0, N, grupos = [""], cada = null) {
-    const caja = [INF, INF, INF, -INF, -INF, -INF];
-    for (const p of partes) if (!p.resta) for (let e = 0; e < 3; e++) { caja[e] = Math.min(caja[e], p.caja[e]); caja[e + 3] = Math.max(caja[e + 3], p.caja[e + 3]); }
-    if (!(caja[3] > caja[0])) throw new Error("El modelo ha salido vacío.");
-    if (eje >= 0) { const m = Math.max(plano0 - caja[eje], caja[eje + 3] - plano0); caja[eje] = plano0 - m; caja[eje + 3] = plano0 + m; }
-    const extra = 45, lados = [0, 1, 2].map(e => lim(caja[e + 3] - caja[e], 10, 2500) + extra * 2), mayor = Math.max(...lados) - extra * 2;
-    const h = Math.max(mayor / N, Math.cbrt(lados[0] * lados[1] * lados[2] / 6e6)), [nx, ny, nz] = lados.map(l => Math.ceil(l / h) + 5), capa = nx * ny;
-    const [ox, oy, oz] = [0, 1, 2].map(e => (caja[e] + caja[e + 3]) / 2 - ([nx, ny, nz][e] - 1) * h / 2);
-    const d = new Float32Array(capa * nz).fill(1e3), duenyo = new Uint8Array(capa * nz);
-    const refleja = (x, y, z) => eje === 2 ? (nz - 1 - z) * capa + y * nx + x : eje === 0 ? z * capa + y * nx + nx - 1 - x : z * capa + y * nx + x;
-    // campo que lleva el modelo a los puntos de las fotos, en una rejilla gruesa
-    const G = 6, gx = Math.ceil(nx / G) + 2, gy = Math.ceil(ny / G) + 2, gz = Math.ceil(nz / G) + 2, campo = new Float32Array(gx * gy * gz * 3), nudos = [];
+  /** Campo que lleva los puntos de referencia del plano a donde caen de verdad en las fotos. */
+  function corrimiento(sit, eje, plano0) {
+    const nudos = [];
     sit.P.forEach((p, i) => {
-      if (!sit.D[i].some(v => v)) return;
-      nudos.push([...p, ...sit.D[i]]);
-      if (eje >= 0 && Math.abs(p[eje] - plano0) > 12) { const q = p.slice(), e = sit.D[i].slice(); q[eje] = 2 * plano0 - q[eje]; e[eje] *= -1; if (!sit.P.some((o, j) => j !== i && Math.hypot(o[0] - q[0], o[1] - q[1], o[2] - q[2]) < 25)) nudos.push([...q, ...e]); }
+      const d = sit.D[i].slice(); if (!d.some(v => v)) return; const centro = eje >= 0 && Math.abs(p[eje] - plano0) <= 12; if (centro) d[eje] = 0; nudos.push([...p, ...d]);
+      if (eje >= 0 && !centro) { const q = p.slice(), e = d.slice(); q[eje] = 2 * plano0 - q[eje]; e[eje] *= -1; if (!sit.P.some((o, j) => j !== i && Math.hypot(o[0] - q[0], o[1] - q[1], o[2] - q[2]) < 25)) nudos.push([...q, ...e]); }
     });
-    for (let z = 0, o = 0; z < gz; z++) for (let y = 0; y < gy; y++) for (let x = 0; x < gx; x++, o += 3) {
-      const X = ox + x * G * h, Y = oy + y * G * h, Z = oz + z * G * h; let s = .12, a = 0, b = 0, c = 0;
-      for (const n of nudos) { const w = Math.exp(-((X - n[0]) ** 2 + (Y - n[1]) ** 2 + (Z - n[2]) ** 2) / 9000); s += w; a += w * n[3]; b += w * n[4]; c += w * n[5]; }
-      campo[o] = a / s; campo[o + 1] = b / s; campo[o + 2] = c / s;
-    }
-    const mover = (X, Y, Z, sal) => {      // del punto en el espacio al punto en el plano de la IA
-      const x = lim((X - ox) / h / G, 0, gx - 1.001), y = lim((Y - oy) / h / G, 0, gy - 1.001), z = lim((Z - oz) / h / G, 0, gz - 1.001), i = x | 0, j = y | 0, k = z | 0, u = x - i, v = y - j, w = z - k, o = ((k * gy + j) * gx + i) * 3, A = gx * 3, B = gx * gy * 3;
-      for (let c = 0; c < 3; c++) {
-        const p = o + c, l0 = (campo[p] * (1 - u) + campo[p + 3] * u) * (1 - v) + (campo[p + A] * (1 - u) + campo[p + A + 3] * u) * v, q = p + B, l1 = (campo[q] * (1 - u) + campo[q + 3] * u) * (1 - v) + (campo[q + A] * (1 - u) + campo[q + A + 3] * u) * v;
-        sal[c] = (c === 0 ? X : c === 1 ? Y : Z) - (l0 * (1 - w) + l1 * w);
-      }
-      return sal;
-    };
-    // siluetas: lo que en alguna foto cae fuera del objeto, sobra
-    const S = new Float32Array(capa * nz).fill(-1e3), t = [0, 0, 0, 0, 0], q3 = [0, 0, 0];
-    for (const v of vistas) for (let z = 0, q = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, q++) {
-      v.cam.f(ox + x * h, oy + y * h, oz + z * h, t);
-      const X = t[0] * v.L, Y = t[1] * v.L, cx = lim(X, 0, v.w), cy = lim(Y, 0, v.h), sd = (bilineal(v.sd, v.w, v.h, X, Y, 1) + Math.hypot(X - cx, Y - cy)) / v.L / v.cam.s;
-      if (sd > S[q]) S[q] = sd;
-    }
-    const tmp = new Float32Array(capa * nz), tmp2 = new Float32Array(capa * nz);
-    const avisos = [], vol = { d, duenyo, nx, ny, nz, h, ox, oy, oz, mover, avisos };
-    for (const grupo of grupos) {
-    d.fill(1e3); duenyo.fill(0);
-    partes.forEach((p, id) => {
-      if (cada && (grupos.includes(p.movil) ? p.movil : "") !== grupo) return;
-      const k = Math.max(p.fusion, .01), m = k + 3 * h + extra, c = p.caja, n = [nx, ny, nz], o = [ox, oy, oz];
-      const a = [0, 1, 2].map(e => lim(Math.floor((c[e] - m - o[e]) / h), 0, n[e])), b = [0, 1, 2].map(e => lim(Math.ceil((c[e + 3] + m - o[e]) / h) + 1, 0, n[e]));
-      let dentro = 0, fuera = 0, peor = 0, hondo = 0; const hacia = [0, 0, 0];
-      const gemela = eje >= 0 && (p.par || Math.abs(c[eje] + c[eje + 3] - 2 * plano0) < 6);
-      for (let z = a[2]; z < b[2]; z++) for (let y = a[1]; y < b[1]; y++) for (let x = a[0]; x < b[0]; x++) {
-        const q = z * capa + y * nx + x; mover(ox + x * h, oy + y * h, oz + z * h, q3);
-        const v = tmp[q] = p.d(q3[0], q3[1], q3[2]);
-        if (v < hondo) hondo = v;
-        if (v < 0) { dentro++; const q2 = gemela ? refleja(x, y, z) : q, k = S[q2] > S[q] ? q2 : q;
-          if (S[k] > 5) { fuera++; peor = Math.max(peor, S[k]); if (k === q || eje < 0) [1, nx, capa].forEach((e, i) => { const c = [x, y, z][i]; if (c > 0 && c < n[i] - 1) hacia[i] += S[k + e] - S[k - e]; }); else [1, nx, capa].forEach((e, i) => { const c = [x, y, z][i]; if (c > 0 && c < n[i] - 1) hacia[i] += (S[k + e] - S[k - e]) * (i === eje ? -1 : 1); }); } }
-      }
-      if (!p.resta && fuera > dentro * .08) {
-        const l = Math.hypot(...hacia) || 1, lado = [["x menor", "x mayor"], ["arriba (y menor)", "abajo (y mayor)"], ["z menor", "z mayor"]].map((n, i) => Math.abs(hacia[i]) > l * .4 ? n[hacia[i] > 0 ? 1 : 0] : "").filter(Boolean);
-        avisos.push(`${p.nombre}${p.espejo ? " (la copia del otro lado)" : ""}: ${Math.round(fuera / dentro * 100)} % fuera, hasta ${Math.round(peor)} unidades${lado.length ? ", hacia " + lado.join(" y ") : ""}`);
-      }
-      // una pieza fina (disco, maneta, brazo) recortada queda mordida: mejor entera aunque asome un poco
-      if (!p.resta && fuera > 0 && fuera < dentro * .3 && hondo < -10) {
-        // recorta la parte con las siluetas, comprobando que no la rompe en trozos
-        const ax = b[0] - a[0], ay = b[1] - a[1], tot = ax * ay * (b[2] - a[2]), marca = new Int32Array(tot), pila = new Int32Array(tot), cuenta = [0], paso = [1, -1, ax, -ax, ax * ay, -ax * ay];
-        const cadaUna = f => { for (let z = a[2], i = 0; z < b[2]; z++) for (let y = a[1]; y < b[1]; y++) for (let x = a[0]; x < b[0]; x++, i++) f(z * capa + y * nx + x, i, x, y, z); };
-        let quedan = 0;
-        cadaUna((q, i, x, y, z) => { let v = Math.max(tmp[q], S[q] - 3); if (gemela) v = Math.max(v, S[refleja(x, y, z)] - 3); tmp2[q] = v; if (v < 0) { marca[i] = -1; quedan++; } });
-        for (let i = 0; i < tot; i++) if (marca[i] === -1) {
-          const c = cuenta.length; let n = 1; cuenta.push(0); pila[0] = i; marca[i] = c;
-          while (n) { const j = pila[--n]; cuenta[c]++; for (const e of paso) { const k = j + e; if (k >= 0 && k < tot && marca[k] === -1) { marca[k] = c; pila[n++] = k; } } }
-        }
-        const mayor = Math.max(...cuenta);
-        // una pieza fina que quedaría rota se deja entera; de una gruesa, se tiran las esquirlas
-        if (quedan > dentro * .6 && (mayor > quedan * .8 || dentro > 4000)) cadaUna((q, i) => { tmp[q] = marca[i] && cuenta[marca[i]] < mayor * .35 ? 2 * h : tmp2[q]; });
-      }
-      for (let z = a[2]; z < b[2]; z++) for (let y = a[1]; y < b[1]; y++) for (let x = a[0]; x < b[0]; x++) {
-        const q = z * capa + y * nx + x, u = d[q], v = tmp[q];
-        if (p.resta) { d[q] = Math.max(u, -v); if (-v > u) duenyo[q] = id + 1; continue; }
-        if (v < u) duenyo[q] = id + 1;
-        const e = lim(.5 + .5 * (u - v) / k, 0, 1);
-        d[q] = u * (1 - e) + v * e - k * e * (1 - e);
-      }
-    });
-    if (cada) cada(vol, grupo);
-    }
-    return vol;
+    return (x, y, z) => { let s = .12, a = 0, b = 0, c = 0; for (const n of nudos) { const w = Math.exp(-((x - n[0]) ** 2 + (y - n[1]) ** 2 + (z - n[2]) ** 2) / 9000); s += w; a += w * n[3]; b += w * n[4]; c += w * n[5]; } return [a / s, b / s, c / s]; };
   }
 
-  /** Qué parte se ve en cada píxel desde cada cámara, y a qué profundidad. */
-  function verDesde(vistas, { pos, tri, due }) {
-    const nv = pos.length / 3;
-    // profundidad desde cada cámara
-    for (const v of vistas) {
-      const W = v.zw = 1000, H = v.zh = Math.ceil(1000 * v.h / Math.max(v.w, v.h)) + 1, Z = v.z = new Float32Array(W * H).fill(-INF), I = v.id = new Uint8Array(W * H), Q = new Float32Array(nv * 3), t = [0, 0, 0, 0, 0];
-      for (let i = 0; i < nv; i++) { v.cam.f(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], t); Q[i * 3] = t[0]; Q[i * 3 + 1] = t[1]; Q[i * 3 + 2] = t[2]; }
-      for (let i = 0; i < tri.length; i += 3) {
-        const a = tri[i] * 3, b = tri[i + 1] * 3, c = tri[i + 2] * 3, ar = (Q[b] - Q[a]) * (Q[c + 1] - Q[a + 1]) - (Q[c] - Q[a]) * (Q[b + 1] - Q[a + 1]);
-        if (Math.abs(ar) < 1e-7) continue;
-        const x0 = Math.max(0, Math.floor(Math.min(Q[a], Q[b], Q[c]))), x1 = Math.min(W - 1, Math.ceil(Math.max(Q[a], Q[b], Q[c]))), y0 = Math.max(0, Math.floor(Math.min(Q[a + 1], Q[b + 1], Q[c + 1]))), y1 = Math.min(H - 1, Math.ceil(Math.max(Q[a + 1], Q[b + 1], Q[c + 1])));
-        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-          const X = x + .5 - Q[a], Y = y + .5 - Q[a + 1], w1 = (X * (Q[c + 1] - Q[a + 1]) - (Q[c] - Q[a]) * Y) / ar, w2 = ((Q[b] - Q[a]) * Y - X * (Q[b + 1] - Q[a + 1])) / ar;
-          if (w1 < -.01 || w2 < -.01 || w1 + w2 > 1.01) continue;
-          const z = Q[a + 2] + (Q[b + 2] - Q[a + 2]) * w1 + (Q[c + 2] - Q[a + 2]) * w2; if (z > Z[y * W + x]) { Z[y * W + x] = z; I[y * W + x] = due[tri[i]]; }
-        }
-      }
-    }
+  /**
+   * Cambia los números del plano según un corrimiento f(x, y, z, de) → [dx, dy, dz]. Las piezas duras se mueven enteras;
+   * los tubos, contornos y cuerpos, punto a punto; lo que gira junto, junto.
+   */
+  function moverPlano(plano, f, eje = -1, plano0 = 0) {
+    const r = x => Math.round(x * 100) / 100, v3 = a => [0, 1, 2].map(i => num(a && a[i], 0)), mas = (p, d) => p.map((x, i) => i < 3 && Number.isFinite(+x) ? r(+x + (d[i] || 0)) : x);
+    const centro = p => { const u = F.forma(p); return u && u.caja.every(Number.isFinite) ? [0, 1, 2].map(e => (u.caja[e] + u.caja[e + 3]) / 2) : null; };
+    const juntos = new Map(); (plano.partes || []).forEach((p, i) => { if (!p || typeof p.movil !== "string" || !p.movil || p.resta) return; const c = centro(p); if (!c) return; const d = f(...c, i), g = juntos.get(p.movil) || [0, 0, 0, 0]; for (let e = 0; e < 3; e++) g[e] += d[e]; g[3]++; juntos.set(p.movil, g); });
+    const deGrupo = n => { const g = juntos.get(n); return g && g.slice(0, 3).map(x => x / g[3]); };
+    const partes = (plano.partes || []).map((p, i) => {
+      if (!p || typeof p !== "object") return p; const q = { ...p }, c = centro(p); if (!c) return p;
+      if (p.repite && Array.isArray(p.repite.camino)) { q.repite = { ...p.repite, camino: p.repite.camino.map(k => mas(v3(k), f(...v3(k), i))) }; return q; }
+      let fijo = p.movil && deGrupo(p.movil) || null;
+      if (!fijo && p.radial) { const e = { x: 0, y: 1, z: 2 }[p.radial.eje] ?? 2, [u, v] = [[1, 2], [0, 2], [0, 1]][e], a = c.slice(); a[u] = num(p.radial.c && p.radial.c[0], 0); a[v] = num(p.radial.c && p.radial.c[1], 0); fijo = f(...a, i); }
+      if (!fijo && p.repite) { const n = num(p.repite.n, 1), s = v3(p.repite.paso); fijo = f(...c.map((x, e) => x + s[e] * (n - 1) / 2), i); }
+      if (!fijo && (p.tipo === "tubo" && (p.rz || p.rx || p.ry))) fijo = f(...c, i);
+      const quieta = eje >= 0 && !p.espejo && !p.espejoZ && Math.abs(c[eje] - plano0) < 2, d = (x, y, z) => { const k = (fijo || f(x, y, z, i)).slice(); if (quieta) k[eje] = 0; return k; }, D = d(...c);
+      if (p.radial) { const e = { x: 0, y: 1, z: 2 }[p.radial.eje] ?? 2, [u, v] = [[1, 2], [0, 2], [0, 1]][e]; q.radial = { ...p.radial, c: [r(num(p.radial.c && p.radial.c[0], 0) + D[u]), r(num(p.radial.c && p.radial.c[1], 0) + D[v])] }; }
+      if (Array.isArray(p.centro)) q.centro = [r(num(p.centro[0], 0) + D[0]), r(num(p.centro[1], 0) + D[1])];
+      if (p.tipo === "tubo") q.puntos = (p.puntos || []).map(k => Array.isArray(k) ? mas(k.length < 3 ? [...k, 0] : k, d(num(k[0], 0), num(k[1], 0), num(k[2], 0))) : k);
+      else if (p.tipo === "capsula" || p.tipo === "muelle") { q.a = mas(v3(p.a), d(...v3(p.a))); q.b = mas(v3(p.b), d(...v3(p.b))); }
+      else if (p.tipo === "cuerpo") { const o = p.eje === "y" ? [1, 0, 2] : p.eje === "z" ? [2, 0, 1] : [0, 1, 2]; q.secciones = (p.secciones || []).map(k => { if (!Array.isArray(k)) return k; const P = [0, 0, 0]; o.forEach((e, j) => { P[e] = num(k[j], 0); }); const m = d(...P); return k.map((x, j) => j < 3 ? r(num(x, 0) + m[o[j]]) : x); }); }
+      else if (p.tipo === "torno") { q.c = mas(v3(p.c), [D[0], 0, D[2]]); q.perfil = (p.perfil || []).map(k => Array.isArray(k) ? [r(num(k[0], 0) + D[1]), k[1]] : k); }
+      else if (p.tipo === "silueta" && !Array.isArray(p.c)) { const z = num(p.z, 0), m = k => Array.isArray(k) && Number.isFinite(+k[0]) && Number.isFinite(+k[1]) ? mas(k.slice(0, 2), d(+k[0], +k[1], z)).concat(k.slice(2)) : k; q.puntos = (p.puntos || []).map(m); if (Array.isArray(p.agujeros)) q.agujeros = p.agujeros.map(h => Array.isArray(h) && Array.isArray(h[0]) ? h.map(m) : m(h)); q.z = r(z + D[2]); }
+      else q.c = mas(v3(p.c), D);
+      return q;
+    });
+    const moviles = plano.moviles && Object.fromEntries(Object.entries(plano.moviles).map(([n, m]) => { const g = deGrupo(n); return [n, g && m && Array.isArray(m.pivote) ? { ...m, pivote: mas(m.pivote, g) } : m]; }));
+    return { ...plano, partes, ...(moviles && { moviles }) };
   }
 
   /**
    * Alinea cada pieza con la foto: la desliza en el plano de la imagen hasta que su color cae sobre el suyo.
-   * Solo mueve las que tienen color propio y ganan claramente; sus copias simétricas se mueven en espejo.
+   * Solo las que tienen color propio y ganan claramente. Devuelve cuánto se mueve cada pieza del plano.
    */
-  function alinear(partes, vistas, eje) {
-    const v = vistas[0], n = partes.length, vistos = Array.from({ length: n + 1 }, () => []), col = [0, 0, 0], P = 4;
-    for (let y = 2; y < v.zh; y += P) for (let x = 2; x < v.zw; x += P) { const o = v.id[y * v.zw + x]; if (o) vistos[o].push(x, y); }
-    const mejorCopia = new Map();
+  function alinear(partes, v) {
+    const n = partes.length, vistos = Array.from({ length: n + 1 }, () => []), col = [0, 0, 0], P = 4, W = v.zw;
+    for (let y = 2; y < v.zh; y += P) for (let x = 2; x < W; x += P) { const o = v.id[y * W + x]; if (o) vistos[o].push(x / v.ex, y / v.ey); }
+    const mejorCopia = new Map(), mover = new Map(), c = Math.floor;
     partes.forEach((p, i) => { const k = mejorCopia.get(p.de); if (k === undefined || vistos[i + 1].length > vistos[k + 1].length) mejorCopia.set(p.de, i); });
-    const c = Math.floor, mover = new Map();
     for (const [de, i] of mejorCopia) {
-      const pix = vistos[i + 1], b = partes[i].color; if (pix.length < 30 || !b || partes[i].resta || Math.max(...b) - Math.min(...b) < 45) continue;   // grises y negros se confunden entre sí
+      const pix = vistos[i + 1], p = partes[i], b = p.color; if (pix.length < 30 || !b || p.resta || p.def.radial || p.movil || Math.max(...b) - Math.min(...b) < 45) continue;   // grises y negros se confunden entre sí
       const salto = Math.max(2, 2 * c(pix.length / 600)), nota = (du, dv) => {
         let s = 0, k = 0;
         for (let j = 0; j < pix.length; j += salto) {
@@ -1165,223 +1099,111 @@ function crearMotor() {
       const n0 = nota(0, 0); let m = [n0, 0, 0];
       for (let paso = 5, q = 0; q < 2; q++, paso = 2) { const [, u0, v0] = m, a = q ? 2 : 3; for (let i = -a; i <= a; i++) for (let j = -a; j <= a; j++) { const du = u0 + i * paso, dv = v0 + j * paso, t = nota(du, dv) + Math.hypot(du, dv) * .0045; if (t < m[0] - 1e-6) m = [t, du, dv]; } }
       if (n0 - m[0] < Math.max(.05, n0 * .2)) continue;
-      const R = v.cam.R, x = m[1] / v.cam.s, y = -m[2] / v.cam.s, d = [R[0] * x + R[3] * y, -(R[1] * x + R[4] * y), R[2] * x + R[5] * y];
-      mover.set(de, { d, espejo: partes[i].espejo });
+      const R = v.cam.R, x = m[1] / v.cam.s, y = -m[2] / v.cam.s, d = [R[0] * x + R[3] * y, -(R[1] * x + R[4] * y), R[2] * x + R[5] * y], A = p.A;
+      mover.set(de, p.copia ? [A[0] * d[0] + A[3] * d[1] + A[6] * d[2], A[1] * d[0] + A[4] * d[1] + A[7] * d[2], A[2] * d[0] + A[5] * d[1] + A[8] * d[2]] : d);
     }
-    return partes.map(p => {
-      const g = mover.get(p.de); if (!g) return p;
-      const t = g.d.slice(); if (eje >= 0 && g.espejo !== p.espejo) t[eje] *= -1;
-      return { ...p, d: (x, y, z) => p.d(x - t[0], y - t[1], z - t[2]), caja: p.caja.map((k, e) => k + t[e % 3]) };
-    });
+    return mover;
   }
 
-  /** Color de cada punto: la foto que mejor lo ve; si ninguna, su simétrico; si tampoco, el tono de su parte. */
-  function texturizarEspacio(m, partes, vistas, vol, eje, plano0, L) {
-    const { pos, tri, due } = m, nor = normales(pos, tri), nv = pos.length / 3, nt = tri.length / 3, h = vol.h;
-    verDesde(vistas, m);
-    const suave = (a, b, x) => { x = lim((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, t = [0, 0, 0, 0, 0], col = [0, 0, 0], sal = [0, 0, 0, 0, 0], tol = h * 2.2;
-    /** suma en sal lo que ven las fotos: r, g, b, peso, nitidez */
-    const ajeno = (v, id, base) => {      // ¿este color es de la pieza de al lado? La foto y la malla nunca casan al milímetro
-      const X = t[0] | 0, Y = t[1] | 0, mio = partes[id - 1].de, dm = (col[0] - base[0]) ** 2 + (col[1] - base[1]) ** 2 + (col[2] - base[2]) ** 2;
-      if (dm < 1500) return 0;
-      let peor = INF;
-      for (const R of [5, 11, 18, 28]) for (let k = 0; k < 8; k++) {
-        const x = X + Math.round(R * COS[k]), y = Y + Math.round(R * COS[(k + 6) & 7]); if (x < 0 || y < 0 || x >= v.zw || y >= v.zh) continue;
-        const o = v.id[y * v.zw + x]; if (!o || partes[o - 1].de === mio) continue;
-        // no cuenta la luz: un brillo o una sombra no son de otra pieza; un cambio de tono, sí
-        const c = tono[o], claro = Math.min(c[0] + c[1] + c[2], col[0] + col[1] + col[2]) / 3 - (base[0] + base[1] + base[2]) / 3;
-        if (Math.hypot(c[0] - c[1] - base[0] + base[1], c[1] - c[2] - base[1] + base[2]) < 40 && !(claro > 75 && dm > 9000)) continue;      // salvo plata pintada sobre negro; al revés suele ser detalle bueno
-        peor = Math.min(peor, (col[0] - c[0]) ** 2 + (col[1] - c[1]) ** 2 + (col[2] - c[2]) ** 2);
-      }
-      return suave(1.5, 5, dm / (peor + 100)) * (1 - suave(3500, 9000, peor));
-    };
-    let fino = false;
-    /** 0 a 1: cuánto se ve el punto desde la foto. Mira también los píxeles de al lado para que el borde de una sombra no salga dentado. */
-    const visto = v => {
-      const X = t[0] | 0, Y = t[1] | 0, W = v.zw, lejos = t[2] + tol; let n = 0;
-      for (let j = -2; j <= 2; j += 2) for (let i = -2; i <= 2; i += 2) if (v.z[lim(Y + j, 0, v.zh - 1) * W + lim(X + i, 0, W - 1)] <= lejos) n++;
-      return v.z[Y * W + X] <= lejos ? suave(.2, .8, n / 9) : 0;
-    };
-    /** Lo mismo que ajeno, pero calculado para toda la foto y alisado dentro de cada pieza: sin motas. */
-    const mapaAjeno = v => {
-      const W = v.aw = v.zw >> 1, H = v.zh >> 1, A = new Float32Array(W * H), D = v.ad = new Uint8Array(W * H), pasa = f => { const B = new Float32Array(A.length); for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const q = y * W + x; if (D[q]) B[q] = f(q, D[q]); } A.set(B); };
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const id = v.id[y * 2 * v.zw + x * 2]; if (!id) continue; t[0] = x * 2 + .5; t[1] = y * 2 + .5; if (t[0] * v.L >= v.w || t[1] * v.L >= v.h) continue;
-        bilineal(v.color, v.w, v.h, t[0] * v.L, t[1] * v.L, 3, col); D[y * W + x] = partes[id - 1].de + 1; A[y * W + x] = ajeno(v, id, tono[id]);
-      }
-      const junto = [0, 1, -1, W, -W, W + 1, W - 1, 1 - W, -1 - W];
-      pasa((q, d) => { let m = 0; for (const e of junto) if (D[q + e] === d) m = Math.max(m, A[q + e]); return m; });
-      for (let k = 0; k < 2; k++) pasa((q, d) => { let s = 0, n = 0; for (const e of junto) if (D[q + e] === d) { s += A[q + e]; n++; } return s / n; });
-      v.aj = A;
-    };
-    const ajenoSuave = (v, id, base) => {
-      const x = lim((t[0] - .5) / 2, 0, v.aw - 1.001), y = lim((t[1] - .5) / 2, 0, (v.zh >> 1) - 1.001), i = x | 0, j = y | 0, d = partes[id - 1].de + 1; let s = 0, n = 0;
-      for (let q = 0; q < 4; q++) { const o = (j + (q >> 1)) * v.aw + i + (q & 1); if (v.ad[o] !== d) continue; const p = (q & 1 ? x - i : 1 - x + i) * (q & 2 ? y - j : 1 - y + j) + 1e-6; s += v.aj[o] * p; n += p; }
-      return n ? s / n : ajeno(v, id, base);
-    };
-    const mirar = (x, y, z, a, b, c, base, id) => {
-      sal[0] = sal[1] = sal[2] = sal[3] = sal[4] = 0;
-      for (const v of vistas) {
-        const R = v.cam.R; v.cam.f(x, y, z, t);
-        // hacia la cámara, en sus ejes
-        const D = v.cam.k > 1e-6 ? 1 / v.cam.k - t[2] : 1e6, l = Math.hypot(t[3], t[4], D), g = ((R[0] * a - R[1] * b + R[2] * c) * -t[3] + (R[3] * a - R[4] * b + R[5] * c) * -t[4] + (R[6] * a - R[7] * b + R[8] * c) * D) / l;
-        if (g < .08 || t[0] < 0 || t[1] < 0 || t[0] >= v.zw || t[1] >= v.zh - 1) continue;
-        const claro = visto(v); if (!claro) continue;
-        const X = t[0] * v.L, Y = t[1] * v.L, borde = bilineal(v.sd, v.w, v.h, X, Y, 1); if (borde / v.L > 9) continue;
-        bilineal(v.color, v.w, v.h, X, Y, 3, col);
-        // fondo que se ve a través de un hueco: no es del objeto
-        const alFondo = Math.hypot(col[0] - v.fondo[0], col[1] - v.fondo[1], col[2] - v.fondo[2]);
-        if (alFondo < 110 && Math.hypot(base[0] - v.fondo[0], base[1] - v.fondo[1], base[2] - v.fondo[2]) > alFondo + 110) continue;
-        const w = claro * suave(.08, .45, g) * (id ? 1 - (fino ? ajenoSuave : ajeno)(v, id, base) : 1); if (w < .01) continue;
-        const p = w * g * g * g * g;
-        if (fino && v.hd && borde < -4) bilineal(v.hd.px, v.hd.w, v.hd.h, X * v.hd.w / v.w, Y * v.hd.h / v.h, 4, col);      // lejos del borde, la foto a toda resolución
-        sal[0] += col[0] * p; sal[1] += col[1] * p; sal[2] += col[2] * p; sal[3] += p; sal[4] = Math.max(sal[4], w);
-      }
-      if (sal[3]) { sal[0] /= sal[3]; sal[1] /= sal[3]; sal[2] /= sal[3]; }
-      return sal;
-    };
-    const cand = vecinos(m, partes.length), q3 = [0, 0, 0], medio = vistas.length ? medioColor(vistas[0]) : [150, 150, 150], COS = [1, .7, 0, -.7, -1, -.7, 0, .7];
-    const base = [medio, ...partes.map(p => p.color || medio)];
-    let tono = base;
-    // tono real de cada parte, medido en las fotos; las copias de una misma parte comparten la medida
-    for (let vuelta = 0; vuelta < 2; vuelta++) {
-      const grupo = new Map();
-      for (let i = 0; i < nv; i++) {
-        const id = due[i]; if (!id) continue;
-        const s = mirar(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], tono[id], id); if (s[4] < .7) continue;
-        let g = grupo.get(partes[id - 1].de); if (!g) grupo.set(partes[id - 1].de, g = [0, 0, 0, 0]);
-        g[0] += s[0]; g[1] += s[1]; g[2] += s[2]; g[3]++;
-      }
-      tono = base.map((b, i) => { const g = i && grupo.get(partes[i - 1].de); if (!g || g[3] < 25) return b; const f = Math.min(.75, g[3] / 200); return b.map((v, c) => v * (1 - f) + g[c] / g[3] * f); });
+  /** Cuánto coincide lo construido con la silueta de una foto (0 a 1), qué piezas se salen y qué zonas de la foto no tienen pieza. */
+  function comparaSilueta(v, partes) {
+    const W = v.zw, H = v.zh, n = partes.length + 1, tot = new Float64Array(n), fuera = new Float64Array(n), peor = new Float64Array(n), cx = new Float64Array(n), cy = new Float64Array(n), fx = new Float64Array(n), fy = new Float64Array(n); let a = 0, b = 0;
+    const c = 12, gw = Math.ceil(W / c), gh = Math.ceil(H / c), falta = new Float64Array(gw * gh);
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+      const o = y * W + x, s = v.sdw[o] < 0, id = v.id[o]; if (s && id) a++; if (s || id) b++;
+      if (id) { const k = v.sdw[o] / v.ex; tot[id]++; cx[id] += x; cy[id] += y; if (k > 5) { fuera[id]++; fx[id] += x; fy[id] += y; if (k > peor[id]) peor[id] = k; } } else if (s && v.sdw[o] < -4 * v.ex) falta[(y / c | 0) * gw + (x / c | 0)]++;
     }
-    for (const v of vistas) mapaAjeno(v);
-    fino = true;
-    const ids = [], pesos = [], bc = [0, 0, 0], N3 = [0, 0, 0], P3 = [0, 0, 0];
-    const pinta = (T, w0, w1, tex, o) => {
-      const A = tri[T * 3], B = tri[T * 3 + 1], C = tri[T * 3 + 2], w2 = 1 - w0 - w1;
-      for (let e = 0; e < 3; e++) { P3[e] = pos[A * 3 + e] * w0 + pos[B * 3 + e] * w1 + pos[C * 3 + e] * w2; N3[e] = nor[A * 3 + e] * w0 + nor[B * 3 + e] * w1 + nor[C * 3 + e] * w2; }
-      const nl = Math.hypot(...N3) || 1; N3[0] /= nl; N3[1] /= nl; N3[2] /= nl;
-      ids.length = pesos.length = 0;
-      for (const V of [A, B, C]) for (let j = 0; j < 4; j++) { const id = cand[V * 4 + j]; if (id && !ids.includes(id)) ids.push(id); }
-      if (!ids.length) ids.push(due[A]);
-      if (ids.length === 1) pesos.push(1);
-      else {
-        vol.mover(P3[0], P3[1], P3[2], q3); let mejor = INF, s = 0;
-        for (const id of ids) { const q = partes[id - 1]; let v = q.d(q3[0], q3[1], q3[2]); if (q.resta) v = Math.abs(v) < 3 ? -1e4 : 1e5; pesos.push(v); mejor = Math.min(mejor, v); }
-        for (let j = 0; j < pesos.length; j++) s += pesos[j] = Math.max(0, 1 - (pesos[j] - mejor) / 1.5);
-        for (let j = 0; j < pesos.length; j++) pesos[j] /= s;
-      }
-      let par = false, yo = 0;
-      for (let c = 0; c < 3; c++) { bc[c] = 0; for (let j = 0; j < ids.length; j++) bc[c] += pesos[j] * tono[ids[j]][c]; }
-      for (let j = 0; j < ids.length; j++) if (pesos[j] > .5) { yo = ids[j]; par = yo ? !partes[yo - 1].unico : true; }
-      let [r, g, b, , a] = mirar(P3[0], P3[1], P3[2], N3[0], N3[1], N3[2], bc, yo);
-      if (a < 1 && eje >= 0 && par) {
-        const s = eje === 2 ? mirar(P3[0], P3[1], 2 * plano0 - P3[2], N3[0], N3[1], -N3[2], bc, yo) : mirar(2 * plano0 - P3[0], P3[1], P3[2], -N3[0], N3[1], N3[2], bc, yo);
-        const k = s[4] * (1 - a), T2 = a + k;
-        if (T2 > 0) { r = (r * a + s[0] * k) / T2; g = (g * a + s[1] * k) / T2; b = (b * a + s[2] * k) / T2; a = T2; }
-      }
-      tex[o] = r * a + bc[0] * (1 - a); tex[o + 1] = g * a + bc[1] * (1 - a); tex[o + 2] = b * a + bc[2] * (1 - a); tex[o + 3] = 255;
-    };
-
-    const arriba = new Float32Array(pos.length), nArr = new Float32Array(pos.length);
-    for (let i = 0; i < pos.length; i += 3) { arriba[i] = pos[i]; arriba[i + 1] = -pos[i + 1]; arriba[i + 2] = pos[i + 2]; nArr[i] = nor[i]; nArr[i + 1] = -nor[i + 1]; nArr[i + 2] = nor[i + 2]; }
-    return atlas({ pos: arriba, nor: nArr, tri }, rasterCaras(arriba, nArr, tri, L, 0), L, h, medio, pinta);
+    const avisos = [], R = v.cam.R;
+    for (let i = 1; i < n; i++) if (fuera[i] > tot[i] * .08 && fuera[i] * 4 / v.ex / v.ey > 60) {
+      const p = partes[i - 1], X = cx[i] / tot[i] - fx[i] / fuera[i], Y = -(cy[i] / tot[i] - fy[i] / fuera[i]), d = [R[0] * X + R[3] * Y, -(R[1] * X + R[4] * Y), R[2] * X + R[5] * Y], l = Math.hypot(...d) || 1, lado = [["x mayor", "x menor"], ["abajo (y mayor)", "arriba (y menor)"], ["z mayor", "z menor"]].map((n, e) => Math.abs(d[e]) > l * .4 ? n[d[e] > 0 ? 1 : 0] : "").filter(Boolean);
+      avisos.push([fuera[i], `${p.nombre}${p.espejo ? " (la copia del otro lado)" : ""}: ${Math.round(fuera[i] / tot[i] * 100)} % fuera, hasta ${Math.round(peor[i])} unidades${lado.length ? ", hacia " + lado.join(" y ") : ""}`]);
+    }
+    // zonas del objeto sin ninguna pieza encima
+    const visto = new Uint8Array(gw * gh), huecos = [];
+    for (let i = 0; i < falta.length; i++) if (!visto[i] && falta[i] > 12) { const pila = [i]; let k = 0, x0 = gw, y0 = gh, x1 = 0, y1 = 0; visto[i] = 1; while (pila.length) { const q = pila.pop(), x = q % gw, y = q / gw | 0; k++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); for (const [e, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + e, Y = y + f, r = Y * gw + X; if (X >= 0 && Y >= 0 && X < gw && Y < gh && !visto[r] && falta[r] > 12) { visto[r] = 1; pila.push(r); } } } if (k > 5) huecos.push([k, [x0 * c / v.ex, y0 * c / v.ey, (x1 + 1) * c / v.ex, (y1 + 1) * c / v.ey].map(Math.round)]); }
+    return { parecido: a / Math.max(1, b), avisos, huecos: huecos.sort((a, b) => b[0] - a[0]).slice(0, 8).map(h => h[1]) };
   }
 
-  /** Cuánto coincide lo construido con la silueta de cada foto (0 a 1). */
-  function parecido(v) {
-    let a = 0, b = 0;
-    for (let y = 0; y < v.zh; y += 2) for (let x = 0; x < v.zw; x += 2) { const X = x * v.L, Y = y * v.L; if (X >= v.w || Y >= v.h) continue; const s = v.m[(Y | 0) * v.w + (X | 0)] === 1, t = v.z[y * v.zw + x] > -1e9; if (s && t) a++; if (s || t) b++; }
-    return a / Math.max(1, b);
+  /** Pone el centro en el origen, apoya el modelo en el suelo y le da el grosor pedido. */
+  function asentar(modelos, puntos, g) {
+    const min = [INF, INF, INF], max = [-INF, -INF, -INF]; for (let i = 0; i < puntos.length; i++) { const e = i % 3, v = puntos[i]; if (v < min[e]) min[e] = v; if (v > max[e]) max[e] = v; }
+    const c = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2], mete = p => { for (let i = 0; i < p.length; i += 3) { p[i] -= c[0]; p[i + 1] -= c[1]; p[i + 2] = (p[i + 2] - c[2]) * g; } return p; };
+    for (const m of modelos) { mete(m.pos); if (g !== 1 && m.nor) for (let i = 0; i < m.nor.length; i += 3) { const z = m.nor[i + 2] / g, l = Math.hypot(m.nor[i], m.nor[i + 1], z) || 1; m.nor[i] /= l; m.nor[i + 1] /= l; m.nor[i + 2] = z / l; } }
+    return { origen: c, mete };
   }
+  /** Eje y centro de giro de cada pieza móvil: los que diga la IA o el centro de la pieza. */
+  function ponerEjes(modelos, plano, mete) {
+    for (const x of modelos) for (const k of x.grupos) {
+      const mv = plano.moviles && plano.moviles[k.nombre] || {}, q = mv.pivote, a = [INF, INF, INF], b = [-INF, -INF, -INF];
+      for (const h of x.grupos) if (h.nombre === k.nombre) for (let i = h.desde; i < h.desde + h.n; i++) for (let e = 0; e < 3; e++) { const v = x.pos[x.idx[i] * 3 + e]; a[e] = Math.min(a[e], v); b[e] = Math.max(b[e], v); }
+      k.eje = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[mv.eje] || [0, 0, 1]; k.giro = k.nombre ? lim(num(mv.giro, 360), 5, 360) : 0;
+      k.pivote = !k.nombre ? [0, 0, 0] : Array.isArray(q) && q.length === 3 && q.every(Number.isFinite) ? [...mete([q[0], -q[1], q[2]])] : a.map((v, e) => (v + b[e]) / 2);
+    }
+  }
+  /** Articulaciones del plano en los ejes finales; las del otro lado que falten salen por simetría. */
+  function huesosDe(plano, lleva) {
+    const E = plano.esqueleto; if (!E || typeof E !== "object") return null; const s = {}, eje = plano.simetria === "z" ? 2 : 0, c = eje === 2 ? num(plano.ejeZ, 0) : num(plano.ejeX, 500), ok = p => Array.isArray(p) && p.length >= 2 && p.slice(0, 3).every(Number.isFinite);
+    for (const [n, p] of Object.entries(E)) if (ok(p)) s[n] = [p[0], p[1], num(p[2], 0)];
+    if (plano.simetria !== "no") for (const n of Object.keys(s)) { const o = n.endsWith("D") ? n.slice(0, -1) + "I" : n.endsWith("I") ? n.slice(0, -1) + "D" : null; if (o && !s[o]) { const q = s[n].slice(); q[eje] = 2 * c - q[eje]; s[o] = q; } }
+    for (const n in s) s[n] = [...lleva(...s[n])]; return Object.keys(s).length > 5 ? s : null;
+  }
+  /** Una sola malla cerrada con todo unido, para imprimir. */
+  function unirTodo(partes) {
+    const ids = partes.map((_, i) => i), m = A.sinMigas(A.contornear(partes, ids, Math.max(1.8, A.pasoDe(partes, ids, 5))), .0004), s = A.simplificar(m, .3), pos = s.pos, tri = s.tri;
+    for (let i = 1; i < pos.length; i += 3) pos[i] *= -1; for (let i = 0; i < tri.length; i += 3) { const a = tri[i]; tri[i] = tri[i + 1]; tri[i + 1] = a; }
+    return { pos, tri, cerrado: cerrada(tri) };
+  }
+  const gruposDe = partes => { const c = new Set(); for (const p of partes) if (p.movil && !p.resta) c.add(p.movil); return ["", ...[...c].slice(0, 12)]; };
 
   function construirEspacio(o) {
-    const plano = o.plano, eje = plano.simetria === "z" ? 2 : plano.simetria === "x" ? 0 : -1, plano0 = eje === 2 ? num(plano.ejeZ, 0) : num(plano.ejeX, 500);
-    const imagenes = [o.frente, ...(o.otras || [])], fotos = plano.fotos.slice(0, imagenes.length);
-    const sit = situar(plano.puntos || {}, fotos, imagenes.map(i => { const L = Math.max(i.w, i.h) / 1000; return [i.w / L, i.h / L]; }));
+    let plano = { ...o.plano }; if (!o.frente) { plano.fotos = []; plano.ajustado = true; } const eje = plano.simetria === "z" ? 2 : plano.simetria === "x" ? 0 : -1, plano0 = eje === 2 ? num(plano.ejeZ, 0) : num(plano.ejeX, 500);
+    const imagenes = o.frente ? [o.frente, ...(o.otras || [])] : [], fotos = plano.fotos.slice(0, imagenes.length);
+    const sit = !imagenes.length ? { cam: [], nombres: [], P: [], D: [] } : situar(plano.puntos || {}, fotos, imagenes.map(i => { const L = Math.max(i.w, i.h) / 1000; return [i.w / L, i.h / L]; }));
     const vistas = [], errores = sit.cam.map(c => c ? Math.round(c.error * 10) / 10 : null);
     imagenes.forEach((im, i) => {
       const c = sit.cam[i]; if (!c || c.error > 45) return;
       const L = Math.max(im.w, im.h) / 1000, px = p => (Array.isArray(p) ? p : []).filter(Array.isArray).map(k => [k[0] * L, k[1] * L]), f = fotos[i];
       const v = prepararVista(im, i ? im.tolerancia : o.tolerancia, px(f.huecos), px(f.contorno));
-      vistas.push({ ...v, L, cam: c, fondo: colorFondo(im.px, im.w, im.h).paleta[0] || [-999, 0, 0], foto: i });
+      vistas.push(A.fotoDeTrabajo({ ...v, L, cam: c, fondo: colorFondo(im.px, im.w, im.h).paleta[0] || [-999, 0, 0], foto: i }, bilineal, o.calidad < 1 ? .9 : 1.15));
     });
-    if (!vistas.length) throw new Error("No he podido situar la foto respecto al modelo.");
-    MINIMO = 700 / o.detalle;
-    try {
-      let partes = leerPartes(plano);
-      const buenas = vistas.filter(v => v.liso);
-      if (vistas.length === 1) {      // con varias fotos ya mandan los puntos de todas; moverla por una sola la sacaría de las demás
-        verDesde(vistas, mallar(volumenEspacio(partes, buenas, sit, eje, plano0, 90)));
-        partes = alinear(partes, vistas, eje);
+    if (!vistas.length && imagenes.length) throw new Error("No he podido situar la foto respecto al modelo.");
+    // los números del plano se corrigen con las fotos: así la IA sigue trabajando sobre lo que de verdad se ve
+    if (!plano.ajustado) { plano = moverPlano(plano, corrimiento(sit, eje, plano0), eje, plano0); plano.puntos = Object.fromEntries(sit.nombres.map((n, i) => [n, sit.P[i].map((x, e) => Math.round((x + sit.D[i][e]) * 100) / 100)])); }
+    let partes = F.leerPartes(plano); if (!partes.some(p => !p.resta)) throw new Error("El modelo ha salido vacío.");
+    if (vistas.length === 1 && !plano.ajustado) {      // con varias fotos ya mandan los puntos de todas; moverla por una sola la sacaría de las demás
+      const C = A.crearConchas(partes, gruposDe(partes)); A.mallar(C, 1.5, .3); A.mirarDesde(vistas[0], partes, C.lista);
+      const m = new Map([...alinear(partes, vistas[0])].map(([de, d]) => [partes[de].orden, d])); if (m.size) { plano = moverPlano(plano, (x, y, z, i) => m.get(i) || [0, 0, 0], eje, plano0); partes = F.leerPartes(plano); }
+    }
+    const grupos = gruposDe(partes), s = A.acabar({ partes, grupos, vistas, bilineal, eje, plano0, triangulos: o.triangulos, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, calidad: o.calidad || 1, niveles: o.niveles });
+    const { C, manchas, ...listo } = s, entera = o.niveles ? unirTodo(partes) : null, salen = [listo, ...s.niveles], { origen, mete } = asentar([...salen, ...(entera ? [entera] : [])], s.pos.slice(), num(o.grosor, 1)); ponerEjes(salen, plano, mete); listo.entera = entera;
+    const cuentas = vistas.map(v => comparaSilueta(v, partes)), camaras = vistas.map((v, i) => ({ foto: v.foto, giro: Math.atan2(v.cam.R[6], v.cam.R[8]), alza: Math.asin(lim(v.cam.R[7], -1, 1)), error: v.cam.error, parecido: cuentas[i].parecido }));
+    // para la revisión: dónde cae cada punto de referencia, y qué pieza hay en cada píxel de la foto
+    const fallos = [], tt = [0, 0, 0, 0, 0], desvio = vistas.map(() => []);
+    vistas.forEach((v, i) => sit.nombres.forEach((n, j) => {
+      const o = fotos[v.foto].puntos && fotos[v.foto].puntos[n]; if (!Array.isArray(o) || !o.every(Number.isFinite)) return;
+      v.cam.f(...sit.P[j], tt); const x = Math.round(tt[0] - o[0]), y = Math.round(tt[1] - o[1]); desvio[i].push(Math.hypot(x, y)); if (Math.hypot(x, y) < 6) return;
+      fallos.push([Math.hypot(x, y), `${n}${vistas.length > 1 ? ` (foto ${v.foto + 1})` : ""}: tu [x,y,z] cae en [${Math.round(tt[0])},${Math.round(tt[1])}] y lo marcaste en [${o.map(Math.round)}]`]);
+    }));
+    const mapas = vistas.map(v => {
+      const W = v.zw, H = v.zh, px = new Uint8ClampedArray(W * H * 4), de = new Uint16Array(W * H);
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const q = y * W + x, id = v.id[q]; if (!id) continue; const z = i => v.z[i] > -1e9 ? v.z[i] : v.z[q], gx = lim((z(q + 1) - z(q - 1)) * v.ex, -8, 8), gy = lim((z(q + W) - z(q - W)) * v.ey, -8, 8), l = Math.hypot(gx, gy, 2), luz = .5 + .55 * Math.max(0, (.5 * gx * -1 + .6 * gy + 1.3) / l / 1.0), c = partes[id - 1].color || [150, 150, 150];
+        for (let e = 0; e < 3; e++) px[q * 4 + e] = Math.min(255, (c[e] + 40) * luz); px[q * 4 + 3] = 255; de[q] = partes[id - 1].de + 1;
       }
-      // las piezas móviles (ruedas, puertas…) se esculpen aparte para poder girarlas
-      const cuenta = new Map(); for (const p of partes) if (p.movil && !p.resta) cuenta.set(p.movil, (cuenta.get(p.movil) || 0) + 1);
-      const grupos = ["", ...[...cuenta.keys()].slice(0, 8)], trozos = [];
-      const vol = volumenEspacio(partes, buenas, sit, eje, plano0, o.detalle, grupos, (v, grupo) => {
-        soldarContactos(v);
-        const m = limpiar(mallar(v), .0012); if (!m.tri.length) return;
-        alisar(m, 2);
-        const p = m.pos; let vo = 0;
-        for (let t = 0; t < m.tri.length; t += 3) { const a = m.tri[t] * 3, b = m.tri[t + 1] * 3, c = m.tri[t + 2] * 3; vo += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]); }
-        // en los ejes del plano (y hacia abajo) las normales deben apuntar hacia fuera; al final se da la vuelta
-        if (vo < 0) for (let t = 0; t < m.tri.length; t += 3) { const a = m.tri[t]; m.tri[t] = m.tri[t + 1]; m.tri[t + 1] = a; }
-        trozos.push({ grupo, m });
-      });
-      if (!trozos.length) throw new Error("El volumen ha salido vacío.");
-      const junta = L => { let nv = 0; const pos = [], due = [], tri = [], rangos = []; for (const { grupo, m } of L) { rangos.push({ nombre: grupo, desde: tri.reduce((a, x) => a + x.length, 0), n: m.tri.length }); pos.push(m.pos); due.push(m.due); tri.push(m.tri.map(i => i + nv)); nv += m.pos.length / 3; } const une = (A, L) => { const r = new A(L.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of L) { r.set(x, o); o += x.length; } return r; }; return { pos: une(Float32Array, pos), due: une(Uint8Array, due), tri: une(Uint32Array, tri), rangos }; };
-      const alta = junta(trozos), arriba = m => ({ pos: m.pos.map((v, i) => i % 3 === 1 ? -v : v), due: m.due, tri: m.tri.map((_, i) => m.tri[i % 3 === 0 ? i + 1 : i % 3 === 1 ? i - 1 : i]) });
-      const total = alta.tri.length / 3, nivel = (quiero, L) => {
-        const m = quiero && quiero < total ? junta(trozos.map(({ grupo, m }) => ({ grupo, m: simplificar(m, Math.max(300, Math.round(quiero * m.tri.length / 3 / total))) }))) : alta;
-        const s = texturizarEspacio(m, partes, vistas, vol, eje, plano0, L);
-        for (let t = 0; t < s.idx.length; t += 3) { const a = s.idx[t]; s.idx[t] = s.idx[t + 1]; s.idx[t + 1] = a; }
-        hornear(s, arriba(alta), partes, vol.h);
-        return Object.assign(s, { grupos: m.rangos, cerrado: cerrada(m.tri) });
-      };
-      const m = alta, s = nivel(o.triangulos, o.textura || 1024), extra = (o.niveles || []).map(([t, L]) => nivel(t, L));
-      const min = [INF, INF, INF], max = [-INF, -INF, -INF], g = num(o.grosor, 1);
-      for (let i = 0; i < alta.pos.length; i++) { const v = i % 3 === 1 ? -alta.pos[i] : alta.pos[i]; min[i % 3] = Math.min(min[i % 3], v); max[i % 3] = Math.max(max[i % 3], v); }
-      const mete = p => { for (let i = 0; i < p.length; i += 3) { p[i] -= (min[0] + max[0]) / 2; p[i + 1] -= min[1]; p[i + 2] = (p[i + 2] - (min[2] + max[2]) / 2) * g; } return p; };
-      for (const x of [s, ...extra]) {
-        mete(x.pos);
-        for (const k of x.grupos) {      // eje de giro: el que diga la IA o el centro de la pieza
-          const mv = plano.moviles && plano.moviles[k.nombre] || {}, q = mv.pivote, a = [INF, INF, INF], b = [-INF, -INF, -INF];
-          for (let i = k.desde; i < k.desde + k.n; i++) for (let e = 0; e < 3; e++) { const v = x.pos[x.idx[i] * 3 + e]; a[e] = Math.min(a[e], v); b[e] = Math.max(b[e], v); }
-          k.eje = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[mv.eje] || [0, 0, 1]; k.giro = lim(num(mv.giro, 360), 5, 360);
-          k.pivote = !k.nombre ? [0, 0, 0] : Array.isArray(q) && q.length === 3 && q.every(Number.isFinite) ? [...mete([q[0], -q[1], q[2]])] : a.map((v, e) => (v + b[e]) / 2);
-        }
-      }
-      s.entera = o.niveles ? { ...arriba(alta), cerrado: cerrada(alta.tri) } : null; if (s.entera) { mete(s.entera.pos); s.niveles = extra; }
-      const origen = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2];      // del modelo final a los ejes del plano
-      verDesde(vistas, alta);      // medir y dibujar con la malla entera, no con la reducida
-      const camaras = vistas.map(v => ({ foto: v.foto, giro: Math.atan2(v.cam.R[6], v.cam.R[8]), alza: Math.asin(lim(v.cam.R[7], -1, 1)), error: v.cam.error, parecido: parecido(v) }));
-      // para la revisión: dónde cae cada punto de referencia, y qué pieza hay en cada píxel de la foto
-      const fallos = [], tt = [0, 0, 0, 0, 0], desvio = vistas.map(() => []);
-      vistas.forEach((v, i) => sit.nombres.forEach((n, j) => {
-        const o = fotos[v.foto].puntos && fotos[v.foto].puntos[n]; if (!Array.isArray(o) || !o.every(Number.isFinite)) return;
-        v.cam.f(...sit.P[j], tt); const x = Math.round(tt[0] - o[0]), y = Math.round(tt[1] - o[1]); desvio[i].push(Math.hypot(x, y)); if (Math.hypot(x, y) < 6) return;
-        fallos.push([Math.hypot(x, y), `${n}${vistas.length > 1 ? ` (foto ${v.foto + 1})` : ""}: tu [x,y,z] cae en [${Math.round(tt[0])},${Math.round(tt[1])}] y lo marcaste en [${o.map(Math.round)}]`]);
-      }));
-      const mapas = vistas.map(v => {
-        const W = v.zw, H = v.zh, px = new Uint8ClampedArray(W * H * 4), de = new Uint8Array(W * H);
-        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-          const q = y * W + x, id = v.id[q]; if (!id) continue; const z = i => v.z[i] > -1e9 ? v.z[i] : v.z[q], gx = lim((z(q + 1) - z(q - 1)) * v.cam.s, -8, 8), gy = lim((z(q + W) - z(q - W)) * v.cam.s, -8, 8), l = Math.hypot(gx, gy, 2), luz = .5 + .55 * Math.max(0, (.5 * gx * -1 + .6 * gy + 1.3) / l / 1.0), c = partes[id - 1].color || [150, 150, 150];
-          for (let e = 0; e < 3; e++) px[q * 4 + e] = Math.min(255, (c[e] + 40) * luz); px[q * 4 + 3] = 255; de[q] = partes[id - 1].de + 1;
-        }
-        return { foto: v.foto, w: W, h: H, px, de };
-      });
-      camaras.forEach((c, i) => {
-        const v = vistas[i], P = [0, 1, 2].map(e => (alta.pos.reduce((a, x, j) => j % 3 === e ? a + x : a, 0)) / (alta.pos.length / 3)), a = v.cam.f(...P, [0, 0, 0, 0, 0]).slice();
-        c.escala = [0, 1, 2].map(e => { const Q = P.slice(); Q[e] += 10; const b = v.cam.f(...Q, [0, 0, 0, 0, 0]); return [Math.round(b[0] - a[0]), Math.round(b[1] - a[1])]; });      // cuánto se mueve en la foto lo que se mueve 10 en cada eje
-        c.desvio = desvio[i].reduce((a, b) => a + b, 0) / (desvio[i].length || 1); });
-      return { ...s, mapas, fallos: fallos.sort((a, b) => b[0] - a[0]).slice(0, 14).map(f => f[1]), triAlta: total, vertices: m.pos.length / 3, partes: partes.length, camaras, origen, errores, avisos: [...new Map(vol.avisos.map(a => [a.split(":")[0], a])).values()].slice(0, 25), corregidos: sit.nombres.map((n, i) => [n, Math.round(Math.hypot(...sit.D[i]))]).filter(k => k[1] > 25), cobertura: camaras.reduce((a, c) => a + c.parecido, 0) / camaras.length, tomas: vistas.map(v => v.foto), liso: vistas[0].liso, cubre: vistas[0].cubre };
-    } finally { MINIMO = 4; }
+      return { foto: v.foto, w: W, h: H, px, de, ex: v.ex, ey: v.ey };
+    });
+    camaras.forEach((c, i) => {
+      const v = vistas[i], P = [0, 1, 2].map(e => { let a = 0; for (let j = e; j < listo.pos.length; j += 3) a += listo.pos[j]; return a / (listo.pos.length / 3); }), Q0 = [P[0] + origen[0], -(P[1] + origen[1]), P[2] + origen[2]], a = v.cam.f(...Q0, [0, 0, 0, 0, 0]).slice();
+      c.escala = [0, 1, 2].map(e => { const Q = Q0.slice(); Q[e] += 10; const b = v.cam.f(...Q, [0, 0, 0, 0, 0]); return [Math.round(b[0] - a[0]), Math.round(b[1] - a[1])]; });      // cuánto se mueve en la foto lo que se mueve 10 en cada eje
+      c.desvio = desvio[i].reduce((a, b) => a + b, 0) / (desvio[i].length || 1); c.huecos = cuentas[i].huecos; });
+    const avisos = cuentas.flatMap(c => c.avisos).sort((a, b) => b[0] - a[0]).map(a => a[1]);
+    return { ...listo, plano, mapas, fallos: fallos.sort((a, b) => b[0] - a[0]).slice(0, 14).map(f => f[1]), triAlta: listo.idx.length / 3, vertices: listo.pos.length / 3, partes: partes.length, camaras, origen, errores, avisos: [...new Map(avisos.map(a => [a.split(":")[0], a])).values()].slice(0, 25), corregidos: sit.nombres.map((n, i) => [n, Math.round(Math.hypot(...sit.D[i]))]).filter(k => k[1] > 25), cobertura: vistas.length ? camaras.reduce((a, c) => a + c.parecido, 0) / camaras.length : 1, tomas: vistas.map(v => v.foto), liso: vistas.length ? vistas[0].liso : true, cubre: vistas.length ? vistas[0].cubre : 0, esqueleto: huesosDe(plano, (x, y, z) => mete([x, -y, z])) };
   }
 
   /* ───── Entrada ───── */
 
   function construir(o) {
-    if (o.plano && Array.isArray(o.plano.fotos) && o.plano.puntos) return construirEspacio(o);
+    if (o.plano && (!o.frente || (Array.isArray(o.plano.fotos) && o.plano.puntos))) return construirEspacio(o);
     const enPx = (v, pts) => (Array.isArray(pts) ? pts : []).filter(p => Array.isArray(p)).map(p => [num(p[0], -1) / v.esc + v.x0, num(p[1], -1) / v.esc + v.y0]);
     let vista = prepararVista(o.frente, o.tolerancia);
     const plano = o.plano || null;
@@ -1423,6 +1245,6 @@ function crearMotor() {
     return { ...s, triAlta: cuantos, cerrado: cerrada(m.tri), vertices: m.pos.length / 3, partes: partes.length, cobertura: vol.cobertura, liso: vista.liso, cubre: vista.cubre };
   }
 
-  return { construir, prepararVista, recortar, autoTolerancia, situar };
+  return { construir, prepararVista, recortar, autoTolerancia, situar, moverPlano, corrimiento };
 }
 if (typeof module !== "undefined") module.exports = crearMotor;
