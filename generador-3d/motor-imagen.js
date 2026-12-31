@@ -11,7 +11,7 @@
  *
  * Va todo dentro de una función para poder convertirla en texto y arrancarla en un Worker.
  */
-function crearMotor(F, A) {
+function crearMotor(F, A, E) {
   "use strict";
   const INF = 1e20;
   let MINIMO = 4;      // grosor mínimo de una parte, para que la malla no la pierda
@@ -956,7 +956,7 @@ function crearMotor(F, A) {
       sal[0] = cu + (p + tx) * e; sal[1] = cv - (r + ty) * e; sal[2] = w; sal[3] = p + tx; sal[4] = r + ty;
       return sal;
     };
-    return { f, R, s, k, q };
+    return { f, R, s, k, q, C, cu, cv };
   }
   function resolver(A, b) {      // Gauss con pivote
     const n = b.length;
@@ -1124,6 +1124,35 @@ function crearMotor(F, A) {
     return { parecido: a / Math.max(1, b), avisos, huecos: huecos.sort((a, b) => b[0] - a[0]).slice(0, 8).map(h => h[1]) };
   }
 
+  /** Superficie de la foto cuyo color no es el de la pieza que el modelo tiene ahí, en unidades cuadradas. */
+  function malColor(v, partes) {
+    const paso = Math.max(2, Math.round(3 * v.ex)), col = [0, 0, 0]; let s = 0;
+    for (let y = paso; y < v.zh; y += paso) for (let x = paso; x < v.zw; x += paso) {
+      const q = y * v.zw + x; if (v.sdw[q] > -2 * v.ex) continue; const p = v.id[q] && partes[v.id[q] - 1]; if (!p) { s++; continue; } if (!p.color) continue;
+      bilineal(v.color, v.w, v.h, x / v.ex * v.L, y / v.ey * v.L, 3, col); const c = p.color, l = (col[0] + col[1] + col[2] - c[0] - c[1] - c[2]) / 3; s += Math.min(1, (Math.hypot(col[0] - c[0] - l, col[1] - c[1] - l, col[2] - c[2] - l) + Math.abs(l) * .5) / 80);
+    }
+    return s * paso * paso / v.ex / v.ey;
+  }
+  /**
+   * Piezas que la foto enseña (por su color) pero que en el modelo quedan tapadas por otra: [{ a, b, area, falta, x, y }].
+   * a: la que se ve en la foto; b: la que la tapa; falta: cuántas unidades tendría que salir.
+   */
+  function tapadas(v, partes) {
+    const { R, s, k, C, cu, cv } = v.cam, [, , , , tx, ty] = v.cam.q, W = v.zw, paso = Math.max(3, Math.round(4 * v.ex)), col = [0, 0, 0], pares = new Map();
+    const lejos = (a, b) => { const l = (a[0] + a[1] + a[2] - b[0] - b[1] - b[2]) / 3; return Math.hypot(a[0] - b[0] - l, a[1] - b[1] - l, a[2] - b[2] - l) + Math.abs(l) * .35; }, vale = partes.map((p, i) => i).filter(i => partes[i].color && !partes[i].resta);
+    for (let y = paso; y < v.zh; y += paso) for (let x = paso; x < W; x += paso) {
+      const q = y * W + x, id = v.id[q]; if (!id || v.sdw[q] > -3 * v.ex) continue; const B = partes[id - 1]; if (!B.color || B.resta) continue;
+      bilineal(v.color, v.w, v.h, x / v.ex * v.L, y / v.ey * v.L, 3, col); const db = lejos(col, B.color); if (db < 45) continue;
+      const w0 = v.z[q] / (1 + k * v.z[q]), e0 = 1 / s, X = x / v.ex, Y = y / v.ey; let mejor = null;
+      for (const i of vale) {
+        const A = partes[i]; if (A.de === B.de || lejos(col, A.color) > db * .4) continue; let w = w0 + 1;
+        for (let n = 0; n < 60 && w > w0 - 90; n++) { const e = e0 * Math.max(.15, 1 - k * w), p = (X - cu) * e - tx, r = (cv - Y) * e - ty, d = A.d(C[0] + R[0] * p + R[3] * r + R[6] * w, C[1] - R[1] * p - R[4] * r - R[7] * w, C[2] + R[2] * p + R[5] * r + R[8] * w); if (d < .7) { if (!mejor || w0 - w < mejor[1]) mejor = [i, Math.max(0, w0 - w)]; break; } w -= Math.max(.7, d * .9); }
+      }
+      if (!mejor) continue; const c = mejor[0] * 4096 + id, P = pares.get(c) || { a: mejor[0], b: id - 1, f: [], x: 0, y: 0 }; P.f.push(mejor[1]); P.x += X; P.y += Y; pares.set(c, P);
+    }
+    const celda = paso / v.ex * paso / v.ey; return [...pares.values()].map(P => ({ a: P.a, b: P.b, area: P.f.length * celda, falta: P.f.sort((a, b) => a - b)[Math.floor(P.f.length * .9)], x: Math.round(P.x / P.f.length), y: Math.round(P.y / P.f.length) })).filter(P => P.area > 220).sort((a, b) => b.area - a.area);
+  }
+
   /** Pone el centro en el origen, apoya el modelo en el suelo y le da el grosor pedido. */
   function asentar(modelos, puntos, g) {
     const min = [INF, INF, INF], max = [-INF, -INF, -INF]; for (let i = 0; i < puntos.length; i++) { const e = i % 3, v = puntos[i]; if (v < min[e]) min[e] = v; if (v > max[e]) max[e] = v; }
@@ -1131,15 +1160,35 @@ function crearMotor(F, A) {
     for (const m of modelos) { mete(m.pos); if (g !== 1 && m.nor) for (let i = 0; i < m.nor.length; i += 3) { const z = m.nor[i + 2] / g, l = Math.hypot(m.nor[i], m.nor[i + 1], z) || 1; m.nor[i] /= l; m.nor[i + 1] /= l; m.nor[i + 2] = z / l; } }
     return { origen: c, mete };
   }
+  /** Una foto de frente pero ladeada o desde arriba: el giro que endereza el modelo ya hecho (y hacia arriba). null si está recto. */
+  function enderezar(plano) {
+    const inc = lim(num(plano.inclinacion, 0), -85, 85) * Math.PI / 180, w = -lim(num(plano.giro, 0), -80, 80) * Math.PI / 180; if (!inc && !w) return null;
+    const ci = Math.cos(inc), si = Math.sin(inc), c = Math.cos(w), s = Math.sin(w); return [c, -s * si, s * ci, 0, ci, si, -s, -c * si, c * ci];
+  }
   /** Eje y centro de giro de cada pieza móvil: los que diga la IA o el centro de la pieza. */
-  function ponerEjes(modelos, plano, mete) {
+  function ponerEjes(modelos, plano, lleva, choca, M) {
+    const signo = {};
     for (const x of modelos) for (const k of x.grupos) {
       const mv = plano.moviles && plano.moviles[k.nombre] || {}, q = mv.pivote, a = [INF, INF, INF], b = [-INF, -INF, -INF];
       for (const h of x.grupos) if (h.nombre === k.nombre) for (let i = h.desde; i < h.desde + h.n; i++) for (let e = 0; e < 3; e++) { const v = x.pos[x.idx[i] * 3 + e]; a[e] = Math.min(a[e], v); b[e] = Math.max(b[e], v); }
-      k.eje = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[mv.eje] || [0, 0, 1]; k.giro = k.nombre ? lim(num(mv.giro, 360), 5, 360) : 0;
-      k.pivote = !k.nombre ? [0, 0, 0] : Array.isArray(q) && q.length === 3 && q.every(Number.isFinite) ? [...mete([q[0], -q[1], q[2]])] : a.map((v, e) => (v + b[e]) / 2);
+      k.eje = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[mv.eje] || [0, 0, 1]; if (M) k.eje = F.lleva(M, ...k.eje); k.giro = k.nombre ? lim(Math.abs(num(mv.giro, 360)), 5, 360) * (num(mv.giro, 1) < 0 ? -1 : 1) : 0;
+      k.pivote = !k.nombre ? [0, 0, 0] : Array.isArray(q) && q.length === 3 && q.every(Number.isFinite) ? lleva(...q) : a.map((v, e) => (v + b[e]) / 2);
+      // una tapa abre hacia donde no atraviesa el resto; si da igual, hacia donde diga el plano
+      if (k.nombre && Math.abs(k.giro) < 360) k.giro *= signo[k.nombre] ??= choca(x, k, 1) > choca(x, k, -1) ? -1 : 1;
     }
   }
+  /** Cuántos puntos de una pieza móvil acaban dentro del resto al girar en un sentido. */
+  const chocar = (partes, alPlano) => (x, k, s) => {
+    const otras = partes.filter(p => p.movil !== k.nombre && !p.resta), P = x.pos, paso = Math.max(3, Math.floor(k.n / 400)), [ex, ey, ez] = k.eje; let n = 0;
+    for (const parte of [.15, .4, .7, 1]) {
+      const w = k.giro * s * parte * Math.PI / 180, c = Math.cos(w), q = Math.sin(w);
+      for (let i = k.desde; i < k.desde + k.n; i += paso) {
+        const o = x.idx[i] * 3, a = P[o] - k.pivote[0], b = P[o + 1] - k.pivote[1], d = P[o + 2] - k.pivote[2], h = (ex * a + ey * b + ez * d) * (1 - c), v = alPlano(k.pivote[0] + a * c + (ey * d - ez * b) * q + ex * h, k.pivote[1] + b * c + (ez * a - ex * d) * q + ey * h, k.pivote[2] + d * c + (ex * b - ey * a) * q + ez * h);
+        for (const p of otras) { const K = p.caja; if (v[0] < K[0] || v[1] < K[1] || v[2] < K[2] || v[0] > K[3] || v[1] > K[4] || v[2] > K[5]) continue; if (p.d(...v) < -3) { n++; break; } }
+      }
+    }
+    return n;
+  };
   /** Articulaciones del plano en los ejes finales; las del otro lado que falten salen por simetría. */
   function huesosDe(plano, lleva) {
     const E = plano.esqueleto; if (!E || typeof E !== "object") return null; const s = {}, eje = plano.simetria === "z" ? 2 : 0, c = eje === 2 ? num(plano.ejeZ, 0) : num(plano.ejeX, 500), ok = p => Array.isArray(p) && p.length >= 2 && p.slice(0, 3).every(Number.isFinite);
@@ -1156,11 +1205,15 @@ function crearMotor(F, A) {
   const gruposDe = partes => { const c = new Set(); for (const p of partes) if (p.movil && !p.resta) c.add(p.movil); return ["", ...[...c].slice(0, 12)]; };
 
   function construirEspacio(o) {
-    let plano = { ...o.plano }; if (!o.frente) { plano.fotos = []; plano.ajustado = true; } const eje = plano.simetria === "z" ? 2 : plano.simetria === "x" ? 0 : -1, plano0 = eje === 2 ? num(plano.ejeZ, 0) : num(plano.ejeX, 500);
-    const imagenes = o.frente ? [o.frente, ...(o.otras || [])] : [], fotos = plano.fotos.slice(0, imagenes.length);
-    const sit = !imagenes.length ? { cam: [], nombres: [], P: [], D: [] } : situar(plano.puntos || {}, fotos, imagenes.map(i => { const L = Math.max(i.w, i.h) / 1000; return [i.w / L, i.h / L]; }));
+    let plano = { ...o.plano }; const recto = !!o.frente && !(Array.isArray(plano.fotos) && plano.puntos); if (!o.frente) { plano.fotos = []; plano.ajustado = true; } const eje = recto ? -1 : plano.simetria === "z" ? 2 : plano.simetria === "x" ? 0 : -1, plano0 = eje === 2 ? num(plano.ejeZ, 0) : num(plano.ejeX, 500);
+    const imagenes = !o.frente ? [] : recto ? [o.frente] : [o.frente, ...(o.otras || [])], fotos = recto ? [{}] : plano.fotos.slice(0, imagenes.length);
+    const sit = !imagenes.length || recto ? { cam: [], nombres: [], P: [], D: [] } : situar(plano.puntos || {}, fotos, imagenes.map(i => { const L = Math.max(i.w, i.h) / 1000; return [i.w / L, i.h / L]; }));
     const vistas = [], errores = sit.cam.map(c => c ? Math.round(c.error * 10) / 10 : null);
-    imagenes.forEach((im, i) => {
+    if (recto) {      // vista de frente: el plano está dibujado sobre la propia imagen y la cámara mira recta
+      const im = o.frente, L = Math.max(im.w, im.h) / 1000, b = prepararVista(im, o.tolerancia), px = p => (Array.isArray(p) ? p : []).filter(Array.isArray).map(k => [num(k[0], -1) / b.esc + b.x0, num(k[1], -1) / b.esc + b.y0]), v = (plano.huecos || []).length || (plano.contorno || []).length ? prepararVista(im, o.tolerancia, px(plano.huecos), px(plano.contorno)) : b;
+      const cam = proyector([0, 0, 0, 1 / (b.esc * L), b.x0 * b.esc, -b.y0 * b.esc, 0], [0, 0, 0], 0, 0); cam.error = 0; sit.cam = [cam]; errores.push(0);
+      vistas.push(A.fotoDeTrabajo({ ...v, L, cam, fondo: colorFondo(im.px, im.w, im.h).paleta[0] || [-999, 0, 0], foto: 0 }, bilineal, o.calidad < 1 ? .9 : 1.15));
+    } else imagenes.forEach((im, i) => {
       const c = sit.cam[i]; if (!c || c.error > 45) return;
       const L = Math.max(im.w, im.h) / 1000, px = p => (Array.isArray(p) ? p : []).filter(Array.isArray).map(k => [k[0] * L, k[1] * L]), f = fotos[i];
       const v = prepararVista(im, i ? im.tolerancia : o.tolerancia, px(f.huecos), px(f.contorno));
@@ -1168,14 +1221,32 @@ function crearMotor(F, A) {
     });
     if (!vistas.length && imagenes.length) throw new Error("No he podido situar la foto respecto al modelo.");
     // los números del plano se corrigen con las fotos: así la IA sigue trabajando sobre lo que de verdad se ve
-    if (!plano.ajustado) { plano = moverPlano(plano, corrimiento(sit, eje, plano0), eje, plano0); plano.puntos = Object.fromEntries(sit.nombres.map((n, i) => [n, sit.P[i].map((x, e) => Math.round((x + sit.D[i][e]) * 100) / 100)])); }
+    if (!recto && !plano.ajustado) { plano = moverPlano(plano, corrimiento(sit, eje, plano0), eje, plano0); plano.puntos = Object.fromEntries(sit.nombres.map((n, i) => [n, sit.P[i].map((x, e) => Math.round((x + sit.D[i][e]) * 100) / 100)])); }
     let partes = F.leerPartes(plano); if (!partes.some(p => !p.resta)) throw new Error("El modelo ha salido vacío.");
     if (vistas.length === 1 && !plano.ajustado) {      // con varias fotos ya mandan los puntos de todas; moverla por una sola la sacaría de las demás
       const C = A.crearConchas(partes, gruposDe(partes)); A.mallar(C, 1.5, .3); A.mirarDesde(vistas[0], partes, C.lista);
       const m = new Map([...alinear(partes, vistas[0])].map(([de, d]) => [partes[de].orden, d])); if (m.size) { plano = moverPlano(plano, (x, y, z, i) => m.get(i) || [0, 0, 0], eje, plano0); partes = F.leerPartes(plano); }
+      if (recto) {      // de frente, lo que la foto enseña tiene que estar delante: se saca lo que falte, si con eso casa mejor
+        const mira = partes => { const C = A.crearConchas(partes, gruposDe(partes)); A.mallar(C, 1.5, .3); A.mirarDesde(vistas[0], partes, C.lista); return { L: tapadas(vistas[0], partes), mal: malColor(vistas[0], partes) }; }; let hoy = mira(partes); const hechas = new Set();
+        for (let n = 0; n < 6; n++) {
+          const t = hoy.L.find(t => t.area > 400 && t.falta < 60 && !hechas.has(partes[t.a].orden + "·" + partes[t.b].orden)); if (!t) break; const i = partes[t.a].orden, p = plano.partes[i], k = t.falta + 2.5; hechas.add(i + "·" + partes[t.b].orden);
+          const otro = p.tipo === "silueta" && !Array.isArray(p.c) ? { ...plano, partes: plano.partes.map((q, j) => j === i ? { ...q, grosor: Math.round(num(q.grosor, 40) + 2 * k) } : q) } : moverPlano(plano, (x, y, z, j) => j === i ? [0, 0, k] : [0, 0, 0], eje, plano0), P = F.leerPartes(otro), r = mira(P);
+          if (r.mal < hoy.mal - t.area * .3) { hoy = r; plano = otro; partes = P; }
+        }
+      }
     }
-    const grupos = gruposDe(partes), s = A.acabar({ partes, grupos, vistas, bilineal, eje, plano0, triangulos: o.triangulos, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, calidad: o.calidad || 1, niveles: o.niveles });
-    const { C, manchas, ...listo } = s, entera = o.niveles ? unirTodo(partes) : null, salen = [listo, ...s.niveles], { origen, mete } = asentar([...salen, ...(entera ? [entera] : [])], s.pos.slice(), num(o.grosor, 1)); ponerEjes(salen, plano, mete); listo.entera = entera;
+    const grupos = gruposDe(partes), s = A.acabar({ partes, grupos, vistas, bilineal, eje, plano0, triangulos: o.triangulos, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, fiel: recto, holgura: plano.esqueleto ? 40 : 0, calidad: o.calidad || 1, niveles: o.niveles });
+    const { C, manchas, ...listo } = s, entera = o.niveles ? unirTodo(partes) : null, salen = [listo, ...s.niveles], todo = [...salen, ...(entera ? [entera] : [])], grueso = num(o.grosor, 1);
+    const M = recto ? enderezar(plano) : null; if (M) for (const m of todo) for (const [a, n] of [[m.pos, 3], [m.nor, 3], [m.tan, 4]]) if (a) for (let i = 0; i < a.length; i += n) { const v = F.lleva(M, a[i], a[i + 1], a[i + 2]); a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2]; }
+    const { origen, mete } = asentar(todo, s.pos.slice(), grueso), lleva = (x, y, z) => [...mete(M ? F.lleva(M, x, -y, z) : [x, -y, z])], T = M && [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
+    const alPlano = (x, y, z) => { x += origen[0]; y += origen[1]; z = z / grueso + origen[2]; if (!T) return [x, -y, z]; const v = F.lleva(T, x, y, z); v[1] *= -1; return v; };
+    ponerEjes(salen, plano, lleva, chocar(partes, alPlano), M); listo.entera = entera;
+    // personajes y animales: huesos y cuánto tira cada uno de cada punto
+    const J = E && huesosDe(plano, lleva), huesos = J && E.huesos(J);
+    if (huesos) {
+      const piezas = partes.filter(p => !p.resta).map(p => { const k = p.caja, c = [INF, INF, INF, -INF, -INF, -INF]; for (let i = 0; i < 8; i++) lleva(k[i & 1 ? 3 : 0], k[i & 2 ? 4 : 1], k[i & 4 ? 5 : 2]).forEach((v, e) => { c[e] = Math.min(c[e], v); c[e + 3] = Math.max(c[e + 3], v); }); return { caja: c, d: T || grueso !== 1 ? (x, y, z) => p.d(...alPlano(x, y, z)) : (x, y, z) => p.d(x + origen[0], -y - origen[1], z + origen[2]) }; });
+      for (const m of salen) Object.assign(m, E.pesar(m.pos, m.idx, piezas, huesos), { huesos });
+    }
     const cuentas = vistas.map(v => comparaSilueta(v, partes)), camaras = vistas.map((v, i) => ({ foto: v.foto, giro: Math.atan2(v.cam.R[6], v.cam.R[8]), alza: Math.asin(lim(v.cam.R[7], -1, 1)), error: v.cam.error, parecido: cuentas[i].parecido }));
     // para la revisión: dónde cae cada punto de referencia, y qué pieza hay en cada píxel de la foto
     const fallos = [], tt = [0, 0, 0, 0, 0], desvio = vistas.map(() => []);
@@ -1193,17 +1264,18 @@ function crearMotor(F, A) {
       return { foto: v.foto, w: W, h: H, px, de, ex: v.ex, ey: v.ey };
     });
     camaras.forEach((c, i) => {
-      const v = vistas[i], P = [0, 1, 2].map(e => { let a = 0; for (let j = e; j < listo.pos.length; j += 3) a += listo.pos[j]; return a / (listo.pos.length / 3); }), Q0 = [P[0] + origen[0], -(P[1] + origen[1]), P[2] + origen[2]], a = v.cam.f(...Q0, [0, 0, 0, 0, 0]).slice();
+      const v = vistas[i], P = [0, 1, 2].map(e => { let a = 0; for (let j = e; j < listo.pos.length; j += 3) a += listo.pos[j]; return a / (listo.pos.length / 3); }), Q0 = alPlano(...P), a = v.cam.f(...Q0, [0, 0, 0, 0, 0]).slice();
       c.escala = [0, 1, 2].map(e => { const Q = Q0.slice(); Q[e] += 10; const b = v.cam.f(...Q, [0, 0, 0, 0, 0]); return [Math.round(b[0] - a[0]), Math.round(b[1] - a[1])]; });      // cuánto se mueve en la foto lo que se mueve 10 en cada eje
       c.desvio = desvio[i].reduce((a, b) => a + b, 0) / (desvio[i].length || 1); c.huecos = cuentas[i].huecos; });
+    const tapa = vistas.flatMap((v, i) => tapadas(v, partes).slice(0, 8).map(t => `«${partes[t.a].nombre}» se ve en la foto${vistas.length > 1 ? " " + (v.foto + 1) : ""} alrededor de [${t.x},${t.y}], pero la tapa «${partes[t.b].nombre}» por ${Math.max(1, Math.round(t.falta))} unidades`));
     const avisos = cuentas.flatMap(c => c.avisos).sort((a, b) => b[0] - a[0]).map(a => a[1]);
-    return { ...listo, plano, mapas, fallos: fallos.sort((a, b) => b[0] - a[0]).slice(0, 14).map(f => f[1]), triAlta: listo.idx.length / 3, vertices: listo.pos.length / 3, partes: partes.length, camaras, origen, errores, avisos: [...new Map(avisos.map(a => [a.split(":")[0], a])).values()].slice(0, 25), corregidos: sit.nombres.map((n, i) => [n, Math.round(Math.hypot(...sit.D[i]))]).filter(k => k[1] > 25), cobertura: vistas.length ? camaras.reduce((a, c) => a + c.parecido, 0) / camaras.length : 1, tomas: vistas.map(v => v.foto), liso: vistas.length ? vistas[0].liso : true, cubre: vistas.length ? vistas[0].cubre : 0, esqueleto: huesosDe(plano, (x, y, z) => mete([x, -y, z])) };
+    return { ...listo, plano, mapas, tapadas: tapa, fallos: fallos.sort((a, b) => b[0] - a[0]).slice(0, 14).map(f => f[1]), triAlta: listo.idx.length / 3, vertices: listo.pos.length / 3, partes: partes.length, camaras, origen, errores, avisos: [...new Map(avisos.map(a => [a.split(":")[0], a])).values()].slice(0, 25), corregidos: sit.nombres.map((n, i) => [n, Math.round(Math.hypot(...sit.D[i]))]).filter(k => k[1] > 25), cobertura: vistas.length ? camaras.reduce((a, c) => a + c.parecido, 0) / camaras.length : 1, tomas: vistas.map(v => v.foto), liso: vistas.length ? vistas[0].liso : true, cubre: vistas.length ? vistas[0].cubre : 0 };
   }
 
   /* ───── Entrada ───── */
 
   function construir(o) {
-    if (o.plano && (!o.frente || (Array.isArray(o.plano.fotos) && o.plano.puntos))) return construirEspacio(o);
+    if (o.plano && (!o.frente || (Array.isArray(o.plano.partes) && o.plano.partes.length))) return construirEspacio(o);
     const enPx = (v, pts) => (Array.isArray(pts) ? pts : []).filter(p => Array.isArray(p)).map(p => [num(p[0], -1) / v.esc + v.x0, num(p[1], -1) / v.esc + v.y0]);
     let vista = prepararVista(o.frente, o.tolerancia);
     const plano = o.plano || null;

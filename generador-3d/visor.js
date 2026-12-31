@@ -124,7 +124,7 @@ function crearVisor(lienzo) {
     const tam = max.map((v, e) => v - min[e]), n = pos.length / 3; let rh = 1e-6; for (let i = 0, x = min[0] + tam[0] / 2, z = min[2] + tam[2] / 2; i < pos.length; i += 3) rh = Math.max(rh, (pos[i] - x) ** 2 + (pos[i + 2] - z) ** 2); malla = { rh: Math.sqrt(rh), g, min, tam, centro: min.map((v, e) => v + tam[e] / 2), radio: Math.hypot(...tam) / 2 || 1, n, grupos: g.grupos || [{ nombre: "", desde: 0, n: g.idx ? g.idx.length : n, pivote: [0, 0, 0], eje: [0, 1, 0], giro: 0 }], conTex: !!g.tex };
     lineas = null; if (gl.isContextLost()) return malla; const nor = g.nor || sinSoldar(pos).nor;
     gl.bindVertexArray(vao); const cero = new Float32Array(1);
-    [[pos, 3], [nor, 3], [g.uv, 2], [g.tan, 4], [g.hj, 4], [g.hw, 4]].forEach(([a, k], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, bufs[i]); gl.bufferData(gl.ARRAY_BUFFER, a || cero, gl.STATIC_DRAW); if (a) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, gl.FLOAT, false, 0, 0); } else { gl.disableVertexAttribArray(i); gl.vertexAttrib4f(i, i === 5 ? 1 : 0, 0, 0, i === 3 ? 1 : 0); } });
+    [[pos, 3], [nor, 3], [g.uv, 2], [g.tan, 4], [g.hj, 4], [g.hw, 4]].forEach(([a, k], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, bufs[i]); gl.bufferData(gl.ARRAY_BUFFER, a || cero, gl.STATIC_DRAW); if (a) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, a instanceof Uint8Array ? gl.UNSIGNED_BYTE : gl.FLOAT, false, 0, 0); } else { gl.disableVertexAttribArray(i); gl.vertexAttrib4f(i, i === 5 ? 1 : 0, 0, 0, i === 3 ? 1 : 0); } });
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs[6]); if (g.idx) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.idx, gl.STATIC_DRAW); gl.bindVertexArray(null);
     for (const t of Object.values(tx)) gl.deleteTexture(t); tx = {};
     if (g.tex) {
@@ -154,7 +154,7 @@ function crearVisor(lienzo) {
     if (!malla || gl.isContextLost()) return; const { centro, radio, min, tam } = malla, { W, H, X, Y, Z, D, cg, sg, ca, sa, ojo, sx, sy } = camara(v), n = D - radio * 2.6, f = D + radio * 4;
     const vp = por(Float32Array.from([sx, 0, 0, 0, 0, sy, 0, 0, -(v.dx || 0), -(v.dy || 0), -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]), mirarM(X, Y, Z, ojo));
     const S = unit([-.52 * cg + .5 * sg, .95, .52 * sg + .5 * cg]), sX = unit(cruz([0, 1, 0], S)), R = radio * 1.25, lp = por(orto(R, R, -R * 1.6, R * 1.6), mirarM(sX, cruz(S, sX), S, centro)), modo = { final: 0, color: 1, volumen: 2 }[v.modo] ?? (v.modo === "alambre" ? 2 : 0), conTex = malla.conTex && modo < 2;
-    const matriz = g => v.mover && g.giro ? girar(g.eje, g.giro >= 360 ? (v.tiempo || 0) * 2.4 : (.5 - .5 * Math.cos((v.tiempo || 0) * 1.6)) * g.giro * Math.PI / 180, g.pivote) : I4, piel = v.pose ? 1 : 0;
+    const matriz = g => v.mover && g.giro ? girar(g.eje, Math.abs(g.giro) >= 360 ? (v.tiempo || 0) * 2.4 * Math.sign(g.giro) : (.5 - .5 * Math.cos((v.tiempo || 0) * 1.6)) * g.giro * Math.PI / 180, g.pivote) : I4, piel = v.pose ? 1 : 0;
     const dibuja = (p, clase) => { gl.uniform1f(p.u.piel, piel); if (piel) gl.uniformMatrix4fv(p.u.hueso, false, v.pose); for (const g of malla.grupos) { if (clase !== undefined && (g.clase || "") !== clase) continue; gl.uniformMatrix4fv(p.u.pieza, false, matriz(g)); if (malla.g.idx) gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, g.desde * 4); else gl.drawArrays(gl.TRIANGLES, g.desde, g.n); } };
     gl.disable(gl.BLEND); gl.bindVertexArray(vao);
     if (modo !== 1) {      // lo que ve la luz

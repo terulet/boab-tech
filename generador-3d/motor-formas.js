@@ -390,9 +390,13 @@ function crearFormas() {
         if (!eng && p.curvo !== false) { pts = refinar(pts, true, 42, 3, 2); agujeros = agujeros.map(h => refinar(h, true, 42, 3, 2)); }
         const z0 = eng ? 0 : num(p.z, 0), g = Math.max(MIN, num(p.grosor, eng ? 10 : 40) / 2), ab = eng ? 0 : lim(num(p.abombado, .3), 0, 1), inc = num(p.inclina, 0) / 100;
         const xs = pts.map(k => k[0]), ys = pts.map(k => k[1]), ym = (Math.min(...ys) + Math.max(...ys)) / 2, al = Math.abs(inc) * (Math.max(...ys) - ym), polis = [pts, ...agujeros], mide = contorno(polis);
-        const d = (x, y, z) => { const a = mide(x, y), t = lim(-a / g, 0, 1), b = Math.abs(z - z0 - (y - ym) * inc) - (ab ? g * (1 - ab + ab * Math.sqrt(t * (2 - t))) : g); return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b); };
+        const llano = g * (1 - ab), bom = g * ab;      // abombado: el canto es un cuarto de elipse, g hacia dentro y bom de alto
+        const d = (x, y, z) => {
+          const a = mide(x, y), b = Math.abs(z - z0 - (y - ym) * inc); if (!ab) return a > 0 && b > g ? Math.hypot(a, b - g) : Math.max(a, b - g);
+          if (a <= -g) return b - g; const u = (a + g) / g, w = Math.max(0, b - llano) / bom, k0 = Math.hypot(u, w), k1 = Math.hypot(u / g, w / bom); return k1 < 1e-9 ? b - g : Math.max(b - g, a > 0 && b <= llano ? a : k0 * (k0 - 1) / k1);
+        };
         const malla = ab > .03 ? null : er => placa(eng && num(p.hondo, num(p.R, 60) * .12) < er * 1.6 ? [circulo(lados(num(p.R, 60), er), (a, b) => [a * num(p.R, 60), b * num(p.R, 60)]), ...agujeros.map(h => aclararPoli(h, er * .6))] : polis.map(h => aclararPoli(h, er * .6)), (x, y) => z0 - g + (y - ym) * inc, (x, y) => z0 + g + (y - ym) * inc), caja = [Math.min(...xs), Math.min(...ys), z0 - g - al, Math.max(...xs), Math.max(...ys), z0 + g + al];
-        if (!eng && !p.rot && !Array.isArray(p.c)) return { d, malla, caja, fino: g };
+        if (!eng && !p.rot && !Array.isArray(p.c)) return { d, malla, caja, fino: g, salto: ab && ab < .6 ? 2.5 : 0 };
         // con c o rot, los puntos van respecto a su propio centro
         const lx = (caja[0] + caja[3]) / 2, ly = (caja[1] + caja[4]) / 2, base = eng || Array.isArray(p.c) ? [0, 0, 0] : [lx, ly, z0], al2 = [0, 1, 2].map(i => Math.max(Math.abs(caja[i] - base[i]), Math.abs(caja[i + 3] - base[i])));
         return centrada(p, eng || Array.isArray(p.c) ? c : base, al2, (x, y, z) => d(x + base[0], y + base[1], z + base[2]), malla && (er => { const r = malla(er); for (let i = 0; i < r.pos.length; i++) r.pos[i] -= base[i % 3]; return r; }), g);
