@@ -47,14 +47,17 @@ jefe: Jefe|Cap|Boss|Boss|Boss|Boss|Chefe
 d_duelo: Mete la bomba en la puerta roja|Fica la bomba a la porta vermella|Push the bomb into the red gate|Pousse la bombe dans la porte rouge|Schieb die Bombe ins rote Tor|Spingi la bomba nella porta rossa|Empurre a bomba até o portão vermelho
 d_demolicion: Derriba la fortaleza antes de que acabe el tiempo|Enderroca la fortalesa abans que s'acabi el temps|Wreck the fortress before time runs out|Détruis la forteresse avant la fin du temps|Zerstör die Festung, bevor die Zeit abläuft|Abbatti la fortezza prima che scada il tempo|Derrube a fortaleza antes do tempo acabar
 d_patata: Llevas la bomba: ¡choca con otro para pasársela!|Portes la bomba: xoca amb un altre per passar-la!|You carry the bomb: ram someone to pass it!|Tu portes la bombe : percute un rival pour la passer !|Du hast die Bombe: ramme jemanden, um sie loszuwerden!|Hai la bomba: urta qualcuno per passarla!|Você está com a bomba: bata em alguém para passar!
+d_patata2: ¡Huye del coche que lleva la bomba!|Fuig del cotxe que porta la bomba!|Run from the car with the bomb!|Fuis la voiture qui porte la bombe !|Flieh vor dem Auto mit der Bombe!|Scappa dall'auto con la bomba!|Fuja do carro com a bomba!
+c_patata: Pásala chocando antes de que te explote|Passa-la xocant abans que t'exploti|Ram someone to pass it before it blows|Passe-la en percutant avant qu'elle explose|Gib sie per Rammstoß weiter, bevor sie knallt|Passala speronando prima che esploda|Passa-a abalroando antes que expluda
 d_resiste: Que ninguna bomba entre en tu puerta azul|Que cap bomba entri a la teva porta blava|Keep every bomb out of your blue gate|Aucune bombe dans ta porte bleue|Keine Bombe darf in dein blaues Tor|Nessuna bomba nella tua porta blu|Nenhuma bomba no seu portão azul
 d_equipo: Tú y un compañero contra dos|Tu i un company contra dos|You and a teammate against two|Toi et un équipier contre deux|Du und ein Partner gegen zwei|Tu e un compagno contro due|Você e um parceiro contra dois
 d_jefe: Lánzale la bomba, mejor por la espalda|Llança-li la bomba, millor per l'esquena|Hit it with the bomb, best from behind|Lance-lui la bombe, surtout dans le dos|Triff ihn mit der Bombe, am besten von hinten|Colpiscilo con la bomba, meglio alle spalle|Acerte-o com a bomba, melhor pelas costas
 e_gana: Gana|Guanya|Win|Gagne|Gewinne|Vinci|Vença
 e_media: Con tu base a más de la mitad|Amb la teva base a més de la meitat|With your base above half|Avec ta base à plus de la moitié|Mit mehr als halber Basis|Con la base sopra la metà|Com sua base acima da metade
+e_cuarto: Con tu base a más de un cuarto|Amb la base a més d'un quart|With over a quarter of your base left|Avec plus d'un quart de ta base|Mit mehr als einem Viertel deiner Basis|Con più di un quarto della base|Com mais de um quarto da base
 e_vidas: Pierde como mucho una vida|Perd com a molt una vida|Lose one life at most|Perds une vie au maximum|Verliere höchstens ein Leben|Perdi al massimo una vita|Perca no máximo uma vida
 e_rapido: Que sobren 40 segundos|Que sobrin 40 segons|With 40 seconds left|Avec 40 secondes d'avance|Mit 40 Sekunden Rest|Con 40 secondi di anticipo|Com 40 segundos de sobra
-e_plenos: Mete 5 bombas en la puerta|Fica 5 bombes a la porta|Score 5 gate hits|Mets 5 bombes dans la porte|5 Bomben ins Tor|Metti 5 bombe in porta|Acerte 5 bombas no portão
+e_plenos: Que sobren 15 segundos|Que sobrin 15 segons|Finish with 15 seconds left|Finis avec 15 secondes de reste|Mit 15 Sekunden Rest|Finisci con 15 secondi rimasti|Acaba com 15 segundos de sobra
 e_canon: Da {n} cañonazos|Fes {n} canonades|Land {n} power shots|Fais {n} coups de canon|Schaffe {n} Kanonenschüsse|Fai {n} cannonate|Dê {n} canhonaços
 e_danoMin: Llega a {n} de daño|Arriba a {n} de dany|Deal {n} damage|Atteins {n} de dégâts|Erreiche {n} Schaden|Arriva a {n} danni|Chegue a {n} de dano
 e_pases: Pasa la bomba {n} veces|Passa la bomba {n} cops|Pass the bomb {n} times|Passe la bombe {n} fois|Gib die Bombe {n}-mal weiter|Passa la bomba {n} volte|Passe a bomba {n} vezes
@@ -170,11 +173,57 @@ s_reactor: Reactor|Reactor|Afterburner|Réacteur|Nachbrenner|Reattore|Reator
 s_terremoto: Terremoto|Terratrèmol|Earthquake|Séisme|Erdbeben|Terremoto|Terremoto
 s_salva: Ocho misiles|Vuit míssils|Eight missiles|Huit missiles|Acht Raketen|Otto missili|Oito mísseis
 z_martillo: Salta y cae como una bomba|Salta i cau com una bomba|Leaps up and lands like a bomb|Saute et retombe comme une bombe|Springt und schlägt ein wie eine Bombe|Salta e cade come una bomba|Salta e cai como uma bomba
-z_tornado: Gira y lanza todo lo que toca|Gira i llança tot el que toca|Spins and flings all it touches|Tourne et projette tout|Dreht sich und schleudert alles weg|Gira e scaglia tutto|Gira e lança tudo o que toca
+z_tornado: Atrapa la bomba y la lanza hacia donde mires|Atrapa la bomba i la llança cap on miris|Grabs the bomb and throws it where you face|Attrape la bombe et la lance devant toi|Fängt die Bombe und wirft sie nach vorn|Afferra la bomba e la lancia dove guardi|Apanha a bomba e lança-a para onde olhas
 z_torreta: Dispara solo a la bomba y al rival|Dispara sol a la bomba i al rival|Auto-fires at bomb and rival|Tire seule sur la bombe et le rival|Schießt von allein auf Bombe und Gegner|Spara da sola a bomba e rivale|Atira sozinho na bomba e no rival
-z_reactor: Vuela y deja un rastro de fuego|Vola i deixa un rastre de foc|Blasts off, leaving a fire trail|Fonce en laissant une traînée de feu|Rast los und zieht eine Feuerspur|Sfreccia e lascia una scia di fuoco|Dispara e deixa um rastro de fogo
-z_terremoto: Rompe el suelo en línea recta|Trenca el terra en línia recta|Splits the ground in a line|Fend le sol en ligne droite|Reißt den Boden in einer Linie auf|Spacca il suolo in linea retta|Racha o chão em linha reta
+z_reactor: Vuela, deja fuego y enciende la bomba|Vola, deixa foc i encén la bomba|Flies, leaves fire and lights the bomb|Vole, laisse du feu et allume la bombe|Rast, hinterlässt Feuer, zündet die Bombe|Vola, lascia fuoco e accende la bomba|Voa, deixa fogo e acende a bomba
+z_terremoto: Rompe el suelo y levanta un muro de rocas|Trenca el terra i aixeca un mur de roques|Splits the ground and raises a rock wall|Fend le sol et dresse un mur de roche|Spaltet den Boden, hebt eine Felswand|Spacca il suolo e alza un muro di rocce|Parte o chão e ergue um muro de rochas
 z_salva: Misiles que persiguen al rival|Míssils que persegueixen el rival|Missiles that chase the rival|Des missiles qui traquent le rival|Raketen, die den Gegner jagen|Missili che inseguono il rivale|Mísseis que perseguem o rival
+hoy: Hoy|Avui|Today|Du jour|Heute|Oggi|Hoje
+racha: Días seguidos|Dies seguits|Day streak|Jours de suite|Tage in Folge|Giorni di fila|Dias seguidos
+racha_ya: Hecho por hoy. Vuelve mañana a por el siguiente.|Fet per avui. Torna demà a pel següent.|Done for today. Come back tomorrow for the next one.|C'est fait. Reviens demain pour le suivant.|Für heute erledigt. Morgen geht es weiter.|Fatto per oggi. Torna domani per il prossimo.|Feito por hoje. Volta amanhã para o próximo.
+racha_falta: Juega una partida para cobrar el de hoy.|Juga una partida per cobrar el d'avui.|Play one match to claim today's.|Joue une partie pour prendre celui du jour.|Spiel eine Partie, um dir den heutigen zu holen.|Gioca una partita per prendere quello di oggi.|Joga uma partida para receber o de hoje.
+racha_dia: Día {n} seguido|Dia {n} seguit|Day {n} in a row|{n}e jour de suite|Tag {n} in Folge|Giorno {n} di fila|Dia {n} seguido
+primera_dia: Primera victoria del día|Primera victòria del dia|First win of the day|Première victoire du jour|Erster Sieg des Tages|Prima vittoria del giorno|Primeira vitória do dia
+encargos: Encargos de hoy|Encàrrecs d'avui|Today's jobs|Missions du jour|Aufträge für heute|Incarichi di oggi|Tarefas de hoje
+en_canon: Da {n} cañonazos|Fes {n} canonades|Land {n} cannon shots|Fais {n} boulets|Lande {n} Kanonenschüsse|Fai {n} cannonate|Dá {n} canhões
+en_plenos: Mete {n} bombas|Fica {n} bombes|Score {n} bombs|Marque {n} bombes|Triff {n}-mal ins Tor|Segna {n} bombe|Marca {n} bombas
+en_ko: Revienta {n} coches|Rebenta {n} cotxes|Wreck {n} cars|Détruis {n} voitures|Zerstöre {n} Autos|Distruggi {n} auto|Destrói {n} carros
+en_sup: Usa {n} súper|Fes servir {n} súpers|Use {n} supers|Utilise {n} supers|Nutze {n} Supers|Usa {n} super|Usa {n} supers
+en_limite: Mete {n} bombas al límite|Fica {n} bombes al límit|Score {n} last-second bombs|Marque {n} bombes à la limite|Triff {n}-mal im letzten Moment|Segna {n} bombe al limite|Marca {n} bombas no limite
+en_embes: Embiste {n} veces|Envesteix {n} vegades|Ram {n} times|Percute {n} fois|Ramme {n}-mal|Sperona {n} volte|Abalroa {n} vezes
+en_armas: Usa {n} armas|Fes servir {n} armes|Use {n} weapons|Utilise {n} armes|Nutze {n} Waffen|Usa {n} armi|Usa {n} armas
+en_gana: Gana {n} partidas|Guanya {n} partides|Win {n} matches|Gagne {n} parties|Gewinne {n} Partien|Vinci {n} partite|Ganha {n} partidas
+en_toques: Golpea la bomba {n} veces|Colpeja la bomba {n} vegades|Hit the bomb {n} times|Frappe la bombe {n} fois|Triff die Bombe {n}-mal|Colpisci la bomba {n} volte|Bate na bomba {n} vezes
+en_todos: Los tres encargos|Els tres encàrrecs|All three jobs|Les trois missions|Alle drei Aufträge|Tutti e tre gli incarichi|As três tarefas
+pint_cromo: Pintura nueva: cromo|Pintura nova: crom|New paint: chrome|Nouvelle peinture : chrome|Neuer Lack: Chrom|Nuova vernice: cromo|Pintura nova: cromado
+pint_lava: Pintura nueva: lava|Pintura nova: lava|New paint: lava|Nouvelle peinture : lave|Neuer Lack: Lava|Nuova vernice: lava|Pintura nova: lava
+pr_racha: Premio por 7 días seguidos|Premi per 7 dies seguits|Prize for 7 days in a row|Prix pour 7 jours de suite|Preis für 7 Tage in Folge|Premio per 7 giorni di fila|Prémio por 7 dias seguidos
+pr_pesadilla: Gana 15 pruebas de Pesadilla|Guanya 15 proves de Malson|Win 15 Nightmare missions|Gagne 15 épreuves Cauchemar|Gewinne 15 Albtraum-Prüfungen|Vinci 15 prove Incubo|Ganha 15 provas de Pesadelo
+pesadilla: Pesadilla|Malson|Nightmare|Cauchemar|Albtraum|Incubo|Pesadelo
+contra: contra {n}|contra {n}|vs {n}|contre {n}|gegen {n}|contro {n}|contra {n}
+limite: ¡Al límite! ×1,5|Al límit! ×1,5|Last second! ×1.5|À la limite ! ×1,5|Letzte Sekunde! ×1,5|Al limite! ×1,5|No limite! ×1,5
+roce: + súper|+ súper|+ super|+ super|+ Super|+ super|+ super
+traga: ¡Se la ha tragado!|Se l'ha empassada!|It swallowed the bomb!|Il l'a avalée !|Er hat sie verschluckt!|L'ha ingoiata!|Engoliu-a!
+t_tripa: ¡Embístelo con turbo y le explota dentro!|Envesteix-lo amb turbo i li explota a dins!|Ram it with turbo and it blows up inside!|Percute-le au turbo : elle explose dedans !|Ramm ihn mit Turbo, dann knallt sie in ihm!|Speronalo col turbo e gli esplode dentro!|Abalroa-o com turbo e explode lá dentro!
+t_mecha: ¡Va a explotar! Que no te pille en tu lado|Explotarà! Que no t'enxampi al teu costat|It's about to blow! Get it off your side|Elle va exploser ! Pas de ton côté !|Gleich knallt es! Nicht auf deiner Seite!|Sta per esplodere! Via dalla tua metà!|Vai explodir! Tira-a do teu lado!
+t_suelta: ¡La tienes! Apunta y toca otra vez|La tens! Apunta i torna a tocar|Got it! Aim and tap again|Tu l'as ! Vise et touche encore|Du hast sie! Zielen, nochmal tippen|Presa! Mira e tocca ancora|Apanhaste-a! Aponta e toca outra vez
+j_triturador: ¡Imán gigante!|Imant gegant!|Giant magnet!|Aimant géant !|Riesenmagnet!|Magnete gigante!|Íman gigante!
+j_quitanieves: ¡Ventisca!|Torb!|Blizzard!|Blizzard !|Schneesturm!|Bufera!|Nevasca!
+j_espectro: ¡Sale por el portal!|Surt pel portal!|Out of the portal!|Il sort du portail !|Aus dem Portal!|Esce dal portale!|Sai pelo portal!
+j_magmatron: ¡Deja fuego a su paso!|Deixa foc al seu pas!|Trail of fire!|Traînée de feu !|Feuerspur!|Scia di fuoco!|Rasto de fogo!
+j_devorador: ¡Quiere comerse la bomba!|Es vol menjar la bomba!|It wants to eat the bomb!|Il veut manger la bombe !|Er will die Bombe fressen!|Vuole mangiare la bomba!|Quer comer a bomba!
+r_corta: Mechas cortas|Metxes curtes|Short fuses|Mèches courtes|Kurze Lunten|Micce corte|Rastilhos curtos
+e_ko: Revienta {n} coches|Rebenta {n} cotxes|Wreck {n} cars|Détruis {n} voitures|Zerstöre {n} Autos|Distruggi {n} auto|Destrói {n} carros
+e_limite: Mete {n} con menos de 3 segundos|Fica'n {n} amb menys de 3 segons|Score {n} with under 3 seconds left|Marque {n} à moins de 3 secondes|Triff {n}-mal unter 3 Sekunden|Segna {n} con meno di 3 secondi|Marca {n} com menos de 3 segundos
+e_portal: Marca {n} tras pasar por un portal|Marca {n} després d'un portal|Score {n} through a portal|Marque {n} via un portail|Triff {n}-mal durch ein Portal|Segna {n} passando da un portale|Marca {n} por um portal
+e_salvadas: Haz {n} salvadas|Fes {n} salvades|Make {n} saves|Fais {n} sauvetages|Rette {n}-mal|Fai {n} salvataggi|Faz {n} defesas
+e_sup: Usa {n} súper|Fes servir {n} súpers|Use {n} supers|Utilise {n} supers|Nutze {n} Supers|Usa {n} super|Usa {n} supers
+e_embes: Embiste {n} veces|Envesteix {n} vegades|Ram {n} times|Percute {n} fois|Ramme {n}-mal|Sperona {n} volte|Abalroa {n} vezes
+e_mejorCombo: Encadena {n} jugadas|Encadena {n} jugades|Chain {n} plays|Enchaîne {n} actions|Verkette {n} Aktionen|Concatena {n} azioni|Encadeia {n} jogadas
+arma: Arma|Arma|Weapon|Arme|Waffe|Arma|Arma
+l_limite: Mete 20 bombas al límite|Fica 20 bombes al límit|Score 20 last-second bombs|Marque 20 bombes à la limite|Triff 20-mal im letzten Moment|Segna 20 bombe al limite|Marca 20 bombas no limite
+l_racha: Juega 7 días seguidos|Juga 7 dies seguits|Play 7 days in a row|Joue 7 jours de suite|Spiele 7 Tage in Folge|Gioca 7 giorni di fila|Joga 7 dias seguidos
+l_pesa: Gana 10 pruebas de Pesadilla|Guanya 10 proves de Malson|Win 10 Nightmare missions|Gagne 10 épreuves Cauchemar|Gewinne 10 Albtraum-Prüfungen|Vinci 10 prove Incubo|Ganha 10 provas de Pesadelo
 l_ko: Revienta 25 coches|Rebenta 25 cotxes|Destroy 25 cars|Détruis 25 voitures|Zerstöre 25 Autos|Distruggi 25 auto|Destrua 25 carros
 l_super: Usa 30 súper|Fes servir 30 súpers|Use 30 supers|Utilise 30 supers|Zünde 30 Super|Usa 30 super|Use 30 supers
 `;

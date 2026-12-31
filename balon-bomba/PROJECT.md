@@ -6,8 +6,8 @@
 
 ## Hecho
 - 5 estadios con lugar, luz, mecánica y jefe propios: Desguace (rampas), Banquisa (resbala), Azotea Neón (portales), Volcán (lava y géiseres), Órbita (poca gravedad, dos bombas, vórtice).
-- 7 modos: duelo, 2 contra 2, demolición, patata caliente, resiste, jefe y dos en el mismo móvil. Liga de 30 misiones.
-- 6 coches con habilidad propia, 10 pinturas, 5 estelas. Las pinturas y estelas no dan ventaja.
+- 7 modos: duelo, 2 contra 2, demolición, patata caliente, resiste, jefe y dos en el mismo móvil. Liga de 60 misiones: 30 normales y 30 de Pesadilla, cada una con su rival, su reto y a veces una regla (mecha corta, bombas enormes, luna, hielo, turbo libre, dos bombas).
+- 6 coches con habilidad propia, 12 pinturas (cromo y lava solo se ganan jugando), 5 estelas. Las pinturas y estelas no dan ventaja.
 - 6 armas. Repetición de la mejor jugada. Monedas solo jugando: no hay compras.
 - Reto a un amigo sin servidor: código `BB1.` con semilla, daño y recorrido (sale su fantasma).
 - Segunda versión del arte, aspecto adulto: 6 coches, 5 jefes y la bomba rehechos de cero (coches 11.000 a 15.000 triángulos; jefes 15.000 a 18.000). Pintura a dos tonos con brillo metálico, dorsales, faros, remaches y desgaste.
@@ -21,6 +21,13 @@
 - Todo se esculpe por código en `arte/` (taller) y se hornea en `web/mod/`. Música y efectos por código. Cero créditos gastados.
 - 7 idiomas. Funciona sin internet. Guardado `balonbomba` versión 1.
 - Proyecto de iPhone en `iphone/` (id `com.boabtech.balonbomba`, se puede cambiar solo antes de crear la ficha).
+
+- **Gol en el último segundo**: marcar con menos de 3 s de mecha pega la mitad más.
+- **Ataque propio de cada jefe** desde la fase 2: imán gigante, ventisca, salir por el portal, rastro de fuego y tragarse la bomba (se le embiste para que reviente dentro).
+- El tornado atrapa la bomba y se lanza al tocar otra vez; el terremoto deja un muro de rocas 4 s. Al ganar, la fortaleza entera se derrumba.
+- Cada día: racha de 7 días, tres encargos, reto del día y premio a la primera victoria. Récord por misión. Sin fin sin tope de rondas.
+- Pantallas nuevas: inicio, Hoy, liga con fotos de los estadios y retratos de jefes, misión, resultado, garaje con prueba de pintura antes de comprar.
+- Música propia de cada estadio, del menú y de los jefes; mezcla nueva con el motor más bajo y el aviso de la mecha más alto.
 
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.

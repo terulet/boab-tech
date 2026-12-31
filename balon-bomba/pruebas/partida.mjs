@@ -1,0 +1,8 @@
+// Una partida seguida en hojas de fotogramas (uno cada 0,5 s), a ritmo casi real:  node pruebas/partida.mjs SALIDA misión segundos [habilidad=.55] [movil]
+import { abre } from './juega.mjs'; import fs from 'fs';
+const [, , out, id = 0, seg = 40, hab = .55, movil = 'iPhone 14'] = process.argv, j = await abre('web', { movil }), p = j.p; p.setDefaultTimeout(120000); fs.mkdirSync(out, { recursive: true });
+await p.evaluate(async ([id, hab]) => { __g.D.guia = id ? 1 : 0; __g.auto = hab; await __g.start({ id }); }, [+id, +hab]);
+const H = []; for (let k = 0; k < seg * 2; k++) { const T = Date.now(); await j.avanza(30); H.push((await p.screenshot({ type: 'jpeg', quality: 80 })).toString('base64')); const r = 500 - (Date.now() - T); if (r > 0) await p.waitForTimeout(r); if (await p.evaluate(() => __g.state !== 'playing') && !H.fin) { H.fin = k; } if (H.fin && k > H.fin + 8) break; }
+const v = p.viewportSize(), N = v.width > v.height ? 4 : 8, W = N === 4 ? 480 : 240, h = Math.round(W * v.height / v.width), M = N * (N === 4 ? 5 : 3), q = await p.context().newPage(); await q.setViewportSize({ width: N * W, height: M / N * h });
+for (let a = 0, n = 0; a < H.length; a += M, n++) { await q.setContent(`<body style="margin:0;font-size:0;background:#000">${H.slice(a, a + M).map((b, i) => `<div style="display:inline-block;position:relative"><img src="data:image/jpeg;base64,${b}" width=${W} height=${h}><b style="position:absolute;left:4px;bottom:3px;font:bold 13px sans-serif;color:#fff;background:#000a">${((a + i + 1) / 2).toFixed(1)}s</b></div>`).join('')}`); await q.waitForTimeout(150); await q.screenshot({ path: `${out}/m${id}_${n}.png` }); }
+console.log('misión', id, 'fotogramas', H.length, 'errores', j.errores); await j.cierra(); process.exit(0);

@@ -5,9 +5,24 @@ export const tactil = matchMedia('(pointer:coarse)').matches;
 export const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 export const suave = (a, b, vel, dt) => a + (b - a) * (1 - Math.exp(-vel * dt));   // mismo resultado a 30, 60 o 120 fps
 
+// ---- escalera de calidad: mira el ritmo por ventanas de 45 fotogramas y devuelve el nivel (0 = todo). Baja tras dos ventanas malas; sube tras 10 s
+// holgados, y si al subir vuelve a ahogarse espera el doble la próxima vez (hasta 160 s), para no ir y venir. Un ritmo clavado en 30 suele ser el
+// bajo consumo del iPhone: se comprueba una sola vez aligerando 2 s; si sigue clavado en 30 no era falta de fuerza, y se deja todo como estaba.
+export function escalera(max, cambia) {
+  let n = 0, k = 0, bien60 = 0, en30 = 0, seg = 0, malas = 0, bien = 0, espera = 10, desde = 1e9, ahorro = 0, pr = null; const va = q => { q = Math.max(0, Math.min(max, q)); if (q !== n) cambia(n = q); }, cero = () => { k = bien60 = en30 = seg = 0; };
+  return { get nivel() { return n; }, get ahorro() { return !!ahorro; }, olvida() { cero(); malas = 0; }, mira(dt) {
+    k++; seg += dt; if (dt < 1 / 45) bien60++; else if (dt > .0295 && dt < .0372) en30++; if (k < 45) return; const a = bien60 / k, b = en30 / k, t = seg; cero(); desde += t;
+    if (pr) { pr.v++; if (a > .3) { pr = null; bien = 0; desde = 0; } else if (b < .85) { pr = null; } else if (pr.v >= 2) { va(pr.n); pr = null; ahorro = 1; } return; }   // en prueba: ¿se suelta del 30?
+    if (a >= .9) ahorro = 0; else if (b >= .9 && !ahorro) { malas = 0; if (n === max) ahorro = 1; else { pr = { n, v: 0 }; va(Math.max(n + 2, 3)); } return; }
+    if (a >= .9 || (ahorro && b >= .9)) { malas = 0; bien += t; if (desde > 60 && espera > 10 && desde < 1e8) { espera /= 2; desde = 0; } if (n && bien >= espera) { bien = 0; desde = 0; va(n - 1); } return; }
+    bien = 0; if (a > .75) { malas = 0; return; } if (++malas < 2) return; malas = 0; if (desde < 20) espera = Math.min(160, espera * 2); desde = 1e9; va(n + 1);
+  } };
+}
 // ---- bucle con calidad automática. tick(dt) mueve el juego; pinta() dibuja; talla(ancho, alto, densidad) ajusta el lienzo
-export function bucle({ tick, pinta, talla, maxDensidad = tactil ? 1.7 : 1.5, minCalidad = .55 }) {
-  let calidad = 1, lento = 0, ultimo = 0, congela = 0, camara = 1, camaraT = 0; const est = { get calidad() { return calidad; } };
+// est.alCalidad(n) avisa de cada cambio de nivel (sombras, partículas...); ESCALA es la resolución de cada nivel: es lo último que se toca
+const ESCALA = [1, 1, 1, 1, .88, .76, .65, .55];
+export function bucle({ tick, pinta, talla, maxDensidad = tactil ? 1.7 : 1.5 }) {
+  let calidad = 1, ultimo = 0, congela = 0, camara = 1, camaraT = 0; const est = { get calidad() { return calidad; }, get nivel() { return esc.nivel; }, get ahorro() { return esc.ahorro; } }, esc = escalera(ESCALA.length - 1, n => { est.alCalidad?.(n); if (ESCALA[n] !== calidad) { calidad = ESCALA[n]; ajusta(); } });
   const ajusta = () => talla(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, maxDensidad) * calidad);
   addEventListener('resize', ajusta); ajusta();
   est.paso = dt => {                                       // las pruebas llaman a esto directamente
@@ -18,12 +33,11 @@ export function bucle({ tick, pinta, talla, maxDensidad = tactil ? 1.7 : 1.5, mi
   };
   est.congela = ms => { congela = Math.max(congela, Math.min(ms, 80) / 1000); };        // golpe seco: 25-75 ms
   est.camaraLenta = (factor, seg) => { camara = factor; camaraT = seg; };
-  document.addEventListener('visibilitychange', () => { ultimo = 0; est.alCambiar?.(document.hidden); });
+  document.addEventListener('visibilitychange', () => { ultimo = 0; esc.olvida(); est.alCambiar?.(document.hidden); });
   requestAnimationFrame(function vuelta(t) {
     requestAnimationFrame(vuelta); if (window.__stop || document.hidden) return;
-    const dt = ultimo ? (t - ultimo) / 1000 : 1 / 60; ultimo = t; if (dt > .25) return;
-    est.paso(dt); pinta();
-    if (dt > 1 / 45) { if (++lento > 45 && calidad > minCalidad) { calidad -= .12; lento = 0; ajusta(); } } else lento = Math.max(0, lento - .5);
+    const dt = ultimo ? (t - ultimo) / 1000 : 1 / 60; ultimo = t; if (dt > .25) return esc.olvida();
+    est.paso(dt); pinta(); esc.mira(dt);
   });
   return est;
 }
