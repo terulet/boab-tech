@@ -962,6 +962,7 @@ async function mirarFotos(it) {
   const irregular = todas.map((f, i) => { const p = pixeles(reducir(f.lienzo, 384)); return motor.recortar(p.px, p.w, p.h, f.tolerancia).liso ? 0 : i + 1; }).filter(Boolean);
   const r = await sample.json([GUIA_MIRAR, `${todas.length > 1 ? `Son ${todas.length} fotos` : "Es 1 foto"}. ${irregular.length ? "Con fondo irregular (dales contorno): " + irregular.join(", ") + "." : "Fondo liso en todas."}`].join("\n\n"),
     { images: await Promise.all(todas.map(f => conCuadricula(f.lienzo))), modelTier: "complex", cache: false, signal: corte3d.signal });
+  if (corte3d.signal.aborted) throw { code: "cancelled" };
   if (!Array.isArray(r?.fotos)) throw { code: "invalid_json" };
   todas.forEach((f, i) => {
     const d = r.fotos[i] || {}, L = Math.max(f.lienzo.width, f.lienzo.height) / 1000, w = f.lienzo.width / L, h = f.lienzo.height / L, g = [90, 180, 270].includes(d.rotar) ? d.rotar : 0;
@@ -1007,6 +1008,7 @@ function conCambios(it, r) {
 }
 async function preguntar(partes, images) {
   const p = await sample.json(partes.filter(Boolean).join("\n\n"), { images, modelTier: "complex", cache: false, signal: corte3d.signal });
+  if (corte3d.signal.aborted) throw { code: "cancelled" };
   if (!p || typeof p !== "object" || Array.isArray(p)) throw { code: "invalid_json" };
   return p;
 }
