@@ -16,7 +16,8 @@ export function piel(c, n, m, color, op = {}) {   // op.mz: cuánto tiñe el col
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.21),pk*.85);roughnessFactor=mix(roughnessFactor,.1,helado);')
     .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,.34,pk*(1.-helado));')   // pintura metalizada: refleja el cielo
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat lp=smoothstep(.3,.8,texelRoughness.r);totalEmissiveRadiance+=mix(diffuseColor.rgb,luzT.rgb,luzT.a)*lp*brillo*(1.-helado)+vec3(1.)*flash*1.6;')
-    .replace('#include <opaque_fragment>', '{float fr=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),3.);outgoingLight+=borde*fr;outgoingLight+=vec3(.3,.8,1.2)*helado*(fr+.12);}\n#include <opaque_fragment>'); };
+    .replace('#include <opaque_fragment>', '{float fr=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),3.);outgoingLight+=borde*fr;outgoingLight+=vec3(.3,.8,1.2)*helado*(fr+.12);outgoingLight=min(outgoingLight,min(totalEmissiveRadiance,vec3(12.))+vec3(1.15));if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b>=0.))outgoingLight=vec3(.03);}\n#include <opaque_fragment>')
+    .replace('#include <lights_physical_fragment>', '{vec3 dn=max(abs(dFdx(normal)),abs(dFdy(normal)));roughnessFactor=min(1.,roughnessFactor+min(max(dn.x,max(dn.y,dn.z))*.6,.4));}   // sin chispas en los detalles finos\n#include <lights_physical_fragment>'); };
   q.customProgramCacheKey = () => 'piel'; q.userData.u = u; return q;
 }
 export const listo = {};   // piezas ya cargadas, para montar estadios sin esperar
