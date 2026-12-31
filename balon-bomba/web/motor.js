@@ -13,7 +13,7 @@ export function escalera(max, cambia) {
   return { get nivel() { return n; }, get ahorro() { return !!ahorro; }, olvida() { cero(); malas = 0; }, mira(dt) {
     k++; seg += dt; if (dt < 1 / 45) bien60++; else if (dt > .0295 && dt < .0372) en30++; if (k < 45) return; const a = bien60 / k, b = en30 / k, t = seg; cero(); desde += t;
     if (pr) { pr.v++; if (a > .3) { pr = null; bien = 0; desde = 0; } else if (b < .85) { pr = null; } else if (pr.v >= 2) { va(pr.n); pr = null; ahorro = 1; } return; }   // en prueba: ¿se suelta del 30?
-    if (a >= .9) ahorro = 0; else if (b >= .9 && !ahorro) { malas = 0; if (n === max) ahorro = 1; else { pr = { n, v: 0 }; va(Math.max(n + 2, 3)); } return; }
+    if (a >= .9) ahorro = 0; else if (b >= .9 && !ahorro) { malas = 0; if (n === max) ahorro = 1; else { pr = { n, v: 0 }; va(Math.max(n + 2, 5)); } return; }
     if (a >= .9 || (ahorro && b >= .9)) { malas = 0; bien += t; if (desde > 60 && espera > 10 && desde < 1e8) { espera /= 2; desde = 0; } if (n && bien >= espera) { bien = 0; desde = 0; va(n - 1); } return; }
     bien = 0; if (a > .75) { malas = 0; return; } if (++malas < 2) return; malas = 0; if (desde < 20) espera = Math.min(160, espera * 2); desde = 1e9; va(n + 1);
   } };
@@ -69,10 +69,10 @@ function une(a, b) { if (Array.isArray(a) || typeof a !== 'object' || a === null
 // ---- idiomas: textos = { es: {...}, en: {...} }; <b data-t="jugar"></b> se rellena solo. t('oleada', { n: 3 })
 export function idiomas(textos, base = 'es', clave = 'idioma') {
   let g; try { g = localStorage.getItem(clave); } catch {} const pide = [g, ...(navigator.languages || [navigator.language])].filter(Boolean).map(l => l.toLowerCase().split('-')[0]); let act = pide.find(l => textos[l]) || base;
-  const t = (k, v = {}) => (textos[act][k] ?? textos[base][k] ?? k).replace(/\{(\w+)\}/g, (_, q) => v[q] ?? '');
+  const t = (k, v = {}) => ((+v.n === 1 ? textos[act][k + '_1'] : undefined) ?? textos[act][k] ?? textos[base][k] ?? k).replace(/\{(\w+)\}/g, (_, q) => v[q] ?? '');
   const pinta = (r = document) => { document.documentElement.lang = act; r.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); }); };
   const faltan = () => Object.fromEntries(Object.keys(textos).map(l => [l, Object.keys(textos[base]).filter(k => !(k in textos[l]))]).filter(([, f]) => f.length));   // para las pruebas: debe salir {}
-  return { t, pinta, faltan, get actual() { return act; }, cambia(l) { if (!textos[l]) return; act = l; try { localStorage.setItem(clave, l); } catch {} pinta(); } };
+  document.documentElement.lang = act; return { t, pinta, faltan, get actual() { return act; }, cambia(l) { if (!textos[l]) return; act = l; try { localStorage.setItem(clave, l); } catch {} pinta(); } };
 }
 
 // ---- azar con semilla: mismo reto diario para todos (usar la fecha local AAAAMMDD)

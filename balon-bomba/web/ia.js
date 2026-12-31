@@ -4,7 +4,7 @@ const H = Math.hypot, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 export const cerebro = () => ({ t: 0, m: { x: 0, y: 0, turbo: 0, arma: 0, super: 0 }, ex: 0, ez: 0, tu: 0, ar: 0 });
 export function piensa(s, a, q, dt, rnd, n = a.nivel) {
   const m = q.m; q.t -= dt; if (q.tu > 0) q.tu -= dt; m.turbo = q.tu > 0 ? 1 : 0; m.arma = 0; m.super = 0; if (q.t > 0 || a.atur > 0) return m; q.t = (.34 - .27 * n) * (.7 + rnd() * .6);
-  const err = 5.2 * (1 - n) ** 1.3; q.ex += ((rnd() - .5) * 2 * err - q.ex) * .5; q.ez += ((rnd() - .5) * 2 * err - q.ez) * .5;
+  const err = 5.2 * Math.max(0, 1 - n) ** 1.3; q.ex += ((rnd() - .5) * 2 * err - q.ex) * .5; q.ez += ((rnd() - .5) * 2 * err - q.ez) * .5;
   const g = a.eq ? 1 : -1; let tx, tz, prisa = 0;                                   // g: sentido de ataque en z
   const ve = (x, z, k = 1) => { const d = H(x - a.x, z - a.z) || 1; m.x = (x - a.x) / d * k; m.y = -(z - a.z) / d * k; return d; };
   if (s.modo === 'patata') {

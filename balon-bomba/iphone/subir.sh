@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 # El rsync de Homebrew hace fallar la exportación ("Copy failed"): solo herramientas del sistema.
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 TEAM="$1"; [ -z "$TEAM" ] && { echo "Falta el Team ID. Está en developer.apple.com > Account > Membership. Uso: ./subir.sh ABCDE12345"; exit 1; }
+python3 monta.py ../web   # mete siempre la última versión del juego dentro de la app
 BUILD=$(date +%Y%m%d%H%M); OUT="build/$BUILD"; mkdir -p "$OUT"
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
   -archivePath "$OUT/App.xcarchive" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/paquetes -allowProvisioningUpdates DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_IDENTITY="Apple Development" CURRENT_PROJECT_VERSION="$BUILD" archive

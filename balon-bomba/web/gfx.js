@@ -1,6 +1,6 @@
 // Dibujo base: posproceso con brillo, cielo y luz por estadio, partículas, escombros y marcas permanentes en el suelo.
 import * as T from './three.module.min.js'; import { tex, detalle } from './malla.js';
-export const U = { t: { value: 0 }, sol: { value: new T.Vector3(.5, .7, .4) }, solc: { value: new T.Color(3, 3, 3) }, nie: { value: new T.Color(.5, .5, .5) }, amb: { value: new T.Color(.4, .45, .5) }, gr: { value: new T.Vector4(.6, 1, 1.1, 0) } };   // gr: brillo, exposición, saturación, viraje frío
+export const U = { t: { value: 0 }, sol: { value: new T.Vector3(.5, .7, .4) }, solc: { value: new T.Color(3, 3, 3) }, nie: { value: new T.Color(.5, .5, .5) }, amb: { value: new T.Color(.4, .45, .5) }, gr: { value: new T.Vector4(.6, 1, 1.1, 0) }, kf: { value: 1 } };   // gr: brillo, exposición, saturación, viraje frío
 export const RUIDO = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fb(vec3 p){return n3(p)*.5+n3(p*2.1+3.)*.27+n3(p*4.3+7.)*.15+n3(p*8.7)*.08;}`;
@@ -76,20 +76,20 @@ export function escena(ren) {
 export class Particulas {
   constructor(esc, n = 900) {
     this.n = n; this.i = 0; const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.D = [0, 1, 2, 3].map(i => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4).fill(i ? 0 : -1e6), 4); a.setUsage(T.DynamicDrawUsage); g.setAttribute('a' + i, a); return a; }); g.instanceCount = n;
-    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uT: U.t, uF: U.nie, uA: U.amb, uSc: U.solc },
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uT: U.t, uF: U.nie, uA: U.amb, uSc: U.solc, kf: U.kf },
       vertexShader: `uniform float uT;attribute vec4 a0,a1,a2,a3;varying vec2 u;varying float k,l,sd;varying vec3 co;
       void main(){float ag=uT-a0.w;l=ag/a1.w;k=a2.z;u=position.xy;sd=fract(a0.x*7.3+a0.z*3.1+a1.x);co=a3.rgb;if(ag<0.||l>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
       float dr=a2.w;vec3 p=a0.xyz+a1.xyz*(1.-exp(-dr*ag))/dr;p.y-=.5*a3.w*ag*ag;p.y=max(p.y,.12);float s=mix(a2.x,a2.y,1.-pow(1.-l,2.5));
       if(k>2.5&&k<3.5){vec4 w=viewMatrix*vec4(p+vec3(position.x*s,.08,position.y*s),1.);w.z+=.3;gl_Position=projectionMatrix*w;return;}
       vec4 mv=viewMatrix*vec4(p,1.);if(k>1.5&&k<2.5){vec3 vv=mat3(viewMatrix)*(a1.xyz*exp(-dr*ag)-vec3(0.,a3.w*ag,0.));vec2 dv=vv.xy/max(length(vv.xy),.01);float el=1.+min(length(vv.xy)*.12,6.);s=a2.x*(1.-l*.8);mv.xy+=dv*position.y*s*el+vec2(dv.y,-dv.x)*position.x*s;}
       else{float an=sd*6.28+ag*(sd-.5)*1.6;mv.xy+=mat2(cos(an),sin(an),-sin(an),cos(an))*position.xy*s;mv.z+=s*.4;co*=1.;if(k<.5||k>4.5)l=max(l,1.-smoothstep(5.,17.,-mv.z));}gl_Position=projectionMatrix*mv;}`,
-      fragmentShader: `varying vec2 u;varying float k,l,sd;varying vec3 co;uniform vec3 uF,uA,uSc;${RUIDO}
+      fragmentShader: `varying vec2 u;varying float k,l,sd;varying vec3 co;uniform vec3 uF,uA,uSc;uniform float kf;${RUIDO}
       void main(){float d=length(u);if(d>1.)discard;if(k>1.5&&k<2.5){float a=(1.-d)*(1.-l);gl_FragColor=vec4(co*a*a*2.,0.);return;}
       if(k>2.5&&k<3.5){float a=smoothstep(.72,.96,d)*smoothstep(1.,.97,d)*(1.-l)*(1.-l);gl_FragColor=vec4(co*a,a*.1);return;}
       if(k>3.5&&k<4.5){float a=pow(1.-d,2.2)*(1.-l);gl_FragColor=vec4(co*a,0.);return;}
       float n=n3(vec3(u*2.4+sd*40.,sd*9.+l*1.8))*.65+n3(vec3(u*6.+sd*17.,l*3.))*.35;float a=smoothstep(1.,k>.5&&k<1.5?.62:.25,d+n*(k>.5&&k<1.5?1.05:.75)-.25+l*.35);float li=.55+.45*u.y+.25*(n-.5);
       if(k<.5||k>4.5){a*=(1.-l)*smoothstep(0.,.06,l)*(k<.5?.62:.4);vec3 c=co*(uA*.8+uSc*.2*li);gl_FragColor=vec4(mix(c,uF,.12)*a,a);return;}
-      float t=(1.-pow(l,.75))*(1.4-d)*(.45+n*1.2);vec3 f=mix(vec3(1.1,.09,.01),vec3(3.1,.62,.05),smoothstep(.34,.9,t));f=mix(f,vec3(5.,2.9,1.),smoothstep(1.05,1.6,t));vec3 sm=vec3(.09,.075,.07)*(uA+uSc*.15*li);float fu=smoothstep(.15,.5,t);a*=1.-smoothstep(.55,1.,l);gl_FragColor=vec4(mix(sm,f,fu)*a,a*mix(.8,.72,fu));}` });
+      float t=(1.-pow(l,.75))*(1.4-d)*(.45+n*1.2);vec3 f=mix(vec3(1.1,.09,.01),vec3(3.1,.62,.05),smoothstep(.34,.9,t));f=mix(f,vec3(5.,2.9,1.),smoothstep(1.05,1.6,t));f*=kf;vec3 sm=vec3(.09,.075,.07)*(uA+uSc*.15*li);float fu=smoothstep(.15,.5,t);a*=1.-smoothstep(.55,1.,l);gl_FragColor=vec4(mix(sm,f,fu)*a,a*mix(.8,.72,fu));}` });
     const q = this.malla = new T.Mesh(g, m); q.frustumCulled = false; q.renderOrder = 6; esc.add(q);
   }
   add(x, y, z, vx, vy, vz, vida, s0, s1, tipo, r = 1, g = 1, b = 1, grav = 0, freno = 2) { if (CAL.par < 1 && tipo !== 3 && tipo !== 4 && Math.random() > CAL.par) return; const i = this.i; this.i = (i + 1) % this.n; const [A, B, C, D] = this.D; A.setXYZW(i, x, y, z, U.t.value); B.setXYZW(i, vx, vy, vz, vida); C.setXYZW(i, s0, s1, tipo, freno); D.setXYZW(i, r, g, b, grav); this.sucio = 1; }
@@ -123,6 +123,7 @@ export class Marcas {
   }
   add(x, z, r, a, R, G, B, rueda = 0) { if (this.n >= this.N) return; this.A[0].setXYZW(this.n, x, z, r, a); this.A[1].setXYZW(this.n, R, G, B, rueda); this.n++; }
   pinta() { if (!this.n) return; this.g.instanceCount = this.n; for (const a of this.A) a.needsUpdate = true; const r = this.ren, ac = r.autoClear; r.autoClear = false; r.setRenderTarget(this.rt); r.render(this.esc, this.cam); r.setRenderTarget(null); r.autoClear = ac; this.n = 0; }
+  suelta() { this.rt.dispose(); this.g.dispose(); this.esc.children[0].material.dispose(); }
   limpia() { const r = this.ren; r.setRenderTarget(this.rt); const c = new T.Color(); r.getClearColor(c); const a = r.getClearAlpha(); r.setClearColor(0, 1); r.clear(); r.setClearColor(c, a); r.setRenderTarget(null); this.n = 0; }
 }
 

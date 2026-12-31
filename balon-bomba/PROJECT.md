@@ -28,6 +28,11 @@
 - Cada día: racha de 7 días, tres encargos, reto del día y premio a la primera victoria. Récord por misión. Sin fin sin tope de rondas.
 - Pantallas nuevas: inicio, Hoy, liga con fotos de los estadios y retratos de jefes, misión, resultado, garaje con prueba de pintura antes de comprar.
 - Música propia de cada estadio, del menú y de los jefes; mezcla nueva con el motor más bajo y el aviso de la mecha más alto.
+- **Taller**: cada coche se mejora con monedas en tres partes de cinco niveles (motor, parachoques, blindaje) y sube de nivel jugando (hasta 20); al nivel 10, aro dorado en la pista.
+- **Ayuda cuando te atascas**: a partir de la segunda derrota seguida en una misión el rival afloja un 14 % cada vez, hasta cuatro veces, y se ofrece otra misión. En patata, además, una vida más.
+- **Pesadilla distinta**: otros rivales, otros retos y jefes que usan también el ataque de otro jefe, desde la primera fase.
+- **Sin fin con tramos**: cada cinco rondas queda guardado el punto y hay premio; al perder se sigue desde ahí o desde la ronda 1. El reto del día crece con tus estrellas.
+- Un guardado dañado se repara solo; si el juego no arranca, ofrece empezar de cero y guarda copia.
 
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.
@@ -39,7 +44,7 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
-- Liga: las 60 misiones acaban siempre. Normales: gana entre 33 % y 100 %; Pesadilla: entre 21 % y 100 % (24 partidas por misión). Duran entre 24 y 119 s.
+- Liga: las 60 misiones acaban siempre. La dificultad se ajusta con `pruebas/afina.mjs`: el mismo piloto medio gana del 93 % al principio al 53 % en el último jefe normal, y del 65 % al 40 % en Pesadilla (40 partidas por misión; error de unos 8 puntos). Tercera estrella: entre el 3 % y el 57 %.
 - Los seis coches en duelo (60 partidas): ganan entre 62 % y 70 %.
 - Triángulos por fotograma, sombra incluida: hasta 222.000 en duelo y 268.000 en 2 contra 2; hasta 93 dibujos. Antes llegaba a 550.000.
 - Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del cuarto.
@@ -58,7 +63,7 @@
 3. En directo por internet: hace falta servidor (tiene coste). No empezado.
 
 ## Pruebas
-`bash pruebas/liga.sh 40 .5` equilibrio · `bash pruebas/todo.sh` 60 misiones en navegador · `node pruebas/reglas.mjs` reglas y ataques de jefe · `node pruebas/diario.mjs` racha, encargos, tienda y sin fin · `node pruebas/peso.mjs` triángulos y contexto gráfico · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
+`bash pruebas/liga.sh 40 .5` equilibrio · `bash pruebas/todo.sh` 60 misiones en navegador · `node pruebas/reglas.mjs` reglas y ataques de jefe · `node pruebas/fallos.mjs` guardados dañados, coches fantasma, códigos · `node pruebas/afina.mjs ESTADIO` ajusta la dificultad · `node pruebas/diario.mjs` racha, encargos, tienda y sin fin · `node pruebas/peso.mjs` triángulos y contexto gráfico · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
 
 ## Licencias
 - Three.js 0.170: MIT. Letra Barlow Condensed: OFL 1.1 (`web/letra/LICENSE-OFL.txt`).
