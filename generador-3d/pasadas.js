@@ -314,9 +314,15 @@ const avisosTexto = it => {
   const m = it.modelo, u = m.uso, L = [...(it.avisos || []), m.sueltas?.length && "Sueltas en el aire: " + m.sueltas.join("; "), m.sinSitio?.length && "No encuentran dónde pegarse: " + m.sinSitio.join("; "), m.separadas?.length && "Al moverse el personaje, " + m.separadas.join("; ") + ": corta la pieza en la articulación, tapa el hueco con otra o haz que toque lo que la lleva", u && `Usadas ${u.piezas} de 400 piezas y ${u.copias} de ${u.tope} copias${u.copias >= u.tope ? ": no caben más, y las últimas de la lista no han salido; quita repeticiones que no se vean" : ""}`];
   return L.filter(Boolean).map(a => "Medido por el programa. " + a + ".").join("\n");
 };
+/** Prueba cada control del modelo en sus dos topes, sin esculpir nada: devuelve lo que falla, para que la IA lo arregle antes de que la persona lo mueva. */
+async function probarMedidas(it) {
+  const casos = (it.medidas || []).slice(0, 12).flatMap(m => [m.min, m.max].filter(v => v !== m.valor).map(v => [m.nombre, v])), hoy = new Set(it.avisos || []), mal = [], fin = performance.now() + 9000;
+  const uno = async () => { for (let c; (c = casos.shift()) && performance.now() < fin;) try { const r = await ejecutarCodigo(it.codigo, { ...it.valores, [c[0]]: c[1] }); for (const a of (r.avisos || []).slice(0, 2)) if (!hoy.has(a)) { hoy.add(a); mal.push(`con «${c[0]}» en ${c[1]}, ${a}`); } } catch (e) { mal.push(`con «${c[0]}» en ${c[1]} el código se para: ${e.message}`); } };
+  await Promise.all([uno(), uno(), uno()]); return mal.slice(0, 6).map(x => "Medido por el programa. Al mover los controles: " + x.replace(/\.$/, "") + ". Arregla esa fórmula o acorta sus topes.").join("\n");
+}
 async function revisarCodigo(it) {
   if (!puedeVer) return false;      // sin ver el modelo no hay nada que revisar
-  const guia = guiaTexto(it), v = vistasTexto(it), h = v.L.length < maxImagenes && await muestraDe(it, "La última imagen"), t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_REVISION_TEXTO.replace("{TURNO}", turno()).replace("{VISTAS}", v.nota), avisosTexto(it), h && h.nota].filter(Boolean).join("\n\n") }], h ? [...v.L, h.foto] : caber(v.L, maxImagenes), cuentaCodigo);
+  const guia = guiaTexto(it), v = vistasTexto(it), h = v.L.length < maxImagenes && await muestraDe(it, "La última imagen"), t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_REVISION_TEXTO.replace("{TURNO}", turno()).replace("{VISTAS}", v.nota), avisosTexto(it), await probarMedidas(it), h && h.nota].filter(Boolean).join("\n\n") }], h ? [...v.L, h.foto] : caber(v.L, maxImagenes), cuentaCodigo);
   if (!/<<<<|```/.test(t)) return false; const nuevo = await ponerBloques(it, it.codigo, t, guia); if (nuevo.trim() === it.codigo.trim()) return false; await ponerCodigo(it, await probarCodigo(it, nuevo, guia)); return true;
 }
 async function cambiarCodigo(it, cambio) {
