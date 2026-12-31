@@ -9,7 +9,7 @@
 function crearVisor(lienzo) {
   "use strict";
   const gl = lienzo.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
-  if (!gl) return { ok: false, cargar() {}, vaciar() {}, pintar() {}, tocar: () => null, colores() {}, alVolver() {}, perdido: () => false };
+  if (!gl) return { ok: false, cargar() {}, vaciar() {}, pintar() {}, encajar: v => v, tocar: () => null, colores() {}, alVolver() {}, perdido: () => false };
   const LADO = 1536, HUESOS = 40; let P = {}, malla = null, tx = {}, FB = {}, vao, bufs = [], env, sh, lineas = null, colores = { mesa: [1, 1, 1], pieza: [.8, .5, .3], rejilla: [.8, .8, .8] };
 
   /* ───── Matrices por columnas ───── */
@@ -24,8 +24,9 @@ function crearVisor(lienzo) {
   /* ───── El estudio de fotos: cúpula clara, tres pantallas de luz y suelo oscuro ───── */
   const PANTALLAS = [[-38, 46, .62, .42, [5.8, 5.65, 5.4]], [72, 18, .26, .62, [2.1, 2.25, 2.5]], [165, 30, .8, .11, [2.4, 2.5, 2.65]], [-105, 12, .14, .7, [1.3, 1.3, 1.4]]].map(([az, el, a, b, c]) => { az *= Math.PI / 180; el *= Math.PI / 180; const n = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], u = unit(cruz([0, 1, 0], n)); return { n, u, v: cruz(n, u), a, b, c }; });
   const paso = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-  function estudio(d, s, m) {      // suma en s la luz que llega de la dirección d
-    const t = paso(-.12, .1, d[1]), h = Math.max(0, d[1]); let r = .15 + (.42 - .15 + .32 * h) * t, g = .143 + (.433 - .143 + .34 * h) * t, b = .139 + (.453 - .139 + .37 * h) * t;
+  /** Suma en s la luz que llega de la dirección d. espejo: lo que se refleja, con más contraste que lo que ilumina, como en una foto de estudio. */
+  function estudio(d, s, m, espejo) {
+    const t = paso(-.12, .1, d[1]), h = Math.max(0, d[1]), c = espejo ? .62 + .3 * h : 1, f = espejo ? 1.7 : 1; let r = .15 * f + ((.42 + .32 * h) * c - .15 * f) * t, g = .143 * f + ((.433 + .34 * h) * c - .143 * f) * t, b = .139 * f + ((.453 + .37 * h) * c - .139 * f) * t;
     for (const p of PANTALLAS) { const k = punto(d, p.n); if (k <= .05) continue; const x = Math.abs(punto(d, p.u) / k), y = Math.abs(punto(d, p.v) / k), w = (1 - paso(p.a * .93, p.a * 1.05, x)) * (1 - paso(p.b * .93, p.b * 1.05, y)); if (w) { r += p.c[0] * w; g += p.c[1] * w; b += p.c[2] * w; } }
     s[0] += r * m; s[1] += g * m; s[2] += b * m;
   }
@@ -36,7 +37,7 @@ function crearVisor(lienzo) {
       const M = Array.from({ length: n }, (_, i) => { let b = i, v = 0, f = .5; while (b) { v += f * (b & 1); b >>= 1; f /= 2; } const u = (i + .5) / n, c = Math.sqrt((1 - v) / (1 + (a * a - 1) * v)), z = Math.sqrt(1 - c * c), H = [z * Math.cos(u * 2 * Math.PI), z * Math.sin(u * 2 * Math.PI), c]; return [2 * c * H[0], 2 * c * H[1], 2 * c * c - 1]; }).filter(l => l[2] > 0);
       for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
         const f = (x + .5) / w * 2 * Math.PI - Math.PI, g = (y + .5) / h * Math.PI, d = [Math.sin(f) * Math.sin(g), Math.cos(g), Math.cos(f) * Math.sin(g)]; s[0] = s[1] = s[2] = 0; let p = 0;
-        if (!q) { estudio(d, s, 1); p = 1; } else { const u = unit(cruz(Math.abs(d[1]) < .95 ? [0, 1, 0] : [1, 0, 0], d)), v = cruz(d, u); for (const l of M) { estudio([u[0] * l[0] + v[0] * l[1] + d[0] * l[2], u[1] * l[0] + v[1] * l[1] + d[1] * l[2], u[2] * l[0] + v[2] * l[1] + d[2] * l[2]], s, l[2]); p += l[2]; } }
+        if (!q) { estudio(d, s, 1, true); p = 1; } else { const u = unit(cruz(Math.abs(d[1]) < .95 ? [0, 1, 0] : [1, 0, 0], d)), v = cruz(d, u); for (const l of M) { estudio([u[0] * l[0] + v[0] * l[1] + d[0] * l[2], u[1] * l[0] + v[1] * l[1] + d[1] * l[2], u[2] * l[0] + v[2] * l[1] + d[2] * l[2]], s, l[2], true); p += l[2]; } }
         px[o] = s[0] / p; px[o + 1] = s[1] / p; px[o + 2] = s[2] / p; px[o + 3] = 1;
       }
       gl.texImage2D(gl.TEXTURE_2D, q, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, px);
@@ -81,7 +82,7 @@ function crearVisor(lienzo) {
       float oe = clamp(pow(nv + ao, exp2(-16.0 * r - 1.0)) - 1.0 + ao, 0.0, 1.0);
       vec3 luz = dif * difusa(n) * ao + reflejo(R, r) * (f0 * ab.x + ab.y) * oe;
       float nl = max(dot(n, sol), 0.0), s = nl > 0.0 ? tapada(vl, .0022) * smoothstep(0.0, .15, dot(normalize(vn), sol)) : 0.0;
-      if (s > 0.0) { vec3 h = normalize(sol + v); float nh = max(dot(n, h), 0.0), a = r * r, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * d * d), k = a * .5, V = .25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); vec3 F = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0); luz += (dif / 3.14159 + min(D * V, 12.0) * F) * nl * s * vec3(1.62, 1.55, 1.46); }
+      if (s > 0.0) { vec3 h = normalize(sol + v); float nh = max(dot(n, h), 0.0), a = r * r, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * d * d), k = a * .5, V = .25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); vec3 F = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0); luz += (dif / 3.14159 + min(D * V, 12.0) * F) * nl * s * vec3(1.42, 1.37, 1.3); }
       luz += b * brilla + brilla * .06;
       float al = alfa < 1.0 ? clamp(alfa + dot(reflejo(R, r) * (f0 * ab.x + ab.y), vec3(.4)), 0.0, 1.0) : 1.0;
       sale = vec4(pow(neutro(luz), vec3(1.0 / 2.2)), al); }`;
@@ -150,6 +151,16 @@ function crearVisor(lienzo) {
     }
     return cual < 0 ? null : { pieza: malla.g.pz ? malla.g.pz[T ? T[cual] : cual] : -1, punto: ojo.map((o, e) => o + d[e] * mejor) };
   }
+  /** La misma vista con el modelo llenando el recuadro: devuelve zoom, dx y dy. ocupa: qué parte del ancho o del alto llena. */
+  function encajar(v, ocupa = .92) {
+    if (!malla) return v; const P = malla.g.pos, n = P.length / 3, salto = Math.max(1, Math.floor(n / 6000)); let q = { ...v, zoom: 1, dx: 0, dy: 0 };
+    for (let k = 0; k < 2; k++) {
+      const { X, Y, Z, sx, sy, ojo } = camara(q); let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+      for (let i = 0; i < n; i += salto) { const x = P[i * 3] - ojo[0], y = P[i * 3 + 1] - ojo[1], z = P[i * 3 + 2] - ojo[2], h = -(x * Z[0] + y * Z[1] + z * Z[2]); if (h <= 0) continue; const u = (x * X[0] + y * X[1] + z * X[2]) / h * sx + q.dx, w = (x * Y[0] + y * Y[1] + z * Y[2]) / h * sy + q.dy; if (u < a) a = u; if (u > c) c = u; if (w < b) b = w; if (w > d) d = w; }
+      if (!(c > a)) return v; const e = 2 * ocupa / Math.max(c - a, d - b); q = { ...q, zoom: q.zoom * e, dx: (q.dx - (a + c) / 2) * e, dy: (q.dy - (b + d) / 2) * e };
+    }
+    return { ...v, zoom: q.zoom * (v.zoom || 1), dx: q.dx * (v.zoom || 1) + (v.dx || 0), dy: q.dy * (v.zoom || 1) + (v.dy || 0) };
+  }
   function pintar(v) {
     if (!malla || gl.isContextLost()) return; const { centro, radio, min, tam } = malla, { W, H, X, Y, Z, D, cg, sg, ca, sa, ojo, sx, sy } = camara(v), n = D - radio * 2.6, f = D + radio * 4;
     const vp = por(Float32Array.from([sx, 0, 0, 0, 0, sy, 0, 0, -(v.dx || 0), -(v.dy || 0), -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]), mirarM(X, Y, Z, ojo));
@@ -195,6 +206,6 @@ function crearVisor(lienzo) {
   iniciar();
   // el móvil puede quitarle la gráfica a la página al cambiar de aplicación: se vuelve a montar
   let alVolver = null; lienzo.addEventListener("webglcontextlost", e => e.preventDefault()); lienzo.addEventListener("webglcontextrestored", () => { iniciar(); if (malla) cargar(malla.g); alVolver?.(); });
-  return { ok: true, gl, cargar, pintar, vaciar() { malla = null; if (gl.isContextLost()) return; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(...colores.mesa, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }, tocar, huesos: HUESOS, perdido: () => gl.isContextLost(), get malla() { return malla; }, colores: c => Object.assign(colores, c), alVolver: f => { alVolver = f; } };
+  return { ok: true, gl, cargar, pintar, encajar, vaciar() { malla = null; if (gl.isContextLost()) return; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(...colores.mesa, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }, tocar, huesos: HUESOS, perdido: () => gl.isContextLost(), get malla() { return malla; }, colores: c => Object.assign(colores, c), alVolver: f => { alVolver = f; } };
 }
 if (typeof module !== "undefined") module.exports = crearVisor;

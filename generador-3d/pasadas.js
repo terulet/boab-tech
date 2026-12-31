@@ -58,8 +58,10 @@ const capaPiezas = m => dePixeles(m.px, m.w, m.h);
 /** Los nombres de las piezas que más se ven en un trozo del mapa, en el centro de lo que se ve de cada una. */
 function rotulosDe(m, partes, w, h, trozo, max = 34) {
   const ex = m.w / w, ey = m.h / h, [x0, y0, x1, y1] = trozo ? [trozo[0] * ex, trozo[1] * ey, trozo[2] * ex, trozo[3] * ey] : [0, 0, m.w, m.h], S = new Map();
-  for (let y = Math.max(0, y0 | 0); y < Math.min(m.h, y1); y += 2) for (let x = Math.max(0, x0 | 0); x < Math.min(m.w, x1); x += 2) { const d = m.de[y * m.w + x]; if (!d) continue; let s = S.get(d); if (!s) S.set(d, s = [0, 0, 0]); s[0]++; s[1] += x; s[2] += y; }
-  return [...S].filter(([, s]) => s[0] > 20).sort((a, b) => b[1][0] - a[1][0]).slice(0, max).map(([d, s]) => ({ x: s[1] / s[0] / ex, y: s[2] / s[0] / ey, t: String(partes[d - 1]?.nombre || "").slice(0, 22) })).filter(r => r.t);
+  for (let y = Math.max(0, y0 | 0); y < Math.min(m.h, y1); y += 2) for (let x = Math.max(0, x0 | 0); x < Math.min(m.w, x1); x += 2) { const d = m.de[y * m.w + x]; if (!d) continue; let s = S.get(d); if (!s) S.set(d, s = []); s.push(x, y); }
+  // el centro de un aro o de dos piezas gemelas cae fuera: se parte por la mitad hasta dar con un sitio que sea suyo
+  const sitio = (L, d) => { for (let k = 0; ; k++) { const n = L.length / 2; let a = 0, b = 0; for (let i = 0; i < L.length; i += 2) { a += L[i]; b += L[i + 1]; } a /= n; b /= n; if (k > 5 || n < 8 || m.de[Math.round(b) * m.w + Math.round(a)] === d) return [a, b]; let va = 0, vb = 0; for (let i = 0; i < L.length; i += 2) { va += (L[i] - a) ** 2; vb += (L[i + 1] - b) ** 2; } const e = va >= vb ? 0 : 1, c = e ? b : a, q = []; for (let i = 0; i < L.length; i += 2) if (L[i + e] <= c) q.push(L[i], L[i + 1]); L = q.length && q.length < L.length ? q : L.slice(0, L.length / 4 * 2); } };
+  return [...S].filter(([, s]) => s.length > 40).sort((a, b) => b[1].length - a[1].length).slice(0, max).map(([d, s]) => { const [x, y] = sitio(s, d); return { x: x / ex, y: y / ey, t: String(partes[d - 1]?.nombre || "").slice(0, 22) }; }).filter(r => r.t);
 }
 /** Una vista sin perspectiva, con los números de los ejes del objeto. */
 function conEjes(m, partes, titulo) {
@@ -268,7 +270,7 @@ async function ponerCodigo(it, codigo, valores = {}) {
 /** Las vistas del modelo y, si tiene algo que se mueve, una más con todo abierto o andando. */
 function vistasTexto(it) {
   const m = it.modelo, L = [fotografiar(m, SEIS.texto)], abre = m.grupos.some(g => g.giro && Math.abs(g.giro) < 360), an = m.huesos && esqueleto.animaciones(m.huesos).find(a => a.nombre === "andar") || null;
-  if (abre) L.push(fotografiar(m, [[.6, .3], [-.7, .15], [.3, .9]], { mover: true, tiempo: Math.PI / 1.6 })); if (an) L.push(fotografiar(m, [[.6, .15], [Math.PI / 2, .05], [Math.PI + .6, .15]], { pose: esqueleto.matrices(m.huesos, an.f(.25)) }));
+  if (abre) L.push(fotografiar(m, [[.6, .3, .72], [-.7, .15, .72], [.3, .9, .8]], { mover: true, tiempo: Math.PI / 1.6 })); if (an) L.push(fotografiar(m, [[.6, .15], [Math.PI / 2, .05], [Math.PI + .6, .15]], { pose: esqueleto.matrices(m.huesos, an.f(.25)) }));
   return { L, nota: (abre ? " Va otra imagen con las piezas móviles abiertas del todo: comprueba el eje, el sentido y lo que se ve dentro." : "") + (an ? " Y otra con el personaje andando: comprueba que nada se rompe por las articulaciones." : "") };
 }
 const avisosTexto = it => [...(it.avisos || []), it.modelo.sueltas?.length && "Sueltas en el aire: " + it.modelo.sueltas.join("; "), it.modelo.sinSitio?.length && "No encuentran dónde pegarse: " + it.modelo.sinSitio.join("; ")].filter(Boolean).map(a => "Medido por el programa. " + a + ".").join("\n");

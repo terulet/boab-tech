@@ -78,10 +78,14 @@ addEventListener("keydown", e => { if (e.key === "Escape") { if (elegida) elegir
 /** El móvil puede haberle quitado la gráfica a la página: antes de fotografiar se espera a que vuelva. */
 async function graficaLista() { for (let i = 0; i < 60 && visor.ok && visor.perdido(); i++) await new Promise(r => setTimeout(r, 500)); }
 const SEIS = { fotos: [[0, .06], [.75, .3], [Math.PI / 2, .06], [Math.PI, .06], [0, 1.35], [Math.PI + .75, .3]], texto: [[0, .06], [.7, .28], [Math.PI / 2, .06], [Math.PI, .06], [.5, 1.1], [.7, .2, 1.9]] };
-/** Fotografía un modelo desde varios sitios, aunque en pantalla haya otro. vistas: [giro, alza, zoom]. Devuelve un lienzo. */
+/**
+ * Fotografía un modelo desde varios sitios, aunque en pantalla haya otro. vistas: [giro, alza, zoom]. El modelo llena cada recuadro, que es más
+ * ancho o más alto según lo que se vea. Devuelve un lienzo.
+ */
 function fotografiar(m, vistas, extra = {}, L = vistas.length > 1 ? 560 : 512, columnas = 3) {
-  const antes = visor.malla?.g, n = Math.min(columnas, vistas.length), c = lienzoNuevo(L * n, L * Math.ceil(vistas.length / n), "#fff"), g = c.getContext("2d"); if (!visor.ok) return c; if (antes !== m) visor.cargar(m); lienzo.width = lienzo.height = L;
-  vistas.forEach(([giro, alza, zoom = 1], i) => { visor.pintar({ giro, alza, zoom, modo: "final", suelo: true, w: L, h: L, fondo: [.925, .93, .93], margen: .86, ...extra }); g.drawImage(lienzo, i % n * L, Math.floor(i / n) * L); });
+  const c0 = lienzoNuevo(2, 2, "#fff"); if (!visor.ok) return c0; const antes = visor.malla?.g; if (antes !== m) visor.cargar(m); const t = visor.malla.tam, ancho = Math.max(t[0], t[2]), k = vistas.length > 1 ? Math.max(.62, Math.min(1.5, ancho / Math.max(t[1], ancho * .3))) : 1;
+  const w = Math.round(L * Math.sqrt(k)), h = Math.round(L / Math.sqrt(k)), n = Math.min(columnas, vistas.length), c = lienzoNuevo(w * n, h * Math.ceil(vistas.length / n), "#fff"), g = c.getContext("2d"); lienzo.width = w; lienzo.height = h;
+  vistas.forEach(([giro, alza, zoom = 1], i) => { visor.pintar({ modo: "final", suelo: true, fondo: [.925, .93, .93], ...extra, ...visor.encajar({ giro, alza, zoom, w, h }) }); g.drawImage(lienzo, i % n * w, Math.floor(i / n) * h); });
   if (!antes) visor.vaciar(); else if (antes !== m) visor.cargar(antes); dibujar(performance.now()); return c;
 }
 const retratar = m => { try { return visor.ok ? fotografiar(m, [[.6, .22]], {}, 160).toDataURL("image/jpeg", .85) : null; } catch { return null; } };

@@ -15,7 +15,7 @@ function crearAcabado(F) {
      metal, rug(osidad); de la foto se conserva: bajo (cambios suaves de tono: casi siempre luz), claro y oscuro (detalle fino
      más claro o más oscuro que lo de alrededor), relieve (cuánto hunde lo oscuro). En lo que brilla, de lo oscuro solo se guardan las líneas finas; grano: [tipo, tamaño, hondura, variación de rugosidad] */
   const MATERIALES = {
-    pintura:  { metal: 0, rug: .2, bajo: .1, claro: .22, oscuro: .75, relieve: 0, grano: ["liso", 60, 0, .05] },
+    pintura:  { metal: 0, rug: .14, bajo: .1, claro: .22, oscuro: .75, relieve: 0, grano: ["liso", 60, 0, .05] },
     metal:    { metal: 1, rug: .34, bajo: .2, claro: .6, oscuro: .85, relieve: 0, grano: ["liso", 9, .01, .06] },
     cromo:    { metal: 1, rug: .09, bajo: .12, claro: .25, oscuro: .6, relieve: 0, grano: ["liso", 40, 0, .05] },
     goma:     { metal: 0, rug: .86, bajo: .2, claro: .8, oscuro: 1, relieve: 1.6, grano: ["liso", 2.2, .05, .08] },
@@ -395,7 +395,9 @@ function crearAcabado(F) {
   }
 
   const logC = new Float32Array(256); for (let i = 0; i < 256; i++) logC[i] = Math.log(i + 6);
-  const deLog = x => lim(Math.exp(x) - 6, 0, 255);
+  const deLog = x => lim(Math.exp(x) - 6, 0, 255), claridad = c => .3 * c[0] + .59 * c[1] + .11 * c[2];
+  /** Ningún metal limpio es oscuro: si su color lo es, va pintado, y brilla como la pintura. */
+  const pulido = c => suave(70, 135, claridad(c));
 
   /** Media borrosa dentro de una ventana w×h, con pesos. a: canales seguidos (el último, el peso). */
   function borrar(a, w, h, n, r) {
@@ -406,7 +408,23 @@ function crearAcabado(F) {
   /** Cierre en gris: tapa lo oscuro más estrecho que 2r + 1 píxeles. Por filas y columnas, con colas de máximos y mínimos. */
   function cerrar(a, W, H, r) {
     const pasa = (E, n, m, paso, salto, sg) => { const S = new Float32Array(E.length), c = new Int32Array(n + 1); for (let k = 0; k < m; k++) { const o = k * salto; let i0 = 0, i1 = 0; for (let i = 0, j = 0; i < n; i++) { while (j < n && j <= i + r) { const x = E[o + j * paso] * sg; while (i1 > i0 && E[o + c[i1 - 1] * paso] * sg <= x) i1--; c[i1++] = j++; } while (c[i0] < i - r) i0++; S[o + i * paso] = E[o + c[i0] * paso]; } } return S; };
-    let b = pasa(a, W, H, 1, W, 1); b = pasa(b, H, W, W, 1, 1); b = pasa(b, W, H, 1, W, -1); return pasa(b, H, W, W, 1, -1);
+    let b = pasa(a, W, H, 1, W, 1); const maximo = b = pasa(b, H, W, W, 1, 1); b = pasa(b, W, H, 1, W, -1); b = pasa(b, H, W, W, 1, -1); b.maximo = maximo; return b;
+  }
+
+  /**
+   * En algo que brilla, una junta es una línea oscura, fina, larga y con la misma claridad a los dos lados; el borde de un reflejo, no.
+   * Devuelve cuánto se queda de cada línea (0 a 1). S: lo que oscurece cada píxel; claro: diferencia entre un lado y el otro; lejos: lo que se
+   * aparta de su color la pieza alrededor.
+   */
+  function juntas(S, claro, lejos, v, vale) {
+    const { zw: W, zh: H, de: D } = v, N = W * H, K = new Float32Array(N), visto = new Uint8Array(N), e8 = [1, -1, W, -W, W + 1, W - 1, 1 - W, -1 - W];
+    for (let o = 0; o < N; o++) if (S[o] < -.07 && D[o] && vale[D[o] - 1]) K[o] = suave(.5, .2, claro[o]) * suave(.8, .4, lejos[o]) * suave(4, 12, v.borde[o]);
+    for (let s = W + 1; s < N - W - 1; s++) {
+      if (visto[s] || K[s] < .35) continue; const L = [s], d = D[s]; visto[s] = 1; let x0 = W, x1 = 0, y0 = H, y1 = 0;
+      for (let i = 0; i < L.length; i++) { const o = L[i], x = o % W, y = o / W | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x < 2 || y < 2 || x > W - 3 || y > H - 3) continue; for (const e of e8) for (const q of [o + e, o + 2 * e]) if (!visto[q] && D[q] === d && K[q] >= .35) { visto[q] = 1; L.push(q); } }
+      const largo = Math.hypot((x1 - x0) / v.ex, (y1 - y0) / v.ey), ancho = L.length / v.ex / v.ey / Math.max(1, largo), k = suave(45, 95, largo) * suave(4.5, 2.8, ancho); for (const o of L) K[o] *= k;
+    }
+    for (let o = 0; o < N; o++) if (K[o] && !visto[o]) K[o] = 0; return K;
   }
 
   /** Foto de trabajo a la mejor resolución que haya: v.rgb, v.zw × v.zh y v.ex, v.ey píxeles por unidad. */
@@ -448,10 +466,14 @@ function crearAcabado(F) {
     function tonoDe(S, p) {
       const ia = p && !p.pintar && p.color; if (S.length < 12) return ia || null; const M = materialDe(p); let L = S;
       if (ia) { const a = tinte(ia); L = S.filter(c => { const b = tinte(c); return Math.hypot(a[0] - b[0], a[1] - b[1]) < .42; }); if (L.length < S.length * .08 || L.length < 8) return ia; }
-      const lum = c => .3 * c[0] + .59 * c[1] + .11 * c[2]; L.sort((a, b) => lum(a) - lum(b)); const q = M.metal ? .55 : M.rug < .3 ? .52 : .6, a = Math.floor(L.length * (q - .12)), b = Math.max(a + 1, Math.ceil(L.length * (q + .12))), m = [0, 1, 2].map(e => { let s = 0; for (let i = a; i < b; i++) s += logC[L[i][e]]; return s / (b - a); });
+      L.sort((a, b) => claridad(a) - claridad(b)); const q = M.metal ? .55 : M.rug < .3 ? .52 : .6, a = Math.floor(L.length * (q - .12)), b = Math.max(a + 1, Math.ceil(L.length * (q + .12))), m = [0, 1, 2].map(e => { let s = 0; for (let i = a; i < b; i++) s += logC[L[i][e]]; return s / (b - a); });
       if (!ia) return m.map(deLog); const i = ia.map(x => logC[Math.round(x)]), dif = Math.abs((m[0] + m[1] + m[2] - i[0] - i[1] - i[2]) / 3), w = .75 - .5 * suave(.3, 1, dif); return m.map((x, e) => deLog(x * w + i[e] * (1 - w)));
     }
-    const pulir = (t, d) => { const m = quien[d] && quien[d].material; if (!t || modo === "dejar") return t; const l = (t[0] + t[1] + t[2]) / 3; return m === "cromo" ? t.map(x => (l + (x - l) * .5) * .25 + 205 * .75) : t; };
+    /** De lo que se ve en la foto al color del material: un metal pulido se ve más oscuro de lo que es, porque refleja lo que tiene alrededor. */
+    const pulir = (t, d) => {
+      const p = quien[d] || {}, M = materialDe(p); if (modo === "dejar" || p.pintar) return t; const l = (t[0] + t[1] + t[2]) / 3; if (p.material === "cromo") return t.map(x => (l + (x - l) * .5) * .25 + 205 * .75);
+      const k = M.metal ? 1 + (lim(Math.pow(188 / claridad(t), .8), 1, 1.5) - 1) * pulido(t) : 1; return t.map(x => lim(x * k, 0, 245));
+    };
     const medio = [150, 150, 150], base = quien.map(p => p && p.color); let tonos = mide(null).map((t, d) => t || base[d] || medio);
     // color de la pieza de al lado: la foto y el modelo nunca casan al milímetro
     const COS = [1, .7, 0, -.7, -1, -.7, 0, .7];
@@ -476,7 +498,7 @@ function crearAcabado(F) {
       v.aj = A; v.ad = D;
     }
     const confianza = (v, o) => { const x = o % v.zw >> 1, y = (o / v.zw | 0) >> 1; return 1 - v.aj[Math.min(v.ah - 1, y) * v.aw + Math.min(v.aw - 1, x)]; };
-    tonos = mide(confianza).map((t, d) => pulir(t || base[d] || medio, d));
+    tonos = mide(confianza).map((t, d) => t || base[d] || medio); const salen = tonos.map(pulir), Ls = salen.map(t => t.map(x => Math.log(x + 6)));
     // luz: lo que cambia despacio dentro de una pieza lisa. Detalle: lo que cambia deprisa
     const fuerza = modo === "dejar" ? 1 : modo === "suavizar" ? .5 : 0;
     for (const v of vistas) {
@@ -489,21 +511,21 @@ function crearAcabado(F) {
         for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const q = (y + y0) * w + x + x0, i = (y * bw + x) * 4; if (v.ad[q] === d) for (let e = 0; e < 3; e++) B[q * 3 + e] = a[i + 3] > 1e-5 ? a[i + e] / a[i + 3] : t[e]; }
       }
       // luminosidad sin sus líneas oscuras finas (se cierra y se vuelve a abrir): lo ancho y oscuro en algo que brilla es un reflejo
-      const LU = new Float32Array(W * H); for (let o = 0; o < LU.length; o++) LU[o] = .3 * logC[v.rgb[o * 3]] + .59 * logC[v.rgb[o * 3 + 1]] + .11 * logC[v.rgb[o * 3 + 2]]; const CE = cerrar(LU, W, H, Math.max(1, Math.round(1.25 * v.ex)));
-      const S = v.lim = new Uint8ClampedArray(W * H * 4), fino = v.fino = new Int8Array(W * H), G = quien.map((p, d) => { const M = materialDe(p || {}), g = x => x + (1 - x) * fuerza, dib = p && p.dibujo, t = tonos[d], ca = t[0] - (t[1] + t[2]) / 2, cb = .866 * (t[1] - t[2]); return { bajo: g(dib ? Math.max(M.bajo, .55) : M.bajo), claro: g(dib ? Math.max(M.claro, .6) : M.claro), oscuro: g(dib ? 1 : M.oscuro), tinte: g(dib ? 1 : M.rug < .3 ? M.bajo : M.claro * .6), alto: fuerza ? 9 : M.rug < .3 && !dib ? .22 : .8, brilla: M.rug < .3 && !dib && !fuerza, ca, cb, cl: Math.hypot(ca, cb) }; });
+      const LU = new Float32Array(W * H); for (let o = 0; o < LU.length; o++) LU[o] = .3 * logC[v.rgb[o * 3]] + .59 * logC[v.rgb[o * 3 + 1]] + .11 * logC[v.rgb[o * 3 + 2]]; const CE = cerrar(LU, W, H, Math.max(1, Math.round(1.25 * v.ex))), SU = new Float32Array(W * H), LA = new Float32Array(W * H), LE = new Float32Array(W * H), tl = Lt.map(t => .3 * t[0] + .59 * t[1] + .11 * t[2]); for (let o = 0; o < SU.length; o++) if (v.de[o]) { SU[o] = Math.min(0, LU[o] - CE[o]); LA[o] = CE.maximo[o] - CE[o]; LE[o] = Math.abs(CE[o] - tl[v.de[o] - 1]); }
+      const S = v.lim = new Uint8ClampedArray(W * H * 4), fino = v.fino = new Int8Array(W * H), G = quien.map((p, d) => { const M = materialDe(p || {}), g = x => x + (1 - x) * fuerza, dib = p && p.dibujo, t = tonos[d], ca = t[0] - (t[1] + t[2]) / 2, cb = .866 * (t[1] - t[2]); return { bajo: g(dib ? Math.max(M.bajo, .55) : M.bajo), claro: g(dib ? Math.max(M.claro, .6) : M.claro), oscuro: g(dib ? 1 : M.oscuro), tinte: g(dib ? 1 : M.rug < .3 ? M.bajo : M.claro * .6), alto: fuerza ? 9 : M.rug < .3 && !dib ? .22 : .8, brilla: M.rug < .3 && !dib && !fuerza, espejo: M.metal && M.rug < .2 && !dib, ca, cb, cl: Math.hypot(ca, cb) }; }), JU = juntas(SU, LA, LE, v, G.map(g => g.brilla));
       for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o++) {
         const d = v.de[o]; if (!d) continue; let hx = Math.min(w - 1, x >> 1), hy = Math.min(h - 1, y >> 1), q = hy * w + hx; if (v.ad[q] !== d) { for (const e of [1, w, w + 1]) if (v.ad[q + e] === d) { q += e; break; } }
-        const bien = v.ad[q] === d, t = Lt[d - 1], g = G[d - 1], R0 = v.rgb[o * 3], G0 = v.rgb[o * 3 + 1], B0 = v.rgb[o * 3 + 2], r0 = logC[R0], g0 = logC[G0], b0 = logC[B0], b1 = bien ? B[q * 3] : r0, b2 = bien ? B[q * 3 + 1] : g0, b3 = bien ? B[q * 3 + 2] : b0;
+        const bien = v.ad[q] === d, t = Lt[d - 1], ts = Ls[d - 1], g = G[d - 1], R0 = v.rgb[o * 3], G0 = v.rgb[o * 3 + 1], B0 = v.rgb[o * 3 + 2], r0 = logC[R0], g0 = logC[G0], b0 = logC[B0], b1 = bien ? B[q * 3] : r0, b2 = bien ? B[q * 3 + 1] : g0, b3 = bien ? B[q * 3 + 2] : b0;
         const lb = .3 * b1 + .59 * b2 + .11 * b3, l = LU[o] - lb, m = lb - .3 * t[0] - .59 * t[1] - .11 * t[2];
         // un color de otro tono (no más claro ni más oscuro ni más blanco: otro) es pintura de verdad, no luz
-        const pa = R0 - (G0 + B0) / 2, pb = .866 * (G0 - B0), pc = Math.hypot(pa, pb), pr = g.cl > 22 ? suave(28, 65, pc) * suave(.92, .65, (pa * g.ca + pb * g.cb) / (pc * g.cl + 1e-3)) : suave(38, 80, pc), kb = Math.max(g.bajo, pr * .85), kt = Math.max(g.tinte, pr);
-        let fina = l * Math.max(l > 0 ? g.claro : g.oscuro, pr); if (g.brilla && pr < .5) { const surco = Math.min(0, LU[o] - CE[o]); fina = lim(l * .16, -.12, .1) + surco * suave(.12, .45, -surco) * g.oscuro; }
-        const luz = Math.min(g.alto, kb * m + fina), c0 = r0 - t[0] - l - m, c1 = g0 - t[1] - l - m, c2 = b0 - t[2] - l - m; S[o * 4] = deLog(t[0] + luz + kt * c0); S[o * 4 + 1] = deLog(t[1] + luz + kt * c1); S[o * 4 + 2] = deLog(t[2] + luz + kt * c2);
+        const pa = R0 - (G0 + B0) / 2, pb = .866 * (G0 - B0), pc = Math.hypot(pa, pb), pr = g.espejo ? 0 : g.cl > 22 ? suave(28, 65, pc) * suave(.92, .65, (pa * g.ca + pb * g.cb) / (pc * g.cl + 1e-3)) : suave(38, 80, pc), kb = Math.max(g.bajo, pr * .85), kt = Math.max(g.tinte, pr);
+        let fina = l * Math.max(l > 0 ? g.claro : g.oscuro, pr); if (g.brilla && pr < .5) { const surco = SU[o]; fina = lim(l * .1, -.07, .07) + surco * suave(.07, .3, -surco) * g.oscuro * JU[o]; }
+        const luz = Math.min(g.alto, kb * m + fina), c0 = r0 - t[0] - l - m, c1 = g0 - t[1] - l - m, c2 = b0 - t[2] - l - m; S[o * 4] = deLog(ts[0] + luz + kt * c0); S[o * 4 + 1] = deLog(ts[1] + luz + kt * c1); S[o * 4 + 2] = deLog(ts[2] + luz + kt * c2);
         const trozo = Math.min(1, v.borde[o] / 9), co = (bien ? 1 - v.aj[q] : .5) * suave(0, 1, trozo) * suave(.2, -2.2, v.sdw[o]); S[o * 4 + 3] = 255 * co; fino[o] = lim(fina * 90 * co, -127, 127);
       }
       v.rgb = null; v.aj = v.ad = null;
     }
-    return tonos;
+    return salen;
   }
 
   /* ───── 5. Horneado ───── */
@@ -686,8 +708,8 @@ function crearAcabado(F) {
           }
           h = Math.hypot(ox, oy, oz) || 1; ox /= h; oy /= h; oz /= h;
           const s1 = lim(1 - union(wx + vx * 9, wy + vy * 9, wz + vz * 9) / 8, 0, 1), s2 = lim(1 - union(wx + vx * 22, wy + vy * 22, wz + vz * 22) / 20, 0, 1), s3 = lim(1 - union(wx + vx * 46, wy + vy * 46, wz + vz * 46) / 42, 0, 1), ao = 1 - lim(s1 * .3 + s2 * .4 + s3 * .4, 0, .92);
-          let met = mat.metal; const cp = leerCapas(partes[dueno]);
-          if (cp) { let cur = 0; if (cp.some(c => c.tipo === "desgaste")) { const h = 2.2; cur = lim((f(x + tx * h, y + ty * h, z + tz * h) + f(x - tx * h, y - ty * h, z - tz * h) + f(x + bx * h, y + by * h, z + bz * h) + f(x - bx * h, y - by * h, z - bz * h)) / h, 0, 2); } for (const c of cp) if (c.rug !== null && c.rug !== undefined || c.metal !== null && c.metal !== undefined) { const w = tapaCapa(c, x, y, z, cur, 1 - ao); if (c.rug != null) rug += (c.rug - rug) * w; if (c.metal != null) met += (c.metal - met) * w; } }
+          const pd = partes[dueno]; let met = mat.metal && mat.metal * pulido(pd.pintar && pd.color || tonos[M.de[dueno + 1] - 1]); const cp = leerCapas(pd);
+          if (cp) { let cur = 0; if (cp.some(c => c.tipo === "desgaste")) { const h = 2.2; cur = lim((f(x + tx * h, y + ty * h, z + tz * h) + f(x - tx * h, y - ty * h, z - tz * h) + f(x + bx * h, y + by * h, z + bz * h) + f(x - bx * h, y - by * h, z - bz * h)) / h, 0, 2); } for (const c of cp) { const cm = c.metal ?? (mat.metal && c.color ? mat.metal * pulido(c.color) : null); if (c.rug == null && cm === null) continue; const w = tapaCapa(c, x, y, z, cur, 1 - ao); if (c.rug != null) rug += (c.rug - rug) * w; if (cm !== null) met += (cm - met) * w; } }
           const tr = (Math.imul(o, 0x9E3779B1) >>> 24) / 256 - .5; nrm[o] = 127.5 + 127.5 * (ox * tx + oy * ty + oz * tz) + tr; nrm[o + 1] = 127.5 + 127.5 * (ox * bx + oy * by + oz * bz) - tr; nrm[o + 2] = 127.5 + 127.5 * Math.max(.08, ox * nx + oy * ny + oz * nz); nrm[o + 3] = 255;
           mr[o] = 255 * ao; mr[o + 1] = 255 * lim(rug, .04, 1); mr[o + 2] = 255 * met; mr[o + 3] = 255;
         });

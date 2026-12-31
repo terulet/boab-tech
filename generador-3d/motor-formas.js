@@ -376,7 +376,7 @@ function crearFormas() {
         // el eje cuenta como tapa: un perfil que llega a él no se redondea en la punta
         if (p.curvo !== false) perfil = refinar(perfil, hueco && perfil[0][0] > 0 && perfil[perfil.length - 1][0] > 0, 38, 2.5, 2).map(k => [Math.max(0, k[0]), k[1]]);
         const c = v3(p.c, 0), aplasta = lim(num(p.aplasta, 1), .1, 3), ys = perfil.map(k => k[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), ym = (y0 + y1) / 2, R = Math.max(...perfil.map(k => k[0]), 2);
-        const medio = perfil.map(k => [k[0] || -1, k[1] - ym]), mide = contorno([hueco ? medio : [[-1, y0 - ym], ...medio, [-1, y1 - ym]]]);
+        const otro = -Math.min(R, (y1 - y0) / 2 + 2), medio = perfil.map(k => [k[0] || otro, k[1] - ym]), mide = contorno([hueco ? medio : [[otro, y0 - ym], ...medio, [otro, y1 - ym]]]);      // se cierra más allá del eje, para que el centro no cuente como superficie
         return centrada(p, [c[0], ym, c[2]], [R, (y1 - y0) / 2, R * aplasta], (x, y, z) => mide(Math.hypot(x, z / aplasta), y), er => {
           const N = lados(R * Math.max(1, aplasta), er, 8), Q = aclarar(perfil.map(k => [k[0], k[1] - ym, 0, 0]), er * .5);
           return piel(Q.map(k => k[0] > .02 ? circulo(N, (a, b) => [a * k[0], k[1], b * k[0] * aplasta]) : [[0, k[1], 0]]), hueco);
