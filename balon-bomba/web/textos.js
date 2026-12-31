@@ -66,7 +66,7 @@ e_armas: Usa {n} armas|Fes servir {n} armes|Use {n} weapons|Utilise {n} armes|Se
 e_espalda: Dale {n} veces por la espalda|Toca'l {n} cops per l'esquena|Hit it from behind {n} times|Touche-le {n} fois dans le dos|Triff ihn {n}-mal von hinten|Colpiscilo {n} volte alle spalle|Acerte-o {n} vezes pelas costas
 canonazo: ¡Cañonazo!|Canonada!|Power shot!|Coup de canon !|Kanonenschuss!|Cannonata!|Canhonaço!
 pleno: ¡Pleno!|Ple!|Direct hit!|En plein dedans !|Volltreffer!|Centro!|Na mosca!
-embestida: ¡Embestida!|Envestida!|Wrecked!|Percuté !|Gerammt!|Travolto!|Atropelo!
+embestida: ¡Embestida!|Envestida!|Rammed!|Percuté !|Gerammt!|Che botta!|Batida!
 salvada: ¡Salvada!|Salvada!|Clutch save!|Sauvetage !|Gerettet!|Salvata!|Salvou!
 espalda: ¡Por la espalda!|Per l'esquena!|From behind!|Dans le dos !|Von hinten!|Alle spalle!|Pelas costas!
 mareado: ¡Está mareado!|Està marejat!|It's dizzy!|Il est sonné !|Er ist benommen!|È stordito!|Está tonto!
@@ -96,7 +96,7 @@ p_dos2: Uno a cada lado de la pantalla|Un a cada costat de la pantalla|One on ea
 p_reta: Retar a un amigo|Reptar un amic|Challenge a friend|Défier un ami|Freund herausfordern|Sfida un amico|Desafiar um amigo
 p_reta2: Juega 60 segundos y mándale tu marca|Juga 60 segons i envia-li la teva marca|Play 60 seconds and send your score|Joue 60 secondes et envoie ton score|Spiel 60 Sekunden und schick dein Ergebnis|Gioca 60 secondi e manda il punteggio|Jogue 60 segundos e mande sua marca
 p_codigo: Tengo un código|Tinc un codi|I have a code|J'ai un code|Ich habe einen Code|Ho un codice|Tenho um código
-p_codigo2: Juega contra el fantasma de tu amigo|Juga contra el fantasma del teu amic|Race your friend's ghost|Joue contre le fantôme de ton ami|Spiel gegen den Geist deines Freundes|Gioca contro il fantasma dell'amico|Jogue contra o fantasma do seu amigo
+p_codigo2: Pégalo y juega su misma partida|Enganxa'l i juga la mateixa partida|Paste it and play the same match|Colle-le et joue le même match|Einfügen und dasselbe Spiel spielen|Incollalo e gioca la stessa partita|Cole e jogue a mesma partida
 p_pega: Pega aquí el código|Enganxa aquí el codi|Paste the code here|Colle le code ici|Code hier einfügen|Incolla qui il codice|Cole o código aqui
 p_mal: Ese código no vale. Cópialo entero.|Aquest codi no val. Copia'l sencer.|That code doesn't work. Copy all of it.|Ce code ne marche pas. Copie-le en entier.|Der Code passt nicht. Kopiere ihn ganz.|Codice non valido. Copialo tutto.|Esse código não serve. Copie inteiro.
 p_manda: Mandar el reto|Enviar el repte|Send challenge|Envoyer le défi|Herausfordern|Manda la sfida|Enviar o desafio
@@ -185,6 +185,33 @@ d_local: Mete la bomba en la puerta del otro|Fica la bomba a la porta de l'altre
 d_caza2: Sin puertas: revienta el otro coche 3 veces|Sense portes: rebenta l'altre cotxe 3 cops|No gates: wreck the other car 3 times|Sans portes : détruis l'autre voiture 3 fois|Ohne Tore: Schrotte das andere Auto dreimal|Senza porte: distruggi l'altra auto 3 volte|Sem portões: destrua o outro carro 3 vezes
 sig_ronda: Siguiente ronda|Següent ronda|Next round|Manche suivante|Nächste Runde|Prossimo round|Próxima rodada
 cambiar: Cambiar|Canviar|Change|Changer|Ändern|Cambia|Mudar
+e_limite_1: Mete {n} con menos de 3 segundos en la mecha|Fica'n {n} amb menys de 3 segons de metxa|Score {n} bomb with under 3 seconds left|Marque {n} bombe à moins de 3 secondes|Triff einmal unter 3 Sekunden|Segna {n} bomba con meno di 3 secondi|Marque {n} bomba com menos de 3 segundos
+mas_premios: Y {n} premios más|I {n} premis més|And {n} more rewards|Et {n} autres primes|Und {n} weitere Prämien|E altri {n} premi|E mais {n} prêmios
+metas_sem: Metas de la semana|Fites de la setmana|This week's goals|Objectifs de la semaine|Wochenziele|Obiettivi della settimana|Metas da semana
+metas_todas: Las tres metas|Les tres fites|All three goals|Les trois objectifs|Alle drei Ziele|Tutti e tre gli obiettivi|As três metas
+pr_div: Sube a la división {n}|Puja a la divisió {n}|Reach division {n}|Atteins la division {n}|Erreiche Division {n}|Arriva in divisione {n}|Chegue à divisão {n}
+pr_divs: Cada división trae un premio|Cada divisió porta un premi|Every division has a prize|Chaque division a son prix|Jede Division bringt einen Preis|Ogni divisione ha un premio|Cada divisão traz um prêmio
+pide_jefe: Gana a {n}|Guanya a {n}|Beat {n}|Bats {n}|Besiege {n}|Batti {n}|Vença {n}
+abre_copa: ¡Abiertos: Copa semanal y Sin fin!|Oberts: Copa setmanal i Sense fi!|Unlocked: Weekly Cup and Endless!|Débloqués : Coupe et Sans fin !|Frei: Wochenpokal und Endlos!|Sbloccati: Coppa e Senza fine!|Liberados: Copa semanal e Sem fim!
+mot_dem: Te faltaron {n} de daño.|T'han faltat {n} de dany.|You were {n} damage short.|Il te manquait {n} de dégâts.|Dir fehlten {n} Schaden.|Ti mancavano {n} danni.|Faltaram {n} de dano.
+mot_pat: Te quedaste con la bomba: pásala antes de que corra la mecha.|T'has quedat la bomba: passa-la abans que s'acabi la metxa.|You were left holding the bomb: pass it on sooner.|Tu as gardé la bombe : passe-la plus tôt.|Du hattest die Bombe: Gib sie früher weiter.|Ti è rimasta la bomba: passala prima.|Você ficou com a bomba: passe antes.
+mot_caza: Te faltaron {n} coches.|T'han faltat {n} cotxes.|You were {n} cars short.|Il te manquait {n} voitures.|Dir fehlten {n} Autos.|Ti mancavano {n} auto.|Faltaram {n} carros.
+mot_caza_1: Te faltó {n} coche.|T'ha faltat {n} cotxe.|You were {n} car short.|Il te manquait {n} voiture.|Dir fehlte {n} Auto.|Ti mancava {n} auto.|Faltou {n} carro.
+mot_ko: Te destrozaron {n} veces.|T'han destrossat {n} vegades.|You were destroyed {n} times.|Tu as été détruit {n} fois.|Du wurdest {n}-mal zerstört.|Ti hanno distrutto {n} volte.|Destruíram você {n} vezes.
+mot_ko_1: Te destrozaron {n} vez.|T'han destrossat {n} vegada.|You were destroyed once.|Tu as été détruit {n} fois.|Du wurdest einmal zerstört.|Ti hanno distrutto {n} volta.|Destruíram você {n} vez.
+mot_prop: Metiste {n} bombas en tu puerta: rodéala antes de empujar.|Has ficat {n} bombes a la teva porta: envolta-la abans d'empènyer.|You pushed {n} bombs into your own gate: go around first.|Tu as mis {n} bombes dans ta porte : contourne d'abord.|{n} Bomben gingen ins eigene Tor: Fahr erst herum.|Hai messo {n} bombe nella tua porta: girale intorno.|Você pôs {n} bombas no seu portão: dê a volta antes.
+mot_prop_1: Metiste {n} bomba en tu puerta: rodéala antes de empujar.|Has ficat {n} bomba a la teva porta: envolta-la abans d'empènyer.|You pushed a bomb into your own gate: go around first.|Tu as mis une bombe dans ta porte : contourne d'abord.|Eine Bombe ging ins eigene Tor: Fahr erst herum.|Hai messo una bomba nella tua porta: girale intorno.|Você pôs {n} bomba no seu portão: dê a volta antes.
+mot_mecha: {n} bombas explotaron en tu lado: sácalas antes del 3.|{n} bombes han explotat al teu costat: treu-les abans del 3.|{n} bombs blew up on your side: clear them before 3.|{n} bombes ont explosé chez toi : dégage-les avant 3.|{n} Bomben explodierten bei dir: Räum sie vor der 3 weg.|{n} bombe sono esplose da te: via prima del 3.|{n} bombas explodiram do seu lado: tire antes do 3.
+mot_mecha_1: Una bomba explotó en tu lado: sácala antes del 3.|Una bomba ha explotat al teu costat: treu-la abans del 3.|A bomb blew up on your side: clear it before 3.|Une bombe a explosé chez toi : dégage-la avant 3.|Eine Bombe explodierte bei dir: Räum sie vor der 3 weg.|Una bomba è esplosa da te: via prima del 3.|Uma bomba explodiu do seu lado: tire antes do 3.
+mot_gol: Te metieron {n} bombas: vuelve a defender a tiempo.|T'han ficat {n} bombes: torna a defensar a temps.|They scored {n} bombs: get back to defend in time.|Ils ont marqué {n} bombes : reviens défendre à temps.|{n} Bomben kassiert: Geh rechtzeitig zurück.|Hai subito {n} bombe: torna a difendere in tempo.|Você levou {n} bombas: volte a defender a tempo.
+mot_gol_1: Te metieron una bomba: vuelve a defender a tiempo.|T'han ficat una bomba: torna a defensar a temps.|They scored a bomb: get back to defend in time.|Ils ont marqué une bombe : reviens défendre à temps.|Eine Bombe kassiert: Geh rechtzeitig zurück.|Hai subito una bomba: torna a difendere in tempo.|Você levou uma bomba: volte a defender a tempo.
+mot_queda: Al rival le quedaba un {n} %.|Al rival li quedava un {n} %.|Your rival had {n}% left.|Il restait {n} % au rival.|Dem Gegner blieben {n} %.|Al rivale restava il {n} %.|Restavam {n} % ao rival.
+mot_super: Y tenías el súper listo.|I tenies el súper a punt.|And your super was ready.|Et ton super était prêt.|Und dein Super war bereit.|E avevi il super pronto.|E o seu súper estava pronto.
+comparte: Compartir la jugada|Compartir la jugada|Share this play|Partager l'action|Aktion teilen|Condividi l'azione|Compartilhar a jogada
+p_reta3: Elige prueba y estadio. Tu amigo jugará lo mismo, con las mismas bombas.|Tria prova i estadi. El teu amic jugarà el mateix, amb les mateixes bombes.|Pick a mode and an arena. Your friend plays the same match with the same bombs.|Choisis un mode et un stade. Ton ami jouera le même match, avec les mêmes bombes.|Wähle Modus und Arena. Dein Freund spielt dasselbe mit denselben Bomben.|Scegli prova e stadio. Il tuo amico giocherà la stessa partita, con le stesse bombe.|Escolha prova e estádio. Seu amigo jogará o mesmo, com as mesmas bombas.
+p_llega: ¡Te han retado!|T'han reptat!|You've been challenged!|On te défie !|Dein Duell wartet!|Ti hanno sfidato!|Você foi desafiado!
+p_acepta: Aceptar el reto|Acceptar el repte|Accept|Accepter le défi|Annehmen|Accetta la sfida|Aceitar o desafio
+p_texto2: Te reto en Balón Bomba: {n} puntos en {m}, 60 segundos. ¿Los superas?|Et repto a Balón Bomba: {n} punts a {m}, 60 segons. Els superes?|I challenge you in Balón Bomba: {n} points in {m}, 60 seconds. Can you beat it?|Je te défie à Balón Bomba : {n} points en {m}, 60 secondes. Tu fais mieux ?|Ich fordere dich in Balón Bomba heraus: {n} Punkte in {m}, 60 Sekunden. Schaffst du mehr?|Ti sfido a Balón Bomba: {n} punti in {m}, 60 secondi. Ce la fai?|Eu desafio você no Balón Bomba: {n} pontos em {m}, 60 segundos. Você supera?
 anterior: Anterior|Anterior|Previous|Précédent|Zurück|Precedente|Anterior
 fallo: No se ha podido abrir|No s'ha pogut obrir|Could not open|Ouverture impossible|Start fehlgeschlagen|Impossibile aprire|Não foi possível abrir
 otra_vez: Probar otra vez|Torna-ho a provar|Try again|Réessayer|Nochmal versuchen|Riprova|Tentar de novo
@@ -214,7 +241,7 @@ nivel: Rival|Rival|Rival|Rival|Gegner|Rivale|Rival
 facil: Tranquilo|Tranquil|Easy|Facile|Leicht|Facile|Fácil
 normal: Normal|Normal|Normal|Normal|Normal|Normale|Normal
 dificil: Bestia|Bèstia|Beast|Bête|Bestie|Bestia|Fera
-ronda: Ronda {n}|Ronda {n}|Round {n}|Manche {n}|Runde {n}|Turno {n}|Rodada {n}
+ronda: Ronda {n}|Ronda {n}|Round {n}|Manche {n}|Runde {n}|Round {n}|Rodada {n}
 mejora: Elige una mejora|Tria una millora|Pick an upgrade|Choisis une amélioration|Wähle ein Upgrade|Scegli un potenziamento|Escolha uma melhoria
 u_punta: Más velocidad|Més velocitat|More speed|Plus de vitesse|Mehr Tempo|Più velocità|Mais velocidade
 u_giro: Más giro|Més gir|Better handling|Meilleure maniabilité|Bessere Lenkung|Più manovra|Mais curva
@@ -239,7 +266,7 @@ l_primera: Gana tu primer partido|Guanya el teu primer partit|Win your first mat
 l_canon: Da 25 cañonazos|Fes 25 canonades|Land 25 power shots|Fais 25 coups de canon|Schaffe 25 Kanonenschüsse|Fai 25 cannonate|Dê 25 canhonaços
 l_canon2: Da 150 cañonazos|Fes 150 canonades|Land 150 power shots|Fais 150 coups de canon|Schaffe 150 Kanonenschüsse|Fai 150 cannonate|Dê 150 canhonaços
 l_plenos: Mete 50 bombas en la puerta|Fica 50 bombes a la porta|Score 50 gate hits|Mets 50 bombes dans la porte|50 Bomben ins Tor|Metti 50 bombe in porta|Acerte 50 bombas no portão
-l_embes: Embiste a 40 rivales|Envesteix 40 rivals|Wreck 40 rivals|Percute 40 rivaux|Ramme 40 Gegner|Travolgi 40 rivali|Atropele 40 rivais
+l_embes: Embiste a 40 rivales|Envesteix 40 rivals|Ram 40 rivals|Percute 40 rivaux|Ramme 40 Gegner|Travolgi 40 rivali|Atropele 40 rivais
 l_salva: Haz 10 salvadas|Fes 10 salvades|Make 10 clutch saves|Fais 10 sauvetages|Schaffe 10 Rettungen|Fai 10 salvate|Faça 10 defesas
 l_jefes: Vence a los cinco jefes|Venç els cinc caps|Beat all five bosses|Bats les cinq boss|Besiege alle fünf Bosse|Batti i cinque boss|Vença os cinco chefes
 l_estr: Consigue 45 estrellas|Aconsegueix 45 estrelles|Earn 45 stars|Obtiens 45 étoiles|Sammle 45 Sterne|Ottieni 45 stelle|Consiga 45 estrelas

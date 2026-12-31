@@ -72,19 +72,20 @@ export function escena(ren) {
   }, sigue(x, z) { sol.target.position.set(x, 0, z); sol.position.copy(U.sol.value).multiplyScalar(80).add(sol.target.position); } };
 }
 
-// ---- partículas: una sola malla; la posición se calcula en la tarjeta. Tipos: 0 humo, 1 fuego, 2 chispa, 3 onda en el suelo, 4 brillo, 5 polvo claro
+// ---- partículas: una sola malla; la posición se calcula en la tarjeta. Tipos: 0 humo, 1 fuego, 2 chispa, 3 onda en el suelo, 4 brillo, 5 polvo claro, 6 cinta (a1 = medio tramo, no se mueve; freno = cuánto se alarga para unirse)
 export class Particulas {
   constructor(esc, n = 900) {
     this.n = n; this.i = 0; const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.D = [0, 1, 2, 3].map(i => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4).fill(i ? 0 : -1e6), 4); a.setUsage(T.DynamicDrawUsage); g.setAttribute('a' + i, a); return a; }); g.instanceCount = n;
     const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uT: U.t, uF: U.nie, uA: U.amb, uSc: U.solc, kf: U.kf },
       vertexShader: `uniform float uT;attribute vec4 a0,a1,a2,a3;varying vec2 u;varying float k,l,sd;varying vec3 co;
       void main(){float ag=uT-a0.w;l=ag/a1.w;k=a2.z;u=position.xy;sd=fract(a0.x*7.3+a0.z*3.1+a1.x);co=a3.rgb;if(ag<0.||l>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+      if(k>5.5){vec4 mv=viewMatrix*vec4(a0.xyz,1.);vec3 vv=mat3(viewMatrix)*a1.xyz;float ln=max(length(vv.xy),.01),s=mix(a2.x,a2.y,l);vec2 dv=vv.xy/ln;mv.xyz+=vv*position.y*(1.+a2.w*s/ln);mv.xy+=vec2(dv.y,-dv.x)*position.x*s;gl_Position=projectionMatrix*mv;return;}
       float dr=a2.w;vec3 p=a0.xyz+a1.xyz*(1.-exp(-dr*ag))/dr;p.y-=.5*a3.w*ag*ag;p.y=max(p.y,.12);float s=mix(a2.x,a2.y,1.-pow(1.-l,2.5));
       if(k>2.5&&k<3.5){vec4 w=viewMatrix*vec4(p+vec3(position.x*s,.08,position.y*s),1.);w.z+=.3;gl_Position=projectionMatrix*w;return;}
       vec4 mv=viewMatrix*vec4(p,1.);if(k>1.5&&k<2.5){vec3 vv=mat3(viewMatrix)*(a1.xyz*exp(-dr*ag)-vec3(0.,a3.w*ag,0.));vec2 dv=vv.xy/max(length(vv.xy),.01);float el=1.+min(length(vv.xy)*.12,6.);s=a2.x*(1.-l*.8);mv.xy+=dv*position.y*s*el+vec2(dv.y,-dv.x)*position.x*s;}
       else{float an=sd*6.28+ag*(sd-.5)*1.6;mv.xy+=mat2(cos(an),sin(an),-sin(an),cos(an))*position.xy*s;mv.z+=s*.4;co*=1.;if(k<.5||k>4.5)l=max(l,1.-smoothstep(5.,17.,-mv.z));}gl_Position=projectionMatrix*mv;}`,
       fragmentShader: `varying vec2 u;varying float k,l,sd;varying vec3 co;uniform vec3 uF,uA,uSc;uniform float kf;${RUIDO}
-      void main(){float d=length(u);if(d>1.)discard;if(k>1.5&&k<2.5){float a=(1.-d)*(1.-l);gl_FragColor=vec4(co*a*a*2.,0.);return;}
+      void main(){if(k>5.5){float a=pow(1.-abs(u.x),1.7)*smoothstep(1.,.45,abs(u.y))*pow(1.-l,1.4);gl_FragColor=vec4((co+vec3(2.2)*a*a*a)*a,0.);return;}float d=length(u);if(d>1.)discard;if(k>1.5&&k<2.5){float a=(1.-d)*(1.-l);gl_FragColor=vec4(co*a*a*2.,0.);return;}
       if(k>2.5&&k<3.5){float a=smoothstep(.72,.96,d)*smoothstep(1.,.97,d)*(1.-l)*(1.-l);gl_FragColor=vec4(co*a,a*.1);return;}
       if(k>3.5&&k<4.5){float a=pow(1.-d,2.2)*(1.-l);gl_FragColor=vec4(co*a,0.);return;}
       float n=n3(vec3(u*2.4+sd*40.,sd*9.+l*1.8))*.65+n3(vec3(u*6.+sd*17.,l*3.))*.35;float a=smoothstep(1.,k>.5&&k<1.5?.62:.25,d+n*(k>.5&&k<1.5?1.05:.75)-.25+l*.35);float li=.55+.45*u.y+.25*(n-.5);
@@ -137,7 +138,7 @@ export class Post {
     this.u = { t: { value: null }, b1: { value: null }, b2: { value: null }, gr: U.gr, vel: { value: 0 }, fl: { value: new T.Vector4(1, 1, 1, 0) }, uT: U.t, gris: { value: 0 } };
     this.fin = M(this.u, `uniform sampler2D t,b1,b2;uniform vec4 gr,fl;uniform float vel,uT,gris;
     vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-    void main(){vec2 d=v-.5;float a=.0016+vel*.055*dot(d,d);vec3 c=vec3(0.);for(int i=0;i<5;i++){float f=float(i)/4.;vec3 w=max(vec3(1.-abs(f-.15)*1.1,1.-abs(f-.5)*1.3,1.-abs(f-.85)*1.1),0.);c+=texture2D(t,v-d*a*f).rgb*w;}c/=vec3(3.25,3.05,3.25);
+    void main(){vec2 d=v-.5;float a=.0014+vel*.034*dot(d,d);vec3 c=vec3(0.);for(int i=0;i<5;i++){float f=float(i)/4.;vec3 w=max(vec3(1.-abs(f-.15)*1.1,1.-abs(f-.5)*1.3,1.-abs(f-.85)*1.1),0.);c+=texture2D(t,v-d*a*f).rgb*w;}c/=vec3(3.25,3.05,3.25);
     c+=(texture2D(b1,v).rgb+texture2D(b2,v).rgb*1.1)*gr.x*.62;c*=1.-dot(d,d)*.62;c=aces(c*.82*gr.y);float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,gr.z*(1.-gris*.85));c=mix(c,c*vec3(.94,1.,1.07),gr.w*.6);c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),.32);c=mix(c,fl.rgb,fl.a);c=mix(c*12.92,1.055*pow(max(c,vec3(1e-4)),vec3(1./2.4))-.055,step(vec3(.0031308),c));gl_FragColor=vec4(c,1.);}`);
   }
   talla(w, h) { w = Math.max(8, w | 0); h = Math.max(8, h | 0); this.main.setSize(w, h); const a = w >> 2, b = h >> 2; this.b[0].setSize(a, b); this.b[1].setSize(a, b); this.b[2].setSize(a >> 2 || 1, b >> 2 || 1); this.b[3].setSize(a >> 2 || 1, b >> 2 || 1); }

@@ -67,8 +67,8 @@ function pasoSuper(s, a) {
 }
 
 function dana(s, lado, d, x, z, causa) {
-  const b = s.bases[lado]; if (b.vida <= 0) return; if (!lado && s.o.mimo) d *= 1 - .35 * s.o.mimo; b.vida = Math.max(0, b.vida - d); s.ev.push({ t: 'dano', lado, d, vida: b.vida, x, z, causa });
-  if (lado === 1) { suma(s, d * 10); s.est.danoMin += d; }
+  const b = s.bases[lado]; if (b.vida <= 0) return; if (s.fD && (causa === 'puerta' || causa === 'mecha')) d *= s.fD; if (!lado && s.o.mimo) d *= 1 - .35 * s.o.mimo; const real = Math.min(d, b.vida); b.vida = Math.max(0, b.vida - d); s.ev.push({ t: 'dano', lado, d, vida: b.vida, x, z, causa });
+  if (lado === 1) { suma(s, real * 10); s.est.danoMin += s.modo === 'demolicion' ? d : real; }
   const f = b.vida / b.max, r = f <= 0 ? 3 : f < .34 ? 2 : f < .67 ? 1 : 0; if (r > b.roto && s.modo !== 'jefe') { for (let i = b.roto; i < r && i < 2; i++) rompe(s, lado, i); b.roto = r; s.ev.push({ t: 'rompe', lado, r }); }
 }
 function rompe(s, lado, i) {   // el campo cambia: escombro que hace de rampa y luego fuego
@@ -211,7 +211,7 @@ const acaba = (s, g) => { if (s.fin !== null) return; s.fin = g; s.ev.push({ t: 
 // ---- modos de juego
 const saque = (s, t = 1.5) => pon(s, t, () => { const xxl = s.reloj < 18 && s.modo !== 'demolicion' ? 1 : 0; if (xxl && !s.xx) { s.xx = 1; s.ev.push({ t: 'xxl' }); } const n = s.bombas.length; bomba(s, n ? (s.rnd() - .5) * 20 : 0, 0, (xxl ? 9.5 : 10) + s.rnd() * 2, { xxl }); });
 const duelo = {
-  crea(s, o) { const L2 = o.eqs || [[{ humano: 1, coche: o.coche }], [{ coche: o.rival ?? 0, nivel: o.nivel }]]; L2.forEach((e, q) => e.forEach((c, i) => auto(s, q, e.length > 1 ? (i ? 7 : -7) : 0, (q ? -1 : 1) * (20 + i * 3), c))); if (o.vidas) o.vidas.forEach((v, i) => s.bases[i].vida = s.bases[i].max = v); bomba(s, 0, 0, 12, { y: 2.3 }); if (s.E.bombas > 1) bomba(s, s.rnd() < .5 ? -9 : 9, 0, 15, { y: 2.3 }); },
+  crea(s, o) { const L2 = o.eqs || [[{ humano: 1, coche: o.coche }], [{ coche: o.rival ?? 0, nivel: o.nivel }]]; L2.forEach((e, q) => e.forEach((c, i) => auto(s, q, e.length > 1 ? (i ? 7 : -7) : 0, (q ? -1 : 1) * (20 + i * 3), c))); if (o.vidas) o.vidas.forEach((v, i) => s.bases[i].vida = s.bases[i].max = v); { const li = !(o.estadio || o.pes) || o.dos; bomba(s, 0, 0, 12, li ? { y: 2.3 } : { y: 2.3, vy: 7, vx: (s.rnd() < .5 ? -1 : 1) * (6 + s.rnd() * 5) }); } /* lejos del primer estadio el saque sale desviado: ir recto no basta */ s.fD = (s.reg.has('xxl') ? .72 : 1) * (s.reg.has('corta') ? .85 : 1) * (s.E.bombas > 1 ? .74 : 1); /* con bombas gigantes, mechas cortas o dos bombas hacen falta los mismos goles: gana quien juega mejor, no quien tiene suerte */ if (s.E.bombas > 1) bomba(s, s.rnd() < .5 ? -9 : 9, 0, 15, { y: 2.3 }); },
   tras(s, b, c) { saque(s, c === 'puerta' ? 1.9 : 1.5); },
   paso(s) { const [a, b] = s.bases; if (a.vida <= 0) return acaba(s, 1); if (b.vida <= 0) return acaba(s, 0); if (s.reloj <= 0) { const p = a.vida / a.max, q = b.vida / b.max; if (Math.abs(p - q) > .004) return acaba(s, p > q ? 0 : 1); if (!s.oro) { s.oro = 1; s.ev.push({ t: 'oro' }); } s.reloj = 0; if (s.t > 150) acaba(s, (s.bombas[0]?.z ?? 1) < 0 ? 0 : 1); } },
 };
@@ -227,7 +227,7 @@ export const MODOS = {
   },
   local: { ...duelo, crea(s, o) { gol0(s, { ...o, eqs: [[{ humano: 1, coche: o.coche }], [{ humano: 1, coche: o.rival ?? 0 }]] }); } },
   demolicion: {   // sin rival: tira la fortaleza a bombazos; un muro móvil tapa parte de la puerta
-    crea(s, o) { auto(s, 0, 0, 14, { humano: 1, coche: o.coche }); s.reloj = o.tiempo ?? 60; s.bases[0].cerrada = 1; s.meta = o.meta || 170; s.bases[1].vida = s.bases[1].max = Math.max(s.meta, 400); s.dGol = 26; const v = .75 + (o.nivel || 0) * .8; for (const d of [-1, 1]) s.obst.push({ x: d * 1.5, x0: d * 1.5, z: -L + 5, r: 1.7, amp: 6, vel: v, vx: 0, guarda: 1 }); bomba(s, 0, 2, 9, { y: 2.3 }); },
+    crea(s, o) { auto(s, 0, 0, 14, { humano: 1, coche: o.coche }); s.reloj = o.tiempo ?? 75; s.bases[0].cerrada = 1; s.meta = o.meta || 170; s.bases[1].vida = s.bases[1].max = Math.max(s.meta, 400); s.dGol = 24; const v = .75 + (o.nivel || 0) * .8; for (const d of [-1, 1]) s.obst.push({ x: d * 1.5, x0: d * 1.5, z: -L + 5, r: 1.7, amp: 6, vel: v, vx: 0, guarda: 1 }); bomba(s, 0, 2, 9, { y: 2.3 }); },
     tras(s) { pon(s, .7, () => bomba(s, (s.rnd() - .5) * 18, 3 + s.rnd() * 9, 9)); },
     paso(s) { if (s.est.danoMin >= s.meta && !s.logro) { s.logro = 1; s.ev.push({ t: 'meta' }); if (!s.o.libre) { s.sobra = Math.max(0, s.reloj); suma(s, s.sobra * 12); s.bases[1].vida = 0; s.ev.push({ t: 'derrumbe' }); return acaba(s, 0); } } if (s.reloj <= 0) acaba(s, s.est.danoMin >= s.meta ? 0 : 1); },
   },

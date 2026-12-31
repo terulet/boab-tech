@@ -1,6 +1,6 @@
 // Nadie se salta la derrota ni cobra dos veces: copa, sin fin, interrupciones al terminar y cambios de fecha:  node pruebas/trampas.mjs
 import { abre } from './juega.mjs'; const j = await abre('web', { movil: 'iPhone 14' }), p = j.p; p.setDefaultTimeout(90000); let mal = 0; const ok = (n, v, x = '') => { if (!v) mal++; console.log(v ? 'bien' : 'MAL', n, x); };
-await p.evaluate(() => { __g.D.guia = 1; __g.D.vMec = 9; });
+await p.evaluate(() => { __g.D.guia = 1; __g.D.vMec = 9; __g.D.liga[5] = 1; });
 const co = await p.evaluate(async () => { const D = __g.D, L = []; __g.ir('copa'); D.copa.p = 4; D.copa.v = 3; for (let i = 0; i < 4; i++) { await __g.ir('copaj'); for (let k = 0; k < 20; k++) __g.tick(1 / 60); L.push([D.copa.p, D.copa.v, __g.state]); __g.pausa(); await __g.ir('inicio'); L.push([D.copa.p, D.copa.v]); } return L; });
 ok('la copa cae a la prueba 1 al tercer abandono', co[5][0] === 0 && co[5][1] === 3 && co.every(q => q[1] >= 0), JSON.stringify(co));
 const av = await p.evaluate(async () => { const D = __g.D; D.copa.p = 3; D.copa.v = 0; await __g.ir('inicio'); await __g.ir('copa'); return [D.copa.p, D.copa.v, !!document.querySelector('p.ojo')]; }); ok('y lo dice en pantalla', av[2] && av[0] === 0, JSON.stringify(av));
