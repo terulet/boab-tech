@@ -384,7 +384,7 @@ function crearAcabado(F) {
 
   /** Etiqueta de color de cada pieza: las copias y lo fundido del mismo color y material comparten una. */
   function manchas(partes, C) {
-    const raiz = new Map(), busca = d => { while (raiz.has(d) && raiz.get(d) !== d) d = raiz.get(d); return d; }, cerca = (a, b) => a.material === b.material && (!a.color || !b.color || Math.hypot(a.color[0] - b.color[0], a.color[1] - b.color[1], a.color[2] - b.color[2]) < 45);
+    const raiz = new Map(), busca = d => { while (raiz.has(d) && raiz.get(d) !== d) d = raiz.get(d); return d; }, cerca = (a, b) => a.material === b.material && a.pintar === b.pintar && (!a.color || !b.color || Math.hypot(a.color[0] - b.color[0], a.color[1] - b.color[1], a.color[2] - b.color[2]) < 45);
     const manda = partes.map((_, i) => i);
     for (const c of C.lista) if (c.sola < 0) {
       const primera = c.ids.find(i => !partes[i].resta); for (const i of c.ids) if (partes[i].resta && !partes[i].color) manda[i] = primera;      // la pared de un hueco sin color propio es como la pieza
@@ -440,13 +440,13 @@ function crearAcabado(F) {
       const M = Array.from({ length: nd }, () => []);
       for (const v of vistas) { const n = new Float64Array(nd + 1); for (let o = 0; o < v.de.length; o++) if (v.borde[o] > 7 && v.sdw[o] < -2.5) n[v.de[o]]++; const s = Array.from(n, x => Math.max(1, Math.round(x / 2500))), c = new Uint32Array(nd + 1); for (let o = 0; o < v.de.length; o++) { const d = v.de[o]; if (!d || v.borde[o] < 8 || v.sdw[o] > -2.5 || (conf && conf(v, o) < .5)) continue; if (c[d]++ % s[d]) continue; M[d - 1].push([v.rgb[o * 3], v.rgb[o * 3 + 1], v.rgb[o * 3 + 2]]); } }
       // piezas con el mismo color y material en el plano: la misma pintura, aunque unas estén a la sombra
-      const clave = quien.map(p => p.color ? p.material + p.color : null), juntas = new Map(); clave.forEach((k, d) => { if (k) juntas.set(k, (juntas.get(k) || []).concat(M[d])); });
+      const clave = quien.map(p => p.color && !p.pintar ? p.material + p.color : null), juntas = new Map(); clave.forEach((k, d) => { if (k) juntas.set(k, (juntas.get(k) || []).concat(M[d])); });
       const comun = new Map([...juntas].map(([k, S]) => [k, tonoDe(S, quien[clave.indexOf(k)])]));
       return M.map((S, d) => { const a = tonoDe(S, quien[d]), b = comun.get(clave[d]); return !a || !b ? a || b : quien[d].dibujo ? a : a.map((x, e) => deLog(Math.log(x + 6) * .3 + Math.log(b[e] + 6) * .7)); });
     };
     const tinte = c => { const s = c[0] + c[1] + c[2] + 40; return [(c[0] - c[1]) / s * 3, (c[1] - c[2]) / s * 3]; };
     function tonoDe(S, p) {
-      const ia = p && p.color; if (S.length < 12) return ia || null; const M = materialDe(p); let L = S;
+      const ia = p && !p.pintar && p.color; if (S.length < 12) return ia || null; const M = materialDe(p); let L = S;
       if (ia) { const a = tinte(ia); L = S.filter(c => { const b = tinte(c); return Math.hypot(a[0] - b[0], a[1] - b[1]) < .42; }); if (L.length < S.length * .08 || L.length < 8) return ia; }
       const lum = c => .3 * c[0] + .59 * c[1] + .11 * c[2]; L.sort((a, b) => lum(a) - lum(b)); const q = M.metal ? .55 : M.rug < .3 ? .52 : .6, a = Math.floor(L.length * (q - .12)), b = Math.max(a + 1, Math.ceil(L.length * (q + .12))), m = [0, 1, 2].map(e => { let s = 0; for (let i = a; i < b; i++) s += logC[L[i][e]]; return s / (b - a); });
       if (!ia) return m.map(deLog); const i = ia.map(x => logC[Math.round(x)]), dif = Math.abs((m[0] + m[1] + m[2] - i[0] - i[1] - i[2]) / 3), w = .75 - .5 * suave(.3, 1, dif); return m.map((x, e) => deLog(x * w + i[e] * (1 - w)));
@@ -661,7 +661,7 @@ function crearAcabado(F) {
       };
       for (const l of lienzos) l.m.islas.forEach((s, i) => {
         const q = l.sitios[i], P = l.m.malla.pos, V = s.v, S = s.nor, f = l.m.lista.length > 3 ? (x, y, z) => s.f(x, y, z) : s.f, { A, t: t0 } = l.jefe, sola = l.jefe.sola, p0 = sola >= 0 ? partes[sola] : null, [E1x, E1y, E1z] = q.E1, [E2x, E2y, E2z] = q.E2;
-        const lados = [0, 1, 2].map(e => l.m.partes[l.m.lista[0]].caja[e + 3] - l.m.partes[l.m.lista[0]].caja[e]), fibra = lados.indexOf(Math.max(...lados)), pasoTex = nw / W * q.k, eps = Math.max(.12, .3 / pasoTex), mira = l.mira, unSimetrico = eje >= 0 && mira.length < 2;
+        const lados = [0, 1, 2].map(e => l.m.partes[l.m.lista[0]].caja[e + 3] - l.m.partes[l.m.lista[0]].caja[e]), larga = { x: 0, y: 1, z: 2 }[l.m.partes[l.m.lista[0]].def && l.m.partes[l.m.lista[0]].def.veta] ?? lados.indexOf(Math.max(...lados)), corta = [0, 1, 2].filter(e => e !== larga).sort((a, b) => lados[b] - lados[a])[0], veta = (a, b, c) => Math.abs(larga === 0 ? a : larga === 1 ? b : c) > .8 ? corta : larga, pasoTex = nw / W * q.k, eps = Math.max(.12, .3 / pasoTex), mira = l.mira, unSimetrico = eje >= 0 && mira.length < 2;
         // relieve, rugosidad, metal y sombra
         trama(l, i, nw, nh, nw / W, (o, a, b, c, w0, w1, w2) => {
           const ia = V[a] * 3, ib = V[b] * 3, ic = V[c] * 3; let x = P[ia] * w0 + P[ib] * w1 + P[ic] * w2, y = P[ia + 1] * w0 + P[ib + 1] * w1 + P[ic + 1] * w2, z = P[ia + 2] * w0 + P[ib + 2] * w1 + P[ic + 2] * w2;
@@ -670,7 +670,7 @@ function crearAcabado(F) {
           const casa = gx * nx + gy * ny + gz * nz; if (casa < .3) { gx = nx; gy = ny; gz = nz; } else { const d = lim((f1 + f2 + f3 + f4) / 4, -e * 4 - 1, e * 4 + 1); x -= gx * d; y -= gy * d; z -= gz * d; if (casa > .994) { const w = suave(.9985, .994, casa); gx = nx + (gx - nx) * w; gy = ny + (gy - ny) * w; gz = nz + (gz - nz) * w; h = Math.hypot(gx, gy, gz) || 1; gx /= h; gy /= h; gz /= h; } }      // una curva hecha de tramitos se ve lisa
           // ejes de la textura sobre la superficie
           let h1 = E1x * nx + E1y * ny + E1z * nz, tx = E1x - nx * h1, ty = E1y - ny * h1, tz = E1z - nz * h1; h = Math.hypot(tx, ty, tz) || 1; tx /= h; ty /= h; tz /= h; let bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx; if (bx * E2x + by * E2y + bz * E2z > 0) { bx = -bx; by = -by; bz = -bz; }
-          const mat = materialDe(partes[dueno]), g = mat.grano; let rug = mat.rug, ox = gx, oy = gy, oz = gz;
+          const mat = materialDe(partes[dueno]), g = mat.grano, fibra = veta(nx, ny, nz); let rug = mat.rug, ox = gx, oy = gy, oz = gz;
           const wx = A[0] * x + A[1] * y + A[2] * z + t0[0], wy = A[3] * x + A[4] * y + A[5] * z + t0[1], wz = A[6] * x + A[7] * y + A[8] * z + t0[2], vx = A[0] * gx + A[1] * gy + A[2] * gz, vy = A[3] * gx + A[4] * gy + A[5] * gz, vz = A[6] * gx + A[7] * gy + A[8] * gz;
           if (g) {
             const tam = Math.max(g[1], 2.6 / pasoTex), cara = Math.abs(gx) > Math.abs(gy) ? Math.abs(gx) > Math.abs(gz) ? 0 : 2 : Math.abs(gy) > Math.abs(gz) ? 1 : 2, d = tam / 7, h0 = altura(g[0], tam, x, y, z, fibra, cara), m = g[2] * Math.min(1, g[1] / tam);
@@ -696,7 +696,7 @@ function crearAcabado(F) {
           const ia = V[a] * 3, ib = V[b] * 3, ic = V[c] * 3; let x = P[ia] * w0 + P[ib] * w1 + P[ic] * w2, y = P[ia + 1] * w0 + P[ib + 1] * w1 + P[ic + 1] * w2, z = P[ia + 2] * w0 + P[ib + 2] * w1 + P[ic + 2] * w2;
           let nx = S[a * 3] * w0 + S[b * 3] * w1 + S[c * 3] * w2, ny = S[a * 3 + 1] * w0 + S[b * 3 + 1] * w1 + S[c * 3 + 1] * w2, nz = S[a * 3 + 2] * w0 + S[b * 3 + 2] * w1 + S[c * 3 + 2] * w2; const h = Math.hypot(nx, ny, nz) || 1; nx /= h; ny /= h; nz /= h;
           let dueno = sola; if (!p0 || lejos) { const d = f(x, y, z); if (!p0) dueno = M.manda[DUENO]; if (lejos) { const m = lim(d, -e * 4, e * 4); x -= nx * m; y -= ny * m; z -= nz * m; } }
-          const p = partes[dueno], de = M.de[dueno + 1], to = tonos[de - 1], tl = Lt[de - 1]; let r = 0, g = 0, l2 = 0, queda = 1; const pon = w => { w *= queda; r += acum[0] * w; g += acum[1] * w; l2 += acum[2] * w; queda -= w; };
+          const p = partes[dueno], de = M.de[dueno + 1], tinta = p.pintar && p.color, to = tinta || tonos[de - 1], tl = Lt[de - 1], pinta = e => (tinta[e] + 6) * Math.exp(lim(logC[acum[e] | 0] - tl[e], -.7, .3)) - 6; let r = 0, g = 0, l2 = 0, queda = 1; const pon = w => { w *= queda; if (tinta) { r += pinta(0) * w; g += pinta(1) * w; l2 += pinta(2) * w; } else { r += acum[0] * w; g += acum[1] * w; l2 += acum[2] * w; } queda -= w; };      // repintada: el color nuevo con los detalles de la foto
           let wx = 0, wy = 0, wz = 0, vx = 0, vy = 0, vz = 0;
           for (let j = 0; j < mira.length && queda > .03; j++) {
             if (j && p.unico) break; const { A, t: t0 } = mira[j]; wx = A[0] * x + A[1] * y + A[2] * z + t0[0]; wy = A[3] * x + A[4] * y + A[5] * z + t0[1]; wz = A[6] * x + A[7] * y + A[8] * z + t0[2]; vx = A[0] * nx + A[1] * ny + A[2] * nz; vy = A[3] * nx + A[4] * ny + A[5] * nz; vz = A[6] * nx + A[7] * ny + A[8] * nz;
@@ -708,7 +708,7 @@ function crearAcabado(F) {
           }
           if (queda > .03) {
             // lo que nadie ve: el detalle de la misma pieza por el otro lado, muy suave, sobre su color
-            const mt = TINTE[p.material] || .02, m = mt ? toma(tablas().liso, x * .11, y * .11, z * .11) * mt * (mt > .1 ? .16 : .6) + (mt > .1 ? altura(materialDe(p).grano[0], materialDe(p).grano[1] * 1.6, x, y, z, fibra, 0) * mt * .75 : 0) : 0; let k0 = 0, k1 = 0, k2 = 0, w = 0;
+            const mt = TINTE[p.material] || .02, fibra = veta(nx, ny, nz), m = mt ? toma(tablas().liso, x * .11, y * .11, z * .11) * mt * (mt > .1 ? .16 : .6) + (mt > .1 ? altura(materialDe(p).grano[0], materialDe(p).grano[1] * 1.6, x, y, z, fibra, 0) * mt * .75 : 0) : 0; let k0 = 0, k1 = 0, k2 = 0, w = 0;
             if (!p.dibujo && !p.detras && p.material !== "piel" && vistas.length) { const { A, t: t0 } = mira[0]; w = ve(vistas[0], A[0] * x + A[1] * y + A[2] * z + t0[0], A[3] * x + A[4] * y + A[5] * z + t0[1], A[6] * x + A[7] * y + A[8] * z + t0[2], A[0] * nx + A[1] * ny + A[2] * nz, A[3] * nx + A[4] * ny + A[5] * nz, A[6] * nx + A[7] * ny + A[8] * nz, de, true); if (w > .02) { k0 = lim(logC[sal[0] | 0] - tl[0], -.22, .16) * w; k1 = lim(logC[sal[1] | 0] - tl[1], -.22, .16) * w; k2 = lim(logC[sal[2] | 0] - tl[2], -.22, .16) * w; } }
             let c0 = to[0], c1 = to[1], c2 = to[2]; const cp = leerCapas(p);
             if (Array.isArray(p.detras) && vistas.length) { const { A } = mira[0], R = vistas[0].cam.R, q = suave(.3, -.1, R[6] * (A[0] * nx + A[1] * ny + A[2] * nz) - R[7] * (A[3] * nx + A[4] * ny + A[5] * nz) + R[8] * (A[6] * nx + A[7] * ny + A[8] * nz)); c0 += (p.detras[0] - c0) * q; c1 += (p.detras[1] - c1) * q; c2 += (p.detras[2] - c2) * q; }

@@ -439,7 +439,7 @@ function crearFormas() {
       if (!p || typeof p !== "object") continue;
       let una; try { una = forma(p); } catch { una = null; }
       if (!una || !una.caja.every(Number.isFinite)) continue;
-      const base = { nombre: String(p.nombre || p.tipo).slice(0, 40), material: limpiaMaterial(p.material), movil: typeof p.movil === "string" ? p.movil.trim().slice(0, 40) : "", de: sal.length, orden, unico: p.unico === true, fusion: Number.isFinite(p.fusion) ? lim(p.fusion, 0, 80) : null, resta: p.resta === true, dibujo: p.dibujo === true, color: leerColor(p.color), detras: p.detras === "igual" ? "igual" : leerColor(p.detras), una, def: p };
+      const base = { nombre: String(p.nombre || p.tipo).slice(0, 40), material: limpiaMaterial(p.material), movil: typeof p.movil === "string" ? p.movil.trim().slice(0, 40) : "", de: sal.length, orden, unico: p.unico === true, fusion: Number.isFinite(p.fusion) ? lim(p.fusion, 0, 80) : null, resta: p.resta === true, dibujo: p.dibujo === true, pintar: p.pintar === true && !!leerColor(p.color), color: leerColor(p.color), detras: p.detras === "igual" ? "igual" : leerColor(p.detras), una, def: p };
       // copias: en fila o siguiendo un camino, luego alrededor de un eje, y por último los espejos
       let L = [[I3, [0, 0, 0]]];
       const R = p.repite, nr = R ? lim(num(R.n, 1) | 0, 1, 200) : 1, G = p.radial, ng = G ? lim(num(G.n, 1) | 0, 1, 120) : 1;
@@ -448,10 +448,11 @@ function crearFormas() {
         L = Array.from({ length: nr }, (_, i) => { const s = largo[C.length - 1] * (R.cerrado === true ? i / nr : nr > 1 ? i / (nr - 1) : 0); let j = 1; while (j < C.length - 1 && largo[j] < s) j++; const f = (s - largo[j - 1]) / (largo[j] - largo[j - 1] || 1), q = [0, 1, 2].map(e => C[j - 1][e] + (C[j][e] - C[j - 1][e]) * f), X = unit([0, 1, 2].map(e => C[j][e] - C[j - 1][e])), Y = unit(cruz(Math.abs(X[2]) < .95 ? [0, 0, 1] : [0, 1, 0], X)), Z = cruz(X, Y); return [[X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]], q]; });
       } else if (nr > 1) L = Array.from({ length: nr }, (_, i) => [I3, [0, 1, 2].map(e => num(R.paso && R.paso[e], 0) * i)]);
       if (ng > 1) {
-        const eje = { x: 0, y: 1, z: 2 }[G.eje] ?? 2, [u, v] = [[1, 2], [0, 2], [0, 1]][eje], c = [0, 0, 0], arco = lim(num(G.arco, 360), 1, 360); c[u] = num(G.c && G.c[0], 0); c[v] = num(G.c && G.c[1], 0);
-        const vueltas = Array.from({ length: ng }, (_, i) => { const w = (arco >= 360 ? i / ng : i / (ng - 1)) * arco * Math.PI / 180, A = I3.slice(); A[u * 3 + u] = A[v * 3 + v] = Math.cos(w); A[u * 3 + v] = -Math.sin(w); A[v * 3 + u] = Math.sin(w); return A; });
+        const eje = { x: 0, y: 1, z: 2 }[G.eje] ?? 2, [u, v] = [[1, 2], [0, 2], [0, 1]][eje], c = [0, 0, 0], arco = lim(Math.abs(num(G.arco, 360)), 1, 360), va = num(G.arco, 360) < 0 ? -1 : 1; c[u] = num(G.c && G.c[0], 0); c[v] = num(G.c && G.c[1], 0);
+        const vueltas = Array.from({ length: ng }, (_, i) => { const w = (arco >= 360 ? i / ng : i / (ng - 1)) * arco * va * Math.PI / 180, A = I3.slice(); A[u * 3 + u] = A[v * 3 + v] = Math.cos(w); A[u * 3 + v] = -Math.sin(w); A[v * 3 + u] = Math.sin(w); return A; });
         L = L.flatMap(([A, t]) => vueltas.map(B => [por(B, A), lleva(B, t[0] - c[0], t[1] - c[1], t[2] - c[2]).map((x, i) => x + c[i])]));
       }
+      const M = p.en && Array.isArray(p.en.A) && Array.isArray(p.en.t) ? p.en : null; if (M) L = L.map(([A, t]) => [por(M.A, A), lleva(M.A, ...t).map((x, i) => x + M.t[i])]);      // un conjunto colocado y girado entero
       const ex = 2 * num(plano.ejeX, 500), ez = 2 * num(plano.ejeZ, 0), X = p.espejo === true, Z = p.espejoZ === true;
       const enX = [-1, 0, 0, 0, 1, 0, 0, 0, 1], enZ = [1, 0, 0, 0, 1, 0, 0, 0, -1];
       for (const [A, t] of L) {
@@ -466,6 +467,30 @@ function crearFormas() {
     return sal;
   }
 
+  /** Un plano escrito con la y hacia ARRIBA, como sale natural al programar, pasa a los ejes del motor. */
+  function darVuelta(plano) {
+    const y3 = k => Array.isArray(k) ? k.map((v, i) => i === 1 ? -num(v, 0) : v) : k, S = [1, -1, 1];
+    const partes = plano.partes.map(p => {
+      const q = { ...p }; for (const n of ["c", "a", "b", "centro", "desde"]) if (Array.isArray(p[n])) q[n] = y3(p[n]);
+      if (Array.isArray(p.puntos)) q.puntos = p.puntos.map(y3); if (Array.isArray(p.agujeros)) q.agujeros = p.agujeros.map(h => Array.isArray(h) && Array.isArray(h[0]) ? h.map(y3) : y3(h));
+      if (Array.isArray(p.secciones)) { const j = p.eje === "y" ? 0 : p.eje === "z" ? 2 : 1; q.secciones = p.secciones.map(k => Array.isArray(k) ? k.map((v, i) => i === j ? -num(v, 0) : v) : k); }
+      if (Array.isArray(p.perfil)) q.perfil = p.perfil.map(k => Array.isArray(k) ? [-num(k[0], 0), k[1]] : k);
+      if (Array.isArray(p.rot)) q.rot = [-num(p.rot[0], 0), num(p.rot[1], 0), -num(p.rot[2], 0)]; else if (p.rot) q.rot = -num(p.rot, 0); if (p.inclina) q.inclina = -num(p.inclina, 0);
+      if (p.repite) q.repite = { ...p.repite, ...(p.repite.paso && { paso: y3(p.repite.paso) }), ...(Array.isArray(p.repite.camino) && { camino: p.repite.camino.map(y3) }) };
+      if (p.radial) { const e = p.radial.eje || "z", c = Array.isArray(p.radial.c) ? p.radial.c.map(v => num(v, 0)) : [0, 0]; q.radial = { ...p.radial, c: e === "y" ? c : e === "x" ? [-c[0], c[1]] : [c[0], -c[1]], arco: num(p.radial.arco, 360) * (e === "y" ? 1 : -1) }; }
+      if (Array.isArray(p.capas)) q.capas = p.capas.map(c => c && (c.eje || "y") === "y" ? { ...c, ...(c.de !== undefined && { de: -num(c.de, 0) }), ...(c.a !== undefined && { a: -num(c.a, 0) }) } : c);
+      if (p.en) q.en = { A: p.en.A.map((v, i) => v * S[i / 3 | 0] * S[i % 3]), t: y3(p.en.t) }; return q;
+    });
+    const moviles = plano.moviles && Object.fromEntries(Object.entries(plano.moviles).map(([n, m]) => [n, m && Array.isArray(m.pivote) ? { ...m, pivote: y3(m.pivote) } : m]));
+    return { ...plano, partes, ...(moviles && { moviles }), ...(plano.esqueleto && { esqueleto: Object.fromEntries(Object.entries(plano.esqueleto).map(([n, p]) => [n, y3(p)])) }) };
+  }
+  /** Agranda o encoge un plano entero: todo lo que es una longitud. */
+  const SIN_MEDIDA = new Set(["rot", "n", "dientes", "vueltas", "cuadrado", "abombado", "aplasta", "inclina", "arco", "cantidad", "ancho", "borde", "fuerza", "rug", "metal", "giro", "A", "alto_cm"]);
+  function escalar(plano, k) {
+    const va = v => typeof v === "number" ? v * k : Array.isArray(v) ? v.map(va) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, SIN_MEDIDA.has(n) ? x : va(x)])) : v;
+    return { ...plano, partes: va(plano.partes), ...(plano.moviles && { moviles: va(plano.moviles) }), ...(plano.esqueleto && { esqueleto: va(plano.esqueleto) }), ...(plano.ejeX !== undefined && { ejeX: plano.ejeX * k }), ...(plano.ejeZ !== undefined && { ejeZ: plano.ejeZ * k }) };
+  }
+
   /** Malla de una copia, ya en su sitio, con las caras hacia fuera. */
   function mallaDe(parte, e, cache) {
     if (!parte.una.malla) return null;
@@ -476,6 +501,6 @@ function crearFormas() {
     return { pos, tri };
   }
 
-  return { forma, leerPartes, mallaDe, soldar, matriz, lleva, por, refinar, contorno, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
+  return { forma, leerPartes, darVuelta, escalar, mallaDe, soldar, matriz, lleva, por, refinar, contorno, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
 }
 if (typeof module !== "undefined") module.exports = crearFormas;
