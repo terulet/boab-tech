@@ -136,20 +136,27 @@ function crearArchivos() {
 
   const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
   const escribe = n => { const b = new Uint8Array(n), v = new DataView(b.buffer); let p = 0; return { b, u16(x) { v.setUint16(p, x, true); p += 2; }, u32(x) { v.setUint32(p, x, true); p += 4; } }; };
-  /** alinea: cada archivo empieza en un múltiplo de esos bytes (el USDZ pide 64). Devuelve los bytes seguidos, o los trozos si `trozos`. */
-  function zip(archivos, alinea = 0, trozos = false) {
-    const partes = [], indice = []; let o = 0, total = 0;
-    for (const [nombre, d] of Object.entries(archivos)) {
-      let c = -1; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8);
-      const nb = letras.encode(nombre); let mas = 0; if (alinea) { mas = (alinea - (o + 30 + nb.length) % alinea) % alinea; if (mas && mas < 4) mas += alinea; }
-      const comun = v => { v.u16(20); v.u16(2048); v.u16(0); v.u16(0); v.u16(33); v.u32(~c >>> 0); v.u32(d.length); v.u32(d.length); v.u16(nb.length); }, cab = escribe(30), idx = escribe(46), rel = new Uint8Array(mas); if (mas) new DataView(rel.buffer).setUint16(0, 0x1986, true), new DataView(rel.buffer).setUint16(2, mas - 4, true);
-      cab.u32(0x04034b50); comun(cab); cab.u16(mas); idx.u32(0x02014b50); idx.u16(20); comun(idx); idx.u16(0); idx.u16(0); idx.u16(0); idx.u16(0); idx.u32(0); idx.u32(o);
-      partes.push(cab.b, nb, rel, d); indice.push(idx.b, nb); o += 30 + nb.length + mas + d.length; total += 46 + nb.length;
-    }
-    const n = Object.keys(archivos).length, fin = escribe(22); fin.u32(0x06054b50); fin.u16(0); fin.u16(0); fin.u16(n); fin.u16(n); fin.u32(total); fin.u32(o); fin.u16(0);
-    const todo = [...partes, ...indice, fin.b]; if (trozos) return todo; const sal = new Uint8Array(todo.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of todo) { sal.set(x, p); p += x.length; } return sal;
+  /**
+   * Un ZIP que se va llenando: mete(nombre, bytes, comprimido) añade un archivo y fin() devuelve los trozos, en orden. comprimido: los mismos
+   * bytes ya pasados por deflate, si los hay. alinea: cada archivo empieza en un múltiplo de esos bytes (el USDZ pide 64).
+   */
+  function nuevoZip(alinea = 0) {
+    const partes = [], indice = []; let o = 0, total = 0, n = 0;
+    return {
+      partes,
+      mete(nombre, d, comprimido) {
+        const z = comprimido && comprimido.length < d.length ? comprimido : d; let c = -1; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8);
+        const nb = letras.encode(nombre); let mas = 0; if (alinea) { mas = (alinea - (o + 30 + nb.length) % alinea) % alinea; if (mas && mas < 4) mas += alinea; }
+        const comun = v => { v.u16(20); v.u16(2048); v.u16(z === d ? 0 : 8); v.u16(0); v.u16(33); v.u32(~c >>> 0); v.u32(z.length); v.u32(d.length); v.u16(nb.length); }, cab = escribe(30), idx = escribe(46), rel = new Uint8Array(mas); if (mas) new DataView(rel.buffer).setUint16(0, 0x1986, true), new DataView(rel.buffer).setUint16(2, mas - 4, true);
+        cab.u32(0x04034b50); comun(cab); cab.u16(mas); idx.u32(0x02014b50); idx.u16(20); comun(idx); idx.u16(0); idx.u16(0); idx.u16(0); idx.u16(0); idx.u32(0); idx.u32(o);
+        partes.push(cab.b, nb, rel, z); indice.push(idx.b, nb); o += 30 + nb.length + mas + z.length; total += 46 + nb.length; n++;
+      },
+      fin() { const fin = escribe(22); fin.u32(0x06054b50); fin.u16(0); fin.u16(0); fin.u16(n); fin.u16(n); fin.u32(total); fin.u32(o); fin.u16(0); return [...partes, ...indice, fin.b]; }
+    };
   }
+  /** Un ZIP entero sin comprimir, en bytes seguidos. */
+  function zip(archivos, alinea = 0) { const Z = nuevoZip(alinea); for (const [n, d] of Object.entries(archivos)) Z.mete(n, d); const todo = Z.fin(), sal = new Uint8Array(todo.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of todo) { sal.set(x, p); p += x.length; } return sal; }
 
-  return { glb, usdz, obj, mtl, stl, vox, ldr, listaDeLadrillos, zip, limpio };
+  return { glb, usdz, obj, mtl, stl, vox, ldr, listaDeLadrillos, zip, nuevoZip, limpio };
 }
 if (typeof module !== "undefined") module.exports = crearArchivos;

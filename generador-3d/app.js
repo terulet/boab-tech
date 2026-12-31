@@ -50,7 +50,7 @@ function pintar() { pintado ||= requestAnimationFrame(dibujar); }
 /** La pieza tocada se ilumina un momento y luego se apaga, para que se vea su color de verdad. */
 function tinte() { if (!elegida || elegida.vista) return 0; const t = (performance.now() - elegida.desde) / 1000; return t < .7 ? .6 : Math.max(0, .6 * (1 - (t - .7) / .6)); }
 /** Lo que se le pide al visor para lo que hay en pantalla. */
-function encuadre(t = 0) { const an = modo === "pieza" ? null : movimientos.find(a => a.nombre === $("animacion").value), m = visor.malla?.g; return { ...vista, modo: $("verComo").value, suelo: true, margen: .8, mover: modo !== "pieza" && $("moverPiezas").checked, tiempo: t / 1000, ...(an && m?.huesos && { pose: esqueleto.matrices(m.huesos, an.f(t / 1000 / an.dura % 1)) }), elegida: elegida && modo !== "pieza" ? elegida.i : -1, tinte: tinte(), ...(modo === "pieza" && { cuadro: 10 }) }; }
+function encuadre(t = 0) { const an = modo === "pieza" ? null : movimientos.find(a => a.nombre === $("animacion").value), m = visor.malla?.g; return { ...vista, modo: $("verComo").value, suelo: true, margen: .8, mover: modo !== "pieza" && $("moverPiezas").checked, tiempo: t / 1000, ...(an && m?.huesos && { pose: esqueleto.matrices(m.huesos, an.f(an.queda ? Math.min(.999, t / 1000 / an.dura % 1.8) : t / 1000 / an.dura % 1)) }), elegida: elegida && modo !== "pieza" ? elegida.i : -1, tinte: tinte(), ...(modo === "pieza" && { cuadro: 10 }) }; }
 function dibujar(t) {
   pintado = 0; if (!visor.malla) return; const e = Math.min(2, devicePixelRatio || 1), w = Math.round(lienzo.clientWidth * e), h = Math.round(lienzo.clientHeight * e); if (!w || !h) return;
   if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; } const v = encuadre(t); visor.pintar(v); if (v.mover || v.pose || v.tinte > 0) pintar();
@@ -151,7 +151,7 @@ async function adelantar(it, hacer) {
 
 /* ───── Lo que se enseña del modelo ───── */
 
-const cifra = v => v.toLocaleString("es", { maximumFractionDigits: v < 10 ? 1 : 0 }), mayus = t => t[0].toUpperCase() + t.slice(1), ANIMA = { quieto: "En reposo" };
+const cifra = v => v.toLocaleString("es", { maximumFractionDigits: v < 10 ? 1 : 0 }), mayus = t => t[0].toUpperCase() + t.slice(1), ANIMA = { quieto: "En reposo", agachado: "Andar agachado", recibir: "Recibir un golpe" };
 function mostrar() {
   if (modo === "pieza") return; const it = actual, m = it?.modelo; $("descargar").disabled = !m || it === enMarcha; $("referencia").hidden = !m || it.tipo === "texto" || !it.plano; if (!m) { $("datos").textContent = it ? "Construyendo…" : ""; return; }
   if (visor.malla?.g !== m) visor.cargar(m); if (elegida) { const P = it.plano?.partes || [], i = P[elegida.i]?.nombre === elegida.nombre ? elegida.i : P.findIndex(p => p?.nombre === elegida.nombre); i < 0 || m.previo ? elegir(-1) : elegida.i = i; }
@@ -395,14 +395,17 @@ async function paquete(it) {
   Object.assign(sal, { "otros/modelo.obj": archivos.obj(m, k), "otros/modelo.mtl": archivos.mtl(), "otros/textura.jpg": im.color.d, "otros/relieve.png": im.relieve.d, "otros/rugosidad.jpg": (await enGris(m, 1)).d, "otros/metal.jpg": (await enGris(m, 2)).d }, it.codigo && { "otros/codigo.js": new TextEncoder().encode(it.codigo) }); return { "LEEME.txt": leeme(sal), ...sal };
 }
 async function guardarArchivo(filename, data) { if (descargas) return descargas.save({ filename, data }); const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
-const enZip = todo => new Blob(archivos.zip(todo, 0, true), { type: "application/zip" }), falloDescarga = e => e.code === "host_unavailable" ? "Esta aplicación no puede guardar archivos. Abre la página en un navegador para descargarlo." : e.code === "rate_limited" ? "Ya hay una descarga pendiente. Espera un momento y vuelve a intentarlo." : e.code ? "No se ha podido descargar. Inténtalo de nuevo." : "No se han podido preparar los archivos: " + e.message;
+const comprimir = async d => { try { return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); } catch { return null; } };      // si el navegador no sabe, van sin comprimir
+/** Mete archivos en el ZIP. Las imágenes ya vienen comprimidas; lo demás se comprime aquí. Lo que ya está dentro deja de ocupar memoria de la página. */
+async function llenar(Z, todo, carpeta = "") { for (const [n, d] of Object.entries(todo)) { Z.mete(carpeta + n, d, !/\.(png|jpe?g)$/.test(n) && await comprimir(d)); todo[n] = null; } Z.partes.splice(0, Z.partes.length, new Blob(Z.partes)); }
+const cerrarZip = Z => new Blob(Z.fin(), { type: "application/zip" }), falloDescarga = e => e.code === "host_unavailable" ? "Esta aplicación no puede guardar archivos. Abre la página en un navegador para descargarlo." : e.code === "rate_limited" ? "Ya hay una descarga pendiente. Espera un momento y vuelve a intentarlo." : e.code ? "No se ha podido descargar. Inténtalo de nuevo." : "No se han podido preparar los archivos: " + e.message;
 $("descargar").onclick = async () => {
   const b = $("descargar"), it = actual; b.disabled = true; b.textContent = "Preparando…";
-  try { if (modo === "pieza") await guardarArchivo("objeto.stl", new Blob([archivos.stl(piezaExacta.datos)], { type: "model/stl" })); else await guardarArchivo(archivos.limpio(it.nombre) + ".zip", enZip(await paquete(it))); } catch (e) { if (e.code !== "declined") { console.warn(e); decir(falloDescarga(e), true); } } finally { b.textContent = "Descargar"; b.disabled = modo === "pieza" ? !piezaExacta.datos : !actual?.modelo; }
+  try { if (modo === "pieza") await guardarArchivo("objeto.stl", new Blob([archivos.stl(piezaExacta.datos)], { type: "model/stl" })); else { const Z = archivos.nuevoZip(); await llenar(Z, await paquete(it)); await guardarArchivo(archivos.limpio(it.nombre) + ".zip", cerrarZip(Z)); } } catch (e) { if (e.code !== "declined") { console.warn(e); decir(falloDescarga(e), true); } } finally { b.textContent = "Descargar"; b.disabled = modo === "pieza" ? !piezaExacta.datos : !actual?.modelo; }
 };
 $("descargarTodo").onclick = async () => {
-  const b = $("descargarTodo"), listos = cola.filter(x => x.estado === "listo"), todo = {}; b.disabled = true;
-  try { for (const [i, it] of listos.entries()) { decir(`Preparando ${i + 1} de ${listos.length}: ${it.nombre}`); for (const [n, d] of Object.entries(await paquete(it))) todo[`${String(i + 1).padStart(2, "0")}-${archivos.limpio(it.nombre)}/${n}`] = d; if (it !== actual) it.modelo = null; } await guardarArchivo("modelos-3d.zip", enZip(todo)); decir(""); }
+  const b = $("descargarTodo"), listos = cola.filter(x => x.estado === "listo"), Z = archivos.nuevoZip(); b.disabled = true;
+  try { for (const [i, it] of listos.entries()) { decir(`Preparando ${i + 1} de ${listos.length}: ${it.nombre}`); await llenar(Z, await paquete(it), `${String(i + 1).padStart(2, "0")}-${archivos.limpio(it.nombre)}/`); if (it !== actual) it.modelo = null; } await guardarArchivo("modelos-3d.zip", cerrarZip(Z)); decir(""); }
   catch (e) { decir(e.code === "declined" ? "" : falloDescarga(e), e.code !== "declined"); } b.disabled = false;
 };
 

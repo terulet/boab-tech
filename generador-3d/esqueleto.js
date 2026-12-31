@@ -102,6 +102,14 @@ function crearEsqueleto() {
     for (let v = 0; v < vueltas; v++) { const N = V.slice(), s = new Float32Array(m).fill(0); let medio = 0; for (const x of lg) medio += x; medio /= lg.length || 1; for (let q = 0; q < m; q++) { s[q] = medio * 2; for (let b = 0; b < nh; b++) N[q * nh + b] = V[q * nh + b] * s[q]; } for (let e = 0; e < lg.length; e++) { const a = A[e * 2], b = A[e * 2 + 1], w = lg[e]; s[a] += w; s[b] += w; for (let k = 0; k < nh; k++) { N[a * nh + k] += V[b * nh + k] * w; N[b * nh + k] += V[a * nh + k] * w; } } for (let q = 0; q < m; q++) for (let b = 0; b < nh; b++) N[q * nh + b] /= s[q]; V = N; }
     const hj = new Uint8Array(n * 4), hw = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) { const o = id[i] * nh, L = []; for (let b = 0; b < nh; b++) if (V[o + b] > .004) L.push([V[o + b], b]); L.sort((a, b) => b[0] - a[0]); const Q = L.slice(0, 4), s = Q.reduce((a, q) => a + q[0], 0) || 1; Q.forEach(([w, b], e) => { hj[i * 4 + e] = b; hw[i * 4 + e] = w / s; }); if (!Q.length) hw[i * 4] = 1; }
+    // para caer: a qué altura queda la cadera con el cuerpo inclinado hacia atrás o de lado y tocando el suelo, cada 5 grados. Las telas no cuentan
+    if (!H.atras) {
+      const tela = piezas.map(p => /capa\b|falda|tunica|manto|tela|bufanda|bandera|pelo|melena|pluma|cinta|coleta/i.test(String(p.nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""))), F = H.frente, L = H.izquierda, C = H[0].pos, salta = Math.max(1, Math.floor(n / 30000)), brazos = ["brazo", "antebrazo", "mano"], apoyo = D => {
+        const T = new Array(23).fill(-1e9); for (let i = 0; i < n; i += salta) { if (tela[de[i]] || H[hj[i * 4]].rol === "raiz" || (!H.cuatro && brazos.includes(H[hj[i * 4]].rol))) continue; const b = (P[i * 3] - C[0]) * D[0] + (P[i * 3 + 2] - C[2]) * D[2], y = P[i * 3 + 1] - C[1]; for (let k = 0; k < 23; k++) { const v = b * Math.sin(k * Math.PI / 36) - y * Math.cos(k * Math.PI / 36); if (v > T[k]) T[k] = v; } } return T;
+      }; H.atras = apoyo(por(F, -1)); H.lado = apoyo(por(L, -1));
+      // ¿lleva algo en la mano? Lo que cuelga de ella es mucho más largo que la mano
+      H.forEach((h, b) => { if (h.rol !== "mano") return; let m = 0; for (let i = 0; i < n; i += salta) if (hj[i * 4] === b) m = Math.max(m, Math.hypot(P[i * 3] - h.pos[0], P[i * 3 + 1] - h.pos[1], P[i * 3 + 2] - h.pos[2])); h.agarra = m > largo(menos(h.fin, h.pos)) * 3.2; });
+    }
     return { hj, hw, separa };
   }
 
@@ -114,7 +122,10 @@ function crearEsqueleto() {
   /** El giro más corto que lleva la dirección a hasta la b, o solo una parte. */
   const haciaDe = (a, b, parte = 1) => { const c = lim(punto(a, b), -1, 1); let e = cruz(a, b); if (largo(e) < 1e-5) { if (c > 0) return NADA; e = cruz(a, Math.abs(a[0]) < .9 ? [1, 0, 0] : [0, 0, 1]); } return giro(unit(e), Math.acos(c) * parte); };
 
-  /** Las animaciones de un esqueleto: [{ nombre, dura, f(u) }]. f da, para u de 0 a 1, el giro de cada hueso y lo que se mueve la cadera. */
+  /**
+   * Las animaciones de un esqueleto: [{ nombre, dura, f(u), queda }]. f da, para u de 0 a 1, el giro de cada hueso y lo que se mueve la
+   * cadera. queda: no vuelve al principio, se queda en la última postura.
+   */
   function animaciones(H) {
     const L = H.izquierda, F = H.frente, de = (rol, lado) => H.findIndex(h => h.rol === rol && (lado === undefined || h.lado === lado)), i = { cadera: 0, columna: 1, pecho: 2, cuello: 3, cabeza: 4 }, sin = Math.sin, cos = Math.cos, max0 = x => Math.max(0, x), dir = b => unit(menos(H[b].fin, H[b].pos));
     const S = [0, 1].map(s => ({ s, fuera: s ? por(L, -1) : L, brazo: de("brazo", s), ante: de("antebrazo", s), mano: de("mano", s), muslo: de("muslo", s), pierna: de("pierna", s), pie: de("pie", s) })), colas = H.map((h, k) => h.rol === "cola" ? k : -1).filter(k => k >= 0);
@@ -125,6 +136,22 @@ function crearEsqueleto() {
     const respira = (r, u, k = 1) => { const a = sin(u * TAU); pon(r, i.columna, lat(-.012 * k * a)); pon(r, i.pecho, lat(-.022 * k * a)); pon(r, i.cabeza, lat(.03 * k * a)); for (const x of S) if (!H.cuatro) pon(r, x.brazo, fr((x.s ? -1 : 1) * .02 * k * (1 + a))); r.y[1] -= pata * .006 * k * (.5 - .5 * cos(u * TAU)); colas.forEach((b, n) => pon(r, b, eje(.16 * k * sin(u * TAU - n * .7)))); };
     /** Una pata: a, cuánto va adelante; c, cuánto dobla la rodilla. */
     const paso = (r, A, B, C, a, c, plano = .75) => { pon(r, A, lat(-a)); pon(r, B, lat(c)); pon(r, C, lat((a - c) * plano)); };
+    const suave = (a, b, x) => { x = lim((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, alta = H[0].pos[1], G5 = Math.PI / 36;
+    /** A qué altura queda la cadera con el cuerpo inclinado t y tocando el suelo, y la inclinación en la que se queda tumbado. */
+    const altura = (T, t) => { if (!T) return alta * cos(t) + pata * .2 * sin(t); const k = lim(t / G5, 0, T.length - 1.001), n = k | 0; return T[n] + (T[n + 1] - T[n]) * (k - n); }, tumbado = T => { let b = 17; if (T) for (let k = 10; k <= 18; k++) if (T[k] < T[b]) b = k; return b * G5; };
+    const parte = (q, k) => { const s = q[3] < 0 ? por(q, -1) : q, a = 2 * Math.acos(lim(s[3], -1, 1)), l = Math.hypot(s[0], s[1], s[2]); return l < 1e-6 ? NADA : giro([s[0] / l, s[1] / l, s[2] / l], a * k); };
+    /** Lleva un brazo a una postura, esté como esté en reposo: hacia dónde van el brazo y el antebrazo, en [fuera, arriba, delante]. k: cuánto. Lo que lleva en la mano se tuerce menos. */
+    const alza = (r, x, a, b, k = 1) => {
+      if (x.brazo < 0) return; const va = v => unit(mas(mas(por(x.fuera, v[0]), U, v[1]), F, v[2])), Q = haciaDe(dir(x.brazo), va(a), k), R = junta(haciaDe(lleva(Q, dir(x.ante)), va(b), k), Q); r.q[x.brazo] = Q; r.q[x.ante] = junta(inversa(Q), R); if (H[x.mano].agarra) r.q[x.mano] = parte(inversa(R), .6);
+    };
+    /** El giro y el sitio de un hueso en el mundo, con la postura que lleve r. */
+    const mundo = (r, b) => { const h = H[b]; if (h.padre < 0) return { q: r.q[b], s: b ? h.pos : mas(h.pos, r.y) }; const p = mundo(r, h.padre); return { q: junta(p.q, r.q[b]), s: mas(p.s, lleva(p.q, menos(h.pos, H[h.padre].pos))) }; };
+    /** Dobla una pata para que su punta quede en T y plana, con la rodilla hacia donde ya la tiene (o hacia a). El tronco tiene que estar ya en su postura. */
+    const clava = (r, A, B, C, T, a) => {
+      if (A < 0) return; const p = mundo(r, H[A].padre), J = mas(p.s, lleva(p.q, menos(H[A].pos, H[H[A].padre].pos))), d1 = menos(H[B].pos, H[A].pos), d2 = menos(H[C].pos, H[B].pos), l1 = largo(d1), l2 = largo(d2), e0 = unit(menos(H[C].pos, H[A].pos)), n0 = mas(d1, e0, -punto(d1, e0)), D = menos(T, J), l = lim(largo(D), Math.abs(l1 - l2) * 1.05 + 1e-3, (l1 + l2) * .9995), e = unit(D), h = H.cuatro && largo(n0) > (l1 + l2) * .03 ? n0 : a, n = unit(mas(h, e, -punto(h, e))), c = lim((l1 * l1 + l * l - l2 * l2) / (2 * l1 * l), -1, 1), t = mas(por(e, c), n, Math.sqrt(1 - c * c));
+      const w1 = junta(haciaDe(lleva(p.q, unit(d1)), t), p.q), w2 = junta(haciaDe(lleva(w1, unit(d2)), unit(menos(mas(J, e, l), mas(J, t, l1)))), w1); r.q[A] = junta(inversa(p.q), w1); r.q[B] = junta(inversa(w1), w2); r.q[C] = inversa(w2);
+    };
+    const NO = [0, 0, 0], pisa = (r, va = () => NO) => { for (const x of S) if (x.muslo >= 0) clava(r, x.muslo, x.pierna, x.pie, mas(H[x.pie].pos, va(x)), F); }, pisaDelante = (r, va = () => NO) => { for (const x of S) if (x.brazo >= 0) clava(r, x.brazo, x.ante, x.mano, mas(H[x.mano].pos, va(x)), por(F, -1)); };
     const M = [];
     M.push({ nombre: "quieto", dura: 3.2, f: u => { const r = nuevo(); respira(r, u); return r; } });
     if (H.cuatro) {
@@ -133,6 +160,24 @@ function crearEsqueleto() {
       M.push({ nombre: "andar", dura: 1.15, f: u => { const r = nuevo(), w = u * TAU; marcha(r, u, patas, .36, .7); r.y[1] = -pata * .02 * (1 - cos(w * 2)); pon(r, i.columna, eje(.04 * sin(w))); pon(r, i.cuello, lat(.05 * sin(w * 2))); colas.forEach((b, n) => pon(r, b, eje(.2 * sin(w - n * .8)))); return r; } });
       M.push({ nombre: "correr", dura: .55, f: u => { const r = nuevo(), w = u * TAU; for (const x of S) { const g = x.s ? .5 : 0; paso(r, x.muslo, x.pierna, x.pie, .72 * sin(w + g), 1.05 * max0(cos(w + g)) ** 1.4, .5); paso(r, x.brazo, x.ante, x.mano, .72 * sin(w + 2.6 + g), .95 * max0(cos(w + 2.6 + g)) ** 1.4, .5); } r.y[1] = pata * (.09 * sin(w - 1) - .03); pon(r, i.cadera, lat(.09 * sin(w))); pon(r, i.columna, lat(-.1 * sin(w))); pon(r, i.cuello, lat(-.1 * sin(w + .6))); colas.forEach((b, n) => pon(r, b, lat(-.25 * sin(w - n * .7)))); return r; } });
       M.push({ nombre: "trotar", dura: .72, f: u => { const r = nuevo(), w = u * TAU; marcha(r, u, trota, .5, 1); r.y[1] = pata * .045 * (Math.abs(sin(w)) - .6); colas.forEach((b, n) => pon(r, b, eje(.15 * sin(w - n * .8)))); return r; } });
+      const ata = S.find(x => x.muslo >= 0), adelante = S.find(x => x.brazo >= 0), lomo = adelante ? Math.abs(punto(menos(H[adelante.brazo].pos, H[0].pos), F)) || pata : pata;
+      if (ata && adelante) {
+        M.push({ nombre: "sentado", dura: 3, f: u => {      // el trasero baja hasta el suelo y el pecho se queda a su altura
+          const r = nuevo(), w = u * TAU, baja = pata * .56, t = Math.asin(lim(baja / lomo, 0, .8)); r.y[1] = -baja; pon(r, i.cadera, lat(-t)); pon(r, i.pecho, lat(-.02 * sin(w))); pon(r, i.cuello, lat(t * .5)); pon(r, i.cabeza, lat(t * .45 + .03 * sin(w)), eje(.12 * sin(w)));
+          pisa(r, () => por(F, pata * .2)); pisaDelante(r, () => por(F, -lomo * (1 - cos(t)))); colas.forEach((b, n) => pon(r, b, eje(.3 * sin(w * 2 - n * .8)), lat(n ? 0 : t))); return r;
+        } });
+        M.push({ nombre: "comer", dura: 2.6, f: u => {
+          const r = nuevo(), w = u * TAU; r.y[1] = -pata * .05; pon(r, i.cadera, lat(.1)); pon(r, i.columna, lat(.08)); pon(r, i.pecho, lat(.12)); pon(r, i.cuello, lat(.75 + .05 * sin(w))); pon(r, i.cabeza, lat(.28 + .1 * sin(w * 4))); pisa(r); pisaDelante(r); colas.forEach((b, n) => pon(r, b, eje(.22 * sin(w * 2 - n * .8)))); return r;
+        } });
+        M.push({ nombre: "atacar", dura: .9, f: u => {
+          const r = nuevo(), carga = suave(0, .3, u) * (1 - suave(.34, .5, u)), da = suave(.36, .52, u) * (1 - suave(.62, 1, u)); r.y = mas([0, -pata * (.16 * carga + .04 * da), 0], F, pata * (.34 * da - .16 * carga)); pon(r, i.cadera, lat(.12 * carga - .2 * da)); pon(r, i.columna, lat(.1 * carga - .06 * da)); pon(r, i.cuello, lat(.25 * carga - .1 * da)); pon(r, i.cabeza, lat(-.2 * carga + .3 * da));
+          pisa(r); pisaDelante(r, x => mas([0, pata * .5 * Math.sin(Math.PI * da), 0], F, pata * .5 * da)); colas.forEach((b, n) => pon(r, b, lat(-.25 * da + .15 * carga))); return r;
+        } });
+        M.push({ nombre: "caer", dura: 1.5, queda: true, f: u => {      // de lado
+          const r = nuevo(), k = lim((u - .08) / .46, 0, 1), t = tumbado(H.lado) * k ** 2.2 - .07 * Math.sin(Math.PI * lim((u - .54) / .18, 0, 1)), floja = suave(0, .5, u); r.y = mas([0, altura(H.lado, t) - altura(H.lado, 0), 0], L, -alta * sin(t) * .8); pon(r, i.cadera, fr(t)); pon(r, i.cuello, lat(.25 * floja)); pon(r, i.cabeza, lat(.15 * floja));
+          for (const x of S) { const g = x.s ? 1 : .6; paso(r, x.muslo, x.pierna, x.pie, .3 * floja * g, .45 * floja * g, .3); paso(r, x.brazo, x.ante, x.mano, .22 * floja * g, .3 * floja * g, .3); } return r;
+        } });
+      }
       return M;
     }
     const conPiernas = S.some(x => x.muslo >= 0), conBrazos = S.some(x => x.brazo >= 0);
@@ -159,6 +204,29 @@ function crearEsqueleto() {
       pon(r, i.cadera, eje(sg * (.25 * carga - .2 * da))); pon(r, i.columna, eje(sg * (.35 * carga - .35 * da)), lat(-.1 * carga + .25 * da)); pon(r, i.cabeza, eje(-sg * (.4 * carga - .4 * da))); pon(r, x.brazo, eje(sg * .5 * da), lat(-2.4 * carga - 1.4 * da), baja[o]); pon(r, x.ante, lat(-1.3 * carga - .15 * da));
       S.forEach(p => { const k = p === x ? -1 : 1; paso(r, p.muslo, p.pierna, p.pie, k * .28 * (carga * .5 + da), .12 * (carga + da)); }); r.y = mas(r.y, F, pata * .16 * da); r.y[1] -= pata * .03 * (carga * .5 + da); return r;
     } });
+    if (!conPiernas) return M;
+    M.push({ nombre: "bailar", dura: 1.9, f: u => {
+      const r = nuevo(), w = u * TAU, s = sin(w), b = .5 - .5 * cos(w * 2); r.y = mas([0, -pata * (.05 + .06 * b), 0], L, pata * .08 * s); pon(r, i.cadera, eje(.2 * s), fr(.09 * s)); pon(r, i.columna, eje(-.18 * s), fr(-.12 * s)); pon(r, i.pecho, eje(-.22 * s), fr(-.08 * s)); pon(r, i.cabeza, fr(.1 * s), lat(.09 * cos(w * 2)));
+      pisa(r, x => [0, pata * .13 * max0(x.s ? s : -s) ** 1.6, 0]); S.forEach(x => { const v = x.s ? -s : s; alza(r, x, [.8, -.25 + .6 * v, .35], [.1 + .25 * v, .8 + .2 * v, .55 - .35 * v]); }); colas.forEach((q, n) => pon(r, q, eje(.35 * sin(w - n * .6)))); return r;
+    } });
+    M.push({ nombre: "celebrar", dura: 1.05, f: u => {
+      const r = nuevo(), x0 = (u + .28) % 1, c = x0 < .5 ? sin(x0 * TAU) : 0, v = (x0 - .5) * 2, aire = v > 0 ? 4 * v * (1 - v) : 0, w = u * TAU; r.y[1] = pata * (.2 * aire - .13 * c); pon(r, i.columna, lat(.14 * c - .06 * aire)); pon(r, i.pecho, lat(-.1 * aire)); pon(r, i.cabeza, lat(-.16 - .1 * aire + .1 * c)); pisa(r, () => [0, pata * .25 * aire, 0]);
+      S.forEach(x => alza(r, x, [.75 - .25 * aire, .35 + .6 * aire, .25], [.1 + .2 * aire, 1, .2 - .1 * aire])); colas.forEach((q, n) => pon(r, q, eje(.3 * sin(w - n * .7)))); return r;
+    } });
+    M.push({ nombre: "agachado", dura: 1.35, f: u => {
+      const r = nuevo(), w = u * TAU, A = pata * .3; r.y[1] = -pata * (.27 + .02 * cos(w * 2)); pon(r, i.cadera, lat(.28), eje(-.08 * sin(w))); pon(r, i.columna, lat(.26), eje(.08 * sin(w))); pon(r, i.pecho, lat(.14), eje(.08 * sin(w))); pon(r, i.cabeza, lat(-.5), eje(-.08 * sin(w)));
+      pisa(r, x => { const p = (u + (x.s ? .5 : 0)) % 1, q = (p - .6) / .4; return p < .6 ? por(F, A * (1 - p / .3)) : mas([0, pata * .16 * sin(Math.PI * q), 0], F, -A * cos(Math.PI * q)); }); S.forEach(x => { const v = sin(w + (x.s ? Math.PI : 0)); alza(r, x, [.35, -.85, .4 - .25 * v], [-.1, .35 - .15 * v, 1]); }); colas.forEach((q, n) => pon(r, q, eje(.15 * sin(w - n * .7)))); return r;
+    } });
+    M.push({ nombre: "recibir", dura: .6, f: u => {
+      const r = nuevo(), k = suave(0, .16, u) * (1 - suave(.28, 1, u)); r.y = mas([0, -pata * .07 * k, 0], F, -pata * .15 * k); pon(r, i.cadera, lat(-.1 * k), eje(.12 * k)); pon(r, i.columna, lat(-.24 * k)); pon(r, i.pecho, lat(-.2 * k), eje(.16 * k)); pon(r, i.cabeza, lat(-.22 * k), eje(-.2 * k)); pisa(r); S.forEach(x => alza(r, x, [.75, -.35, .45], [.35, .1, 1], k * .8)); return r;
+    } });
+    M.push({ nombre: "caer", dura: 1.6, queda: true, f: u => {      // de espaldas: gira sobre los talones, rebota un poco y se queda en el suelo
+      const r = nuevo(), k = lim((u - .1) / .46, 0, 1), t = tumbado(H.atras) * k ** 2.1 - .09 * Math.sin(Math.PI * lim((u - .56) / .18, 0, 1)), golpe = suave(0, .12, u) * (1 - suave(.2, .5, u)), floja = suave(.12, .6, u); r.y = mas([0, altura(H.atras, t) - altura(H.atras, 0), 0], F, -alta * sin(t) * .85); pon(r, i.cadera, lat(-t)); pon(r, i.columna, lat(-.2 * golpe + .08 * floja * (1 - floja) * 4)); pon(r, i.cabeza, lat(-.3 * golpe + .35 * floja * (1 - floja) * 4), eje(.25 * floja));
+      S.forEach(x => { paso(r, x.muslo, x.pierna, x.pie, (x.s ? .42 : .08) * floja + .35 * golpe, (x.s ? .8 : .14) * floja + .6 * golpe, .2); alza(r, x, x.s ? [.9, .15, .1] : [.9, -.55, .1], x.s ? [.75, .55, .2] : [.9, -.2, .25], Math.max(floja, golpe * .5)); }); return r;
+    } });
+    M.push({ nombre: "sentado", dura: 3.2, f: u => {      // en un asiento a la altura de la rodilla
+      const r = nuevo(), x0 = S.find(x => x.muslo >= 0); respira(r, u, .8); r.y[1] += H[x0.pie].pos[1] + m2 - H[x0.muslo].pos[1]; pon(r, i.columna, lat(.05)); pisa(r, () => por(F, m1 * .98)); S.forEach(x => alza(r, x, [.22, -.85, .45], [-.05, -.3, 1])); return r;
+    } });
     return M;
   }
   /** Matrices de los huesos (columnas) para una postura: lo que necesita la tarjeta gráfica. */
@@ -174,7 +242,7 @@ function crearEsqueleto() {
   /** Las animaciones en fotogramas, para el GLB. */
   function fotogramas(H, porSegundo = 24) {
     return animaciones(H).map(a => {
-      const n = Math.max(8, Math.round(a.dura * porSegundo)), P = Array.from({ length: n + 1 }, (_, i) => a.f(i === n ? 0 : i / n)), pistas = [];
+      const n = Math.max(8, Math.round(a.dura * porSegundo)), P = Array.from({ length: n + 1 }, (_, i) => a.f(i === n && !a.queda ? 0 : i / n)), pistas = [];
       // al saltar o golpear, el final es el principio: el último fotograma cierra la vuelta
       H.forEach((_, b) => { const giros = P.map(p => p.q[b].slice()); for (let i = 1; i <= n; i++) if (giros[i].reduce((s, x, e) => s + x * giros[i - 1][e], 0) < 0) giros[i] = giros[i].map(x => -x); const mueve = !b && P.some(p => p.y.some(x => Math.abs(x) > 1e-6)); if (giros.some(q => Math.abs(q[3]) < .999999) || mueve) pistas.push({ hueso: b, giros, ...(mueve && { sitios: P.map(p => p.y) }) }); });
       return { nombre: a.nombre, tiempos: P.map((_, i) => i / n * a.dura), pistas };
