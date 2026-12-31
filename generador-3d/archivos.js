@@ -94,7 +94,7 @@ function crearArchivos() {
     for (const g of m.grupos) { l.push("o " + limpio((g.nombre || "cuerpo") + (g.clase ? " " + g.clase : "")), "usemtl " + (g.clase || "textura")); for (let t = g.desde; t < g.desde + g.n; t += 3) l.push("f " + [0, 1, 2].map(e => { const q = m.idx[t + e] + 1; return `${q}/${q}/${q}`; }).join(" ")); }
     return letras.encode(l.join("\n"));
   }
-  const mtl = () => letras.encode(["textura", "luz", "cristal"].map(n => `newmtl ${n}\nKd 1 1 1\nmap_Kd textura.jpg\nnorm relieve.png\nmap_Bump relieve.png\n${n === "cristal" ? "d 0.3\n" : n === "luz" ? "Ke 1 1 1\nmap_Ke textura.jpg\n" : ""}`).join("\n"));
+  const mtl = () => letras.encode(["textura", "luz", "cristal"].map(n => `newmtl ${n}\nKd 1 1 1\nPr 1\nPm 1\nmap_Kd textura.jpg\nmap_Pr rugosidad.jpg\nmap_Pm metal.jpg\nnorm relieve.png\nmap_Bump relieve.png\n${n === "cristal" ? "d 0.3\n" : n === "luz" ? "Ke 1 1 1\nmap_Ke textura.jpg\n" : ""}`).join("\n"));
   /** STL con la z hacia arriba, en milímetros. sueltos: triángulos seguidos; con idx, vértices compartidos con la y arriba. */
   function stl(pos, idx, k = 1) {
     const n = (idx ? idx.length : pos.length / 3) / 3, v = new DataView(new ArrayBuffer(84 + n * 50)), p = new Float64Array(9); v.setUint32(80, n, true);

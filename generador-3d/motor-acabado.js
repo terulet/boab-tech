@@ -102,19 +102,26 @@ function crearAcabado(F) {
 
   /* ───── 2. Mallas ───── */
 
+  /** Cuánto puede exagerar la distancia una forma (telas, cuerpos aplastados): se mide una vez, en puntos repartidos por su caja. */
+  function saltoDe(p) {
+    const u = p.una; if (u.salto_) return u.salto_; const d = u.d, K = u.caja; let m = Math.max(1.15, u.salto || 0), r = 12345; if (!d) return u.salto_ = m; const az = () => (r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let i = 0; i < 72; i++) { const [x, y, z] = [0, 1, 2].map(e => { const l = K[e + 3] - K[e]; return K[e] - l * .1 + l * 1.2 * az(); }), g = Math.hypot(d(x + .7, y, z) - d(x - .7, y, z), d(x, y + .7, z) - d(x, y - .7, z), d(x, y, z + .7) - d(x, y, z - .7)) / 1.4; if (g > m) m = g; }
+    return u.salto_ = Math.min(m, 6);
+  }
   /**
    * Malla de cualquier concha con aristas vivas (contorneado dual sobre bloques: solo se mide cerca de la superficie).
    * pasos: el paso que pide cada pieza. Los bloques por donde pasa algo fino se parten en ocho, hasta dos veces,
-   * así un agujerito o una chapa delgada salen limpios sin afinar toda la concha.
+   * así un agujerito o una chapa delgada salen limpios sin afinar toda la concha. Una pieza puede traer "cerca(caja, margen)":
+   * devuelve { d, salto, paso } contando solo lo que hay por ahí.
    */
   function contornear(partes, ids, h, pasos = null) {
     const c = [INF, INF, INF, -INF, -INF, -INF]; for (const i of ids) if (!partes[i].resta) for (let e = 0; e < 3; e++) { c[e] = Math.min(c[e], partes[i].caja[e]); c[e + 3] = Math.max(c[e + 3], partes[i].caja[e + 3]); }
-    const B = 8, W = B + 1, NIV = pasos ? 2 : 0, o = [0, 1, 2].map(e => c[e] - 2.37 * h), nb = [0, 1, 2].map(e => Math.ceil((c[e + 3] - o[e] + 2 * h) / h / B)), M = [new Map(), new Map(), new Map()], clave = (i, j, k) => (k * 1024 + j) * 1024 + i, saltoDe = i => partes[i].una.salto || 1.15;
+    const B = 8, W = B + 1, NIV = pasos ? 2 : 0, o = [0, 1, 2].map(e => c[e] - 2.37 * h), nb = [0, 1, 2].map(e => Math.ceil((c[e + 3] - o[e] + 2 * h) / h / B)), M = [new Map(), new Map(), new Map()], clave = (i, j, k) => (k * 1024 + j) * 1024 + i, solo = ids.some(i => partes[i].cerca);
     const pide = (n, i, j, k) => { const q = clave(i, j, k); let b = M[n].get(q); if (!b) M[n].set(q, b = { v: null, f: null, c: null, partido: false, i, j, k }); return b; };
     const mirar = (n, i, j, k, de) => {
       const h1 = h / (1 << n), R = B / 2 * h1 * Math.sqrt(3), x = o[0] + (i + .5) * B * h1, y = o[1] + (j + .5) * B * h1, z = o[2] + (k + .5) * B * h1, L = cercanas(partes, de, [x, y, z, x, y, z], R + 2); if (!L.some(i => !partes[i].resta)) return;
-      const f = campo(partes, L), H = Math.max(...L.map(saltoDe)); if (Math.abs(f(x, y, z)) > R * H + 2) return;
-      if (n < NIV && L.some(i => h1 > pasos.get(i) * 1.25 && Math.abs(partes[i].d(x, y, z)) < R * saltoDe(i) + 1)) { pide(n, i, j, k).partido = true; for (let q = 0; q < 8; q++) mirar(n + 1, i * 2 + (q & 1), j * 2 + (q >> 1 & 1), k * 2 + (q >> 2), L); return; }
+      const Q = solo && L.map(i => ({ ...partes[i], ...partes[i].cerca([x, y, z, x, y, z], R + 2) })), f = solo ? campo(Q, Q.map((_, i) => i)) : campo(partes, L), saltos = L.map((i, k) => solo ? Q[k].salto : saltoDe(partes[i])), H = Math.max(...saltos); if (Math.abs(f(x, y, z)) > R * H + 2) return;
+      if (n < NIV && L.some((i, k) => h1 > (solo ? Q[k].paso : pasos.get(i)) * 1.25 && Math.abs((solo ? Q[k] : partes[i]).d(x, y, z)) < R * saltos[k] + 1)) { pide(n, i, j, k).partido = true; for (let q = 0; q < 8; q++) mirar(n + 1, i * 2 + (q & 1), j * 2 + (q >> 1 & 1), k * 2 + (q >> 2), L); return; }
       const v = new Float32Array(W * W * W); let mas = false, menos = false;
       // por octavos: los que la superficie no toca solo necesitan el signo
       for (let s = 0; s < 8; s++) {
@@ -334,12 +341,19 @@ function crearAcabado(F) {
   function mallar(C, e, calidad = 1) {
     for (const m of C.moldes) {
       const fino = Math.max(...m.lista.map(i => m.partes[i].detalle || 1)) > 1 ? Math.max(...m.lista.map(i => m.partes[i].detalle || 1)) : Math.min(1, ...m.lista.map(i => m.partes[i].detalle || 1));      // ojos y caras, con más lados; lo que pide menos, con menos
-      if (m.una && m.una.malla) { if (m.e !== e) { m.malla = F.soldar(m.una.malla(e / fino)); m.e = e; } continue; }
+      if (m.una && m.una.malla) { if (m.e !== e) { m.malla = F.soldar(m.una.malla(e / fino)); if (e > 2.4 && m.malla.tri.length > 180) m.malla = simplificar(m.malla, e * .4 / Math.min(fino, 2)); m.e = e; } continue; }
       if (!m.densa) { const h = pasoDe(m.partes, m.lista, calidad); m.densa = sinMigas(contornear(m.partes, m.lista, h, pasosDe(m.partes, m.lista, h, 80000 * calidad))); m.malla = m.densa; m.e = 0; }
       if (m.e < e) { m.malla = simplificar(m.malla, e * .55 / Math.min(fino, 2)); m.e = e; }
     }
-    for (const c of C.lista) if (c.hecha !== c.molde.malla) { const w = llevar(c.molde.malla, c.A, c.t); c.pos = w.pos; c.tri = w.tri; c.hecha = c.molde.malla; c.tapa = null; }
+    for (const c of C.lista) if (c.hecha !== c.molde.malla) { const w = llevar(c.molde.malla, c.A, c.t); if (c.crece > 1) for (let i = 0; i < w.pos.length; i++) w.pos[i] = c.raiz[i % 3] + (w.pos[i] - c.raiz[i % 3]) * c.crece; c.pos = w.pos; c.tri = w.tri; c.hecha = c.molde.malla; c.tapa = null; }
     return C.lista.reduce((s, c) => s + c.tri.length / 3, 0);
+  }
+  /**
+   * Versión ligera: de lo sembrado (hojas, flores, piedras) se queda uno de cada `k` sitios, algo más grande. Se nota mucho menos que
+   * deformar las piezas grandes. Devuelve si había algo que aclarar.
+   */
+  function aclarar(partes, C, k) {
+    let hay = false; for (const c of C.lista) { const p = c.sola >= 0 && partes[c.sola]; if (!p || !p.raiz || p.sitios < 40) continue; hay = true; c.raiz = p.raiz; c.fuera = p.turno % k !== 0; c.crece = Math.pow(k, .4); c.hecha = null; } return hay;
   }
   const cajaDe = P => { const c = [INF, INF, INF, -INF, -INF, -INF]; for (let i = 0; i < P.length; i++) { const e = i % 3, v = P[i]; if (v < c[e]) c[e] = v; if (v > c[e + 3]) c[e + 3] = v; } return c; };
 
@@ -348,8 +362,8 @@ function crearAcabado(F) {
     const g = C.holgura || 0;      // lo que se va a doblar guarda también lo que está tapado por poco
     const cajas = C.lista.map(c => cajaDe(c.pos)), f = C.lista.map(c => campo(partes, c.ids)), macizo = C.lista.map(c => !c.ids.some(i => partes[i].material === "cristal")); let quedan = 0;
     C.lista.forEach((c, k) => {
-      if (c.tapa) { quedan += c.vistos; return; }
-      const V = [], cerca = []; C.lista.forEach((o, j) => { if (j !== k && macizo[j] && o.grupo === c.grupo && pisan(cajas[k], cajas[j], .1)) { V.push(j); const L = o.ids.length > 1 ? cercanas(partes, o.ids, cajas[k], 2) : o.ids; cerca[j] = L.length && L.length < o.ids.length ? campo(partes, L) : f[j]; } });
+      if (c.fuera) { c.tapa = new Uint8Array(c.tri.length / 3).fill(1); c.vistos = 0; return; } if (c.tapa) { quedan += c.vistos; return; }
+      const V = [], cerca = []; C.lista.forEach((o, j) => { if (j !== k && !o.fuera && macizo[j] && o.grupo === c.grupo && pisan(cajas[k], cajas[j], .1)) { V.push(j); const L = o.ids.length > 1 ? cercanas(partes, o.ids, cajas[k], 2) : o.ids; cerca[j] = L.length && L.length < o.ids.length ? campo(partes, L) : f[j]; } });
       const P = c.pos, T = c.tri, nt = T.length / 3, tapa = c.tapa = new Uint8Array(nt), nv = P.length / 3, est = new Int8Array(nv); let n = [0, 0, 0];
       const dentro = (x, y, z) => { for (const j of V) { const q = cajas[j]; if (x < q[0] - .1 || y < q[1] - .1 || z < q[2] - .1 || x > q[3] + .1 || y > q[4] + .1 || z > q[5] + .1) continue; const d = cerca[j](x, y, z); if (d < -.06 - g) return true; if (!g && d < .06 && (cerca[j](x + n[0] * .4, y + n[1] * .4, z + n[2] * .4) < d || j > k)) return true; } return false; };
       c.vistos = nt; if (!V.length) { quedan += nt; return; }
@@ -739,8 +753,17 @@ function crearAcabado(F) {
     let G2 = 0; const acum = [0, 0, 0, 0];
     const mirar = (x, y, z, a, b, c, de) => { let r = 0, g = 0, l = 0, s = 0, m = 0; for (const v of vistas) { const w = ve(v, x, y, z, a, b, c, de, false); if (w < .004) continue; const p = w * G2 * G2 * G2; r += sal[0] * p; g += sal[1] * p; l += sal[2] * p; s += p; if (w > m) m = w; } if (s) { acum[0] = r / s; acum[1] = g / s; acum[2] = l / s; } acum[3] = m; return m; };
 
-    const nivel = (quiero, T) => {
-      let e = o.fino || .16, hay; for (;;) { const todos = mallar(C, e, o.calidad); if (quiero < 0 && e < .48 && todos > 170000) { e = .5; continue; } hay = tapar(partes, C); if (!quiero || hay <= (quiero > 0 ? quiero * 1.02 : 40000) || (quiero < 0 && e >= .48 && hay <= 90000) || e > (o.tope || 60)) break; if (quiero < 0) { e *= lim(Math.pow(hay / (e < .48 ? 40000 : 90000), 1.1), 1.1, Math.max(1.1, e < .48 ? .5 / e : 2.6)); continue; } e *= lim(Math.pow(hay / quiero, 1.1), 1.1, 2.6); } marca("nivel");
+    /** quiero: triángulos (0, todos; negativo, los que pida). ligera: la versión de móvil, que con cientos de piezas no puede bajar tanto. */
+    const nivel = (quiero, T, ligera) => {
+      let e = o.fino || .16, hay, claro = o.avance ? 4 : 1; if (ligera) quiero = lim(quiero + 28 * (C.moldes.length - 40), quiero, quiero * 3);
+      for (;;) {
+        const todos = mallar(C, e, o.calidad); if (quiero < 0 && e < .48 && todos > 170000) { e = .5; continue; } hay = tapar(partes, C);
+        if (!quiero || hay <= (quiero > 0 ? quiero * 1.02 : 40000) || (quiero < 0 && e >= .48 && hay <= 90000) || (o.tope && e > o.tope)) break;
+        if (quiero < 0) { if (e > 60) break; e *= lim(Math.pow(hay / (e < .48 ? 40000 : 90000), 1.1), 1.1, Math.max(1.1, e < .48 ? .5 / e : 2.6)); continue; } const sube = lim(Math.pow(hay / quiero, 1.1), 1.1, 2.6); if (o.tope) { e *= sube; continue; }
+        if (e > 2.4 && claro < 4) { claro = aclarar(partes, C, claro + 1) ? claro + 1 : 4; continue; }      // antes que deformar lo grande, menos hojas
+        if (e >= 16 || (ligera && e >= 6 && hay <= 19500)) break; e = e < 6 ? Math.min(6, e * sube) : e * 1.25;
+      }
+      marca("nivel");
       const M0 = T > 3000 ? 3 : 2, R = [], donde = [], lejos = e > .8;
       for (const m of C.moldes) {
         const nt = m.malla.tri.length / 3, vale = new Uint8Array(nt); for (const c of m.copias) for (let i = 0; i < nt; i++) if (!c.tapa[i]) vale[i] = 1;
@@ -861,8 +884,8 @@ function crearAcabado(F) {
           l.m.islas.forEach((s, i) => {
             const q = l.sitios[i], nuevo = new Int32Array(s.v.length).fill(-1), pon = j => {
               if (nuevo[j] >= 0) return nuevo[j]; const k = s.v[j] * 3, x = P[k], y = P[k + 1], z = P[k + 2], n = [s.nor[j * 3], s.nor[j * 3 + 1], s.nor[j * 3 + 2]], h = n[0] * q.E1[0] + n[1] * q.E1[1] + n[2] * q.E1[2]; let T = F.unit([q.E1[0] - n[0] * h, q.E1[1] - n[1] * h, q.E1[2] - n[2] * h]);
-              const Pw = F.lleva(A, x, y, z), Nw = F.lleva(A, ...n), Tw = F.lleva(A, ...T), Bw = F.lleva(A, -q.E2[0], -q.E2[1], -q.E2[2]); Nw[1] *= -1; Tw[1] *= -1; Bw[1] *= -1; const X = F.cruz(Nw, Tw);
-              pos.push(Pw[0] + d[0], -(Pw[1] + d[1]), Pw[2] + d[2]); nor.push(...Nw); tan.push(...Tw, X[0] * Bw[0] + X[1] * Bw[1] + X[2] * Bw[2] < 0 ? -1 : 1); uv.push((q.x + q.k * (x * q.E1[0] + y * q.E1[1] + z * q.E1[2])) / W, (q.y + q.k * (x * q.E2[0] + y * q.E2[1] + z * q.E2[2])) / H); if (c.sola < 0) l.m.f(x, y, z); pz.push(partes[c.sola < 0 ? DUENO : c.sola].orden); return nuevo[j] = pos.length / 3 - 1;
+              const Pw = F.lleva(A, x, y, z), g = c.crece > 1 ? c.crece : 1, Nw = F.lleva(A, ...n), Tw = F.lleva(A, ...T), Bw = F.lleva(A, -q.E2[0], -q.E2[1], -q.E2[2]); Nw[1] *= -1; Tw[1] *= -1; Bw[1] *= -1; const X = F.cruz(Nw, Tw);
+              if (g > 1) for (let e = 0; e < 3; e++) Pw[e] = c.raiz[e] + (Pw[e] + d[e] - c.raiz[e]) * g - d[e]; pos.push(Pw[0] + d[0], -(Pw[1] + d[1]), Pw[2] + d[2]); nor.push(...Nw); tan.push(...Tw, X[0] * Bw[0] + X[1] * Bw[1] + X[2] * Bw[2] < 0 ? -1 : 1); uv.push((q.x + q.k * (x * q.E1[0] + y * q.E1[1] + z * q.E1[2])) / W, (q.y + q.k * (x * q.E2[0] + y * q.E2[1] + z * q.E2[2])) / H); if (c.sola < 0) l.m.f(x, y, z); pz.push(partes[c.sola < 0 ? DUENO : c.sola].orden); return nuevo[j] = pos.length / 3 - 1;
             };
             for (let k = 0; k < s.t.length; k++) { if (c.tapa[s.t[k]]) continue; const a = pon(s.tri[k * 3]), b = pon(s.tri[k * 3 + 1]), e = pon(s.tri[k * 3 + 2]); if (gira) idx.push(a, b, e); else idx.push(a, e, b); }
           });
@@ -872,12 +895,12 @@ function crearAcabado(F) {
       marca("vertices");
       return { pos: Float32Array.from(pos), nor: Float32Array.from(nor), uv: Float32Array.from(uv), tan: Float32Array.from(tan), idx: Uint32Array.from(idx), pz: Uint16Array.from(pz), tex, nrm, mr, tw: W, th: H, nw, nh, grupos: salen, error: e, densidad: k };
     };
-    const s = nivel(o.triangulos, o.textura), niveles = (o.niveles || []).map(([q, T]) => nivel(q, T));
+    const s = nivel(o.triangulos, o.textura), niveles = (o.niveles || []).map(([q, T]) => nivel(q, T, true));
     return { ...s, niveles, C, manchas: M, tonos, tiempos };
   }
   /** Lo transparente y lo que da luz van aparte: necesitan su propio material. */
   function claseDe(partes, c) { const S = c.ids.filter(i => !partes[i].resta), todas = f => S.every(i => partes[i].def && f(partes[i])); return todas(p => p.material === "cristal" && p.def.transparente === true) ? "cristal" : todas(p => p.def.luz === true) ? "luz" : ""; }
 
-  return { MATERIALES, materialDe, fusionDe, conchas, campo, cercanas, contornear, simplificar, sinMigas, separar, pasoDe, pasosDe, pisan, suave, dueno: () => DUENO, crearConchas, mallar, tapar, islas, empaquetar, llevar, determinante, cajaDe, mirarDesde, fotoDeTrabajo, limpiarFotos, rejillaUnion, altura, sangrar, acabar, manchas };
+  return { MATERIALES, materialDe, fusionDe, conchas, campo, cercanas, saltoDe, contornear, simplificar, sinMigas, separar, pasoDe, pasosDe, pisan, suave, dueno: () => DUENO, crearConchas, mallar, aclarar, tapar, islas, empaquetar, llevar, determinante, cajaDe, mirarDesde, fotoDeTrabajo, limpiarFotos, rejillaUnion, altura, sangrar, acabar, manchas };
 }
 if (typeof module !== "undefined") module.exports = crearAcabado;

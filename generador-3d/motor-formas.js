@@ -395,12 +395,12 @@ function crearFormas() {
         return { salto: 2, d, malla: m, caja: [a0, y[0], z[0], a1, y[1], z[1]], fino };
       }
       case "esfera": case "elipsoide": {
-        const c = v3(p.c, 0), r = (Array.isArray(p.r) ? v3(p.r, 50) : [p.r, p.r, p.r].map(n => num(n, 50))).map(n => Math.max(MIN, Math.abs(n))), q = r.indexOf(Math.min(...r)), [i, j] = [(q + 1) % 3, (q + 2) % 3];
+        const c = v3(p.c, 0), r = (Array.isArray(p.r) ? v3(p.r, 50) : [p.r, p.r, p.r].map(n => num(n, 50))).map(n => Math.max(MIN, Math.abs(n))), corto = Math.min(...r) ** 2, q = r.indexOf(Math.min(...r)), [i, j] = [(q + 1) % 3, (q + 2) % 3];
         return centrada(p, c, r, (x, y, z) => {
           const a = x / r[0], b = y / r[1], e = z / r[2], k0 = hip(a, b, e), k1 = hip(a / r[0], b / r[1], e / r[2]);
-          return k1 < 1e-9 ? -Math.min(...r) : k0 * (k0 - 1) / k1;
+          return k0 > 1 ? k0 * (k0 - 1) / k1 : (k1 - Math.sqrt(k1 * k1 + (1 - k0 * k0) / corto)) * corto;      // por dentro, la distancia de verdad aunque sea muy plana
         }, er => {
-          const R = Math.max(r[i], r[j]), N = lados(R, er), m = Math.max(3, Math.ceil(lados(R, er * 1.3) / 2)), an = [], pt = (u, a, b) => { const s = [0, 0, 0]; s[q] = u * r[q]; s[i] = a * r[i]; s[j] = b * r[j]; return s; };
+          const R = Math.max(r[i], r[j]), N = lados(R, er), m = R < er * 1.8 ? 2 : Math.max(3, Math.ceil(lados(R, er * 1.3) / 2)), an = [], pt = (u, a, b) => { const s = [0, 0, 0]; s[q] = u * r[q]; s[i] = a * r[i]; s[j] = b * r[j]; return s; };
           for (let k = 0; k <= m; k++) { const f = k / m * Math.PI; an.push(k && k < m ? circulo(N, (a, b) => pt(-Math.cos(f), Math.sin(f) * a, Math.sin(f) * b)) : [pt(k ? 1 : -1, 0, 0)]); }
           return piel(an);
         }, r[q]);
@@ -500,6 +500,7 @@ function crearFormas() {
           const X = Math.abs(x), Y = Math.abs(y), hex = Math.max(X * q + Y * .5, Y) - r * q, v = Math.abs(z) - h, d1 = hip(Math.max(hex, 0), Math.max(v, 0)) + Math.min(Math.max(hex, v), 0), u = hip(x, y) - W, w = Math.abs(z + h - a) - a;
           return Math.min(d1, hip(Math.max(u, 0), Math.max(w, 0)) + Math.min(Math.max(u, w), 0));
         }, er => {
+          if (W < er * 2.2) return piel([circulo(6, (u, v) => [u * r, v * r, -h]), circulo(6, (u, v) => [u * r, v * r, h])]);      // de lejos basta la cabeza
           const N = lados(W, er, 8), A = piel([circulo(N, (u, v) => [u * W, v * W, -h]), circulo(N, (u, v) => [u * W, v * W, -h + 2 * a])]), o = r * .14, B = piel([circulo(6, (u, v) => [u * r, v * r, -h + 2 * a]), circulo(6, (u, v) => [u * r, v * r, h - o]), circulo(6, (u, v) => [u * (r - o), v * (r - o), h])]), n = A.pos.length / 3;
           B.tri.splice(72, 12);      // la base de la cabeza queda tapada por la arandela
           return { pos: [...A.pos, ...B.pos], tri: [...A.tri, ...B.tri.map(i => i + n)] };
@@ -551,9 +552,10 @@ function crearFormas() {
       if (dentro) { if (p.espejo === true) L = L.flatMap(([A, t]) => [[A, t], [por(enX, A), [-t[0], t[1], t[2]]]]); if (p.espejoZ === true) L = L.flatMap(([A, t]) => [[A, t], [por(enZ, A), [t[0], t[1], -t[2]]]]); }      // escrita dentro de un conjunto: el espejo es el del conjunto
       if (S.length) L = S.flatMap(M => L.map(([A, t]) => [por(M.A, A), lleva(M.A, ...t).map((x, i) => x + M.t[i])]));      // un conjunto colocado y girado entero, una vez o varias
       const ex = 2 * num(plano.ejeX, 500), ez = 2 * num(plano.ejeZ, 0), X = p.espejo === true && !dentro, Z = p.espejoZ === true && !dentro;
-      for (const [A, t] of L) {
+      const W = p.siembra && L.length / p.siembra.t.length;      // lo sembrado recuerda en qué sitio cae cada copia: la versión ligera deja uno de cada varios
+      for (const [i, [A, t]] of L.entries()) {
         if (sal.length >= tope) break;
-        const pon = (A, t, espejo) => sal.push({ ...base, par: X || Z, espejo, ...copiar(una, A, t), copia: sal.length - base.de });
+        const pon = (A, t, espejo) => sal.push({ ...base, par: X || Z, espejo, ...copiar(una, A, t), copia: sal.length - base.de, ...(W && { raiz: p.siembra.t[i / W | 0], turno: p.siembra.j + p.siembra.k * (i / W | 0), sitios: p.siembra.n }) });
         pon(A, t, dentro && determinante(A) < 0);
         if (X) pon(por(enX, A), [ex - t[0], t[1], t[2]], true);
         if (Z) pon(por(enZ, A), [t[0], t[1], ez - t[2]], true);

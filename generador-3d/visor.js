@@ -9,7 +9,7 @@
 function crearVisor(lienzo) {
   "use strict";
   const gl = lienzo.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
-  if (!gl) return { ok: false, cargar() {}, vaciar() {}, pintar() {}, encajar: v => v, tocar: () => null, colores() {}, alVolver() {}, perdido: () => false };
+  if (!gl) return { ok: false, cargar() {}, repintar() {}, vaciar() {}, pintar() {}, encajar: v => v, tocar: () => null, colores() {}, alVolver() {}, perdido: () => false };
   const LADO = 1536, HUESOS = 40; let P = {}, malla = null, tx = {}, FB = {}, vao, bufs = [], env, sh, lineas = null, colores = { mesa: [1, 1, 1], pieza: [.8, .5, .3], rejilla: [.8, .8, .8] };
 
   /* ───── Matrices por columnas ───── */
@@ -129,12 +129,15 @@ function crearVisor(lienzo) {
     [[pos, 3], [nor, 3], [g.uv, 2], [g.tan, 4], [g.hj, 4], [g.hw, 4]].forEach(([a, k], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, bufs[i]); gl.bufferData(gl.ARRAY_BUFFER, a || cero, gl.STATIC_DRAW); if (a) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, a instanceof Uint8Array ? gl.UNSIGNED_BYTE : gl.FLOAT, false, 0, 0); } else { gl.disableVertexAttribArray(i); gl.vertexAttrib4f(i, i === 5 ? 1 : 0, 0, 0, i === 3 ? 1 : 0); } });
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs[6]); if (g.idx) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.idx, gl.STATIC_DRAW); gl.bindVertexArray(null);
     for (const t of Object.values(tx)) gl.deleteTexture(t); tx = {};
-    if (g.tex) {
-      const an = gl.getExtension("EXT_texture_filter_anisotropic"), pon = (a, w, h, f) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, f, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(a.buffer, a.byteOffset, a.length)); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t; };
-      tx = { tex: pon(g.tex, g.tw, g.th, gl.SRGB8_ALPHA8), nrm: pon(g.nrm, g.nw || g.tw, g.nh || g.th, gl.RGBA8), mr: pon(g.mr, g.nw || g.tw, g.nh || g.th, gl.RGBA8) };
-    }
+    if (g.tex) tx = { tex: textura(g.tex, g.tw, g.th, gl.SRGB8_ALPHA8), nrm: textura(g.nrm, g.nw || g.tw, g.nh || g.th, gl.RGBA8), mr: textura(g.mr, g.nw || g.tw, g.nh || g.th, gl.RGBA8) };
     return malla;
   }
+  function textura(a, w, h, f) {
+    const an = gl.getExtension("EXT_texture_filter_anisotropic"), t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, f, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(a.buffer, a.byteOffset, a.length)); gl.generateMipmap(gl.TEXTURE_2D);
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t;
+  }
+  /** Cambia solo el color y el brillo del modelo que ya está puesto. */
+  function repintar(g) { if (!malla || malla.g !== g || !tx.tex || gl.isContextLost()) return; gl.deleteTexture(tx.tex); gl.deleteTexture(tx.mr); tx.tex = textura(g.tex, g.tw, g.th, gl.SRGB8_ALPHA8); tx.mr = textura(g.mr, g.nw || g.tw, g.nh || g.th, gl.RGBA8); }
 
   /* ───── Dibujo ───── */
   const lin = c => c.map(x => Math.pow(x, 2.2));
@@ -207,6 +210,6 @@ function crearVisor(lienzo) {
   iniciar();
   // el móvil puede quitarle la gráfica a la página al cambiar de aplicación: se vuelve a montar
   let alVolver = null; lienzo.addEventListener("webglcontextlost", e => e.preventDefault()); lienzo.addEventListener("webglcontextrestored", () => { iniciar(); if (malla) cargar(malla.g); alVolver?.(); });
-  return { ok: true, gl, cargar, pintar, encajar, vaciar() { malla = null; if (gl.isContextLost()) return; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(...colores.mesa, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }, tocar, huesos: HUESOS, perdido: () => gl.isContextLost(), get malla() { return malla; }, colores: c => Object.assign(colores, c), alVolver: f => { alVolver = f; } };
+  return { ok: true, gl, cargar, repintar, pintar, encajar, vaciar() { malla = null; if (gl.isContextLost()) return; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(...colores.mesa, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }, tocar, huesos: HUESOS, perdido: () => gl.isContextLost(), get malla() { return malla; }, colores: c => Object.assign(colores, c), alVolver: f => { alVolver = f; } };
 }
 if (typeof module !== "undefined") module.exports = crearVisor;

@@ -53,6 +53,837 @@ grupo({ movil: "tapa" }, () => {
 pieza({ nombre: "cerradura", tipo: "caja", c: [0, alto - 74, Z + 5], r: [44, 40, 8], redondeo: 6, color: oro, material: "metal", capas: [{ tipo: "suciedad", color: "#5b3d10", cantidad: .7 }] });
 pieza({ nombre: "ojo cerradura", tipo: "elipsoide", c: [0, alto - 86, Z + 13], r: [8, 8, 4], color: "#1b1210", material: "metal" });
 pieza({ nombre: "asa lateral", tipo: "tubo", puntos: [[X + 6, alto * .62, 60], [X + 40, alto * .55, 50], [X + 44, alto * .45, 0], [X + 40, alto * .55, -50], [X + 6, alto * .62, -60]], r: 8, color: hierro, material: "metal", espejo: true });` },
+{ nombre: "Casa seta", pedido: "una casita dentro de una seta gigante, con puerta redonda, ventanas con luz, chimenea, escalera, farolillo y un cartel que pone TIENDA", codigo: `modelo({nombre:"Tienda en una seta gigante", alto:600});
+
+// ───────── MEDIDAS ─────────
+const alto = medida("Altura del tallo", 540, 480, 620);
+const Rt = medida("Grosor del tallo", 215, 190, 245);
+const Rs = medida("Ancho del sombrero", 420, 370, 480);
+const Hs = medida("Altura del sombrero", 320, 240, 390);
+const tamPuerta = medida("Tamaño de la puerta", 86, 70, 96);
+const Hc = medida("Altura de la chimenea", 140, 90, 220);
+
+// ───────── AYUDAS ─────────
+const rad = g => g*Math.PI/180;
+const polar = (az, r) => [Math.sin(rad(az))*r, Math.cos(rad(az))*r];   // [x,z]: 0 delante, 90 derecha
+const arco = (a0, a1, n, r, y, g) => Array.from({length:n}, (_, i) => {
+  const [x, z] = polar(a0 + (a1-a0)*i/(n-1), r);
+  return g ? [x,y,z,g] : [x,y,z];
+});
+const radioEn = (perfil, y) => {
+  for (let i = 1; i < perfil.length; i++) {
+    const [y0,r0] = perfil[i-1], [y1,r1] = perfil[i];
+    if (y <= y1) return r0 + (r1-r0)*Math.max(0, (y-y0)/(y1-y0));
+  }
+  return perfil[perfil.length-1][1];
+};
+const alturaEn = (perfil, r) => {
+  for (let i = perfil.length-1; i > 0; i--) {
+    const [y0,r0] = perfil[i-1], [y1,r1] = perfil[i];
+    if (r <= r0) return y1 + (y0-y1)*(r-r1)/(r0-r1);
+  }
+  return 0;
+};
+const tono = (hex, d) => "#" + [1,3,5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i,i+2),16)+d))).toString(16).padStart(2,"0")).join("");
+const elige = lista => lista[Math.min(lista.length-1, Math.floor(azar(0, lista.length)))];
+
+// ───────── PROPORCIONES ─────────
+const Y0 = 44, nE = 4, hE = alto*.035, fE = 40;            // césped y escalones
+const yR = Y0 + 8 + hE*(nE+1);                              // rellano y suelo de la tienda
+const Rp = Math.min(tamPuerta, (alto-yR-210)/2);            // radio de la puerta
+const yP = yR + 8 + Rp;                                     // centro de la puerta
+const perfT = [[Y0-10,Rt*1.36],[Y0+26,Rt*1.22],[Y0+95,Rt*1.08],[Y0+190,Rt],[alto*.72,Rt*.95],[alto*.88,Rt*.9],[alto+70,Rt*.86]];
+const rT = y => radioEn(perfT, y);
+const Rg = Rt*1.36, Rb = Math.max(Rs*1.1, Rt+285);          // pie del tallo e isla
+const zP = rT(yP) + 8, zDel = zP + 13;                      // plano de la puerta y frente del marco
+const zA = Math.sqrt((Rt*.95)**2 - (Rp+42)**2) - 8;         // hasta dónde se hunde el marco
+const xE = Rp + 52, zR1 = zP + 66;                          // medio ancho de la escalera y borde del rellano
+const yW = Math.min(yR+150, alto-238), yT = alto - 60;      // ventanas y techo de la tienda
+
+// ───────── MATERIALES ─────────
+const crema = "#efdfbd", rojo = "#c8321f", turquesa = "#2c8583", nogal = "#7b4c2a", roble = "#a66f3e";
+const grises = ["#a59e8f","#8e877a","#b3ac9b","#978d7c","#a09684"];
+const verdes = ["#6ba347","#86b950","#558a3b","#9bc95f"];
+const huella = 36; // fondo de cada peldaño: la escalera acaba antes del borde de la isla
+const mad = (color, mas = []) => ({color, material:"madera", capas:[{tipo:"suciedad",color:"#3a2412",cantidad:.42},{tipo:"desgaste",color:"#e0b27c",cantidad:.4}, ...mas]});
+const pied = (color, mas = []) => ({color, material:"piedra", capas:[{tipo:"suciedad",color:"#6a6150",cantidad:.32},{tipo:"desgaste",color:"#ddd6c4",cantidad:.3}, ...mas]});
+const hierro = {color:"#3b3d42", material:"metal", capas:[{tipo:"desgaste",color:"#8d9097",cantidad:.45},{tipo:"manchas",color:"#6a3f26",tam:14,cantidad:.25}]};
+const laton = {color:"#c08f3c", material:"metal", capas:[{tipo:"suciedad",color:"#4a3312",cantidad:.6},{tipo:"desgaste",color:"#f3d890",cantidad:.5}]};
+const lumbre = {color:"#ffb63c", luz:true};
+const gorro = {color:rojo, material:"pintura", capas:[{tipo:"suciedad",color:"#5a100b",cantidad:.5},{tipo:"desgaste",color:"#ea6a4a",cantidad:.3}]};
+const pinta = {color:"#f7ecd6", material:"pintura", capas:[{tipo:"suciedad",color:"#b99a6c",cantidad:.5}]};
+
+// ───────── ISLA ─────────
+pieza({nombre:"asiento de la isla", tipo:"cilindro", c:[0,9,0], r:[Rb*.88,9,Rb*.88], redondeo:4, ...pied("#5d4028")});
+pieza({nombre:"tierra", tipo:"torno", c:[0,0,0], perfil:[[11,Rb*.86],[17,Rb*.94],[28,Rb*.975],[Y0-6,Rb*.97],[Y0-2,Rb*.9]], color:"#7d5535", material:"piedra", relieve:{tipo:"roca",tam:52,alto:11},
+  capas:[{tipo:"degradado",color:"#4f3420",eje:"y",de:36,a:8},{tipo:"manchas",color:"#9a6e45",tam:46,cantidad:.4},{tipo:"suciedad",color:"#2e1d10",cantidad:.7}]});
+pieza({nombre:"césped", tipo:"torno", c:[0,0,0], perfil:[[Y0-14,Rb*.965],[Y0-8,Rb],[Y0+1,Rb*.995],[Y0+7,Rb*.94],[Y0+9,Rb*.6],[Y0+10,3]], color:"#5f8d3b", material:"piedra", relieve:{tipo:"bultos",tam:170,alto:5},
+  capas:[{tipo:"manchas",color:"#7ba648",tam:170,cantidad:.35,fuerza:.7},{tipo:"manchas",color:"#4f7a33",tam:80,cantidad:.22,fuerza:.55},{tipo:"suciedad",color:"#3d5f28",cantidad:.3}]});
+// Piedras que asoman por todo el canto de la isla
+pieza({nombre:"piedra del canto", tipo:"elipsoide", c:[0,0,3], r:[24,12,18], color:grises[0], material:"piedra", capas:[{tipo:"suciedad",color:"#5a4f3f",cantidad:.4}], relieve:{tipo:"roca",tam:18,alto:3},
+  esparce:{sobre:"tierra", n:46, lado:[0,1,0], abre:140, zona:[-Rb*1.2,20,-Rb*1.2,Rb*1.2,Y0-12,Rb*1.2], giro:12, varia:[.6,1.3], tonos:grises}});
+
+// ───────── TALLO: raíces, habitación y vano ─────────
+pieza({nombre:"tallo", tipo:"torno", c:[0,0,0], perfil:perfT, color:crema, material:"cuero", fusion:22, relieve:{tipo:"corteza",eje:"y",tam:54,alto:5},
+  capas:[{tipo:"degradado",color:"#b48a58",eje:"y",de:Y0+170,a:Y0},{tipo:"degradado",color:"#cfae7c",eje:"y",de:alto*.7,a:alto+10},{tipo:"manchas",color:"#e3cfa4",tam:130,cantidad:.3},{tipo:"suciedad",color:"#a07c4a",cantidad:.4}]});
+// Las raíces nacen arriba, como nervios del tallo, y se abren al llegar al suelo
+[72, 100, 130, 176, 236, 270, 302].forEach((az, i) => {
+  const a = az + azar(-4,4), p = (r, y, g, d) => { const [x,z] = polar(a+d, r); return [x,y,z,g]; };
+  pieza({nombre:"raíz "+(i+1), tipo:"tubo", puntos:[p(rT(Y0+205)-11,Y0+205,8,-4), p(rT(Y0+125)-7,Y0+125,16,-1), p(rT(Y0+72)-5,Y0+72,24,1), p(Rg*.93,Y0+34,25,2), p(Rg*1.13,Y0+12,16,5), p(Rg*1.3,Y0,8,azar(-4,10))],
+    color:tono(crema,azar(-14,0)), material:"cuero", fusion:24, con:["tallo"], relieve:{tipo:"corteza",eje:"y",tam:30,alto:3}, capas:[{tipo:"degradado",color:"#b48a58",eje:"y",de:Y0+170,a:Y0},{tipo:"suciedad",color:"#7d5c34",cantidad:.5}]});
+});
+pieza({nombre:"hueco de la habitación", tipo:"cilindro", c:[0,(yR+yT)/2,0], r:[Rt*.76,(yT-yR)/2,Rt*.76], redondeo:20, color:"#f2d29a", material:"madera", resta:true, con:["tallo"]});
+pieza({nombre:"hueco de la puerta", tipo:"cilindro", c:[0,yP,Rt*.95], r:[Rp+3,Rt*.42,Rp+3], rot:[90,0,0], color:"#dfb67e", material:"madera", resta:true, con:["tallo"]});
+// Almohadillas de musgo apretadas, entre raíz y raíz
+[118, 153, 194, -76].forEach((az, i) => {
+  const [x,z] = polar(az, 1);
+  pieza({nombre:"musgo del pie "+(i+1), tipo:"elipsoide", c:[0,0,1], r:[16,12,8], color:verdes[2], material:"tela", esparce:{sobre:"tallo", n:22, lado:[x,.5,z], abre:24, zona:[-Rg,Y0,-Rg,Rg,Y0+54,Rg], giro:90, varia:[.6,1.35], tonos:["#5d8a3a","#74a046","#4d7a33"]}});
+});
+
+// Puertecita del ratón, al pie del costado derecho, entre dos raíces
+{
+  const rr = 21, posada = {desde:[Rb*1.1,Y0+36,polar(86,rT(Y0+36))[1]], sobre:"tallo"}, [x,z] = polar(86, rT(Y0+14)+17);
+  pieza({nombre:"puertecita del ratón", tipo:"cilindro", c:[0,0,2], r:[rr,5,rr], rot:[90,0,0], redondeo:1.5, ...mad("#b8452e", [{tipo:"rayas",color:"#5a1d12",eje:"x",tam:10.5,ancho:.14}]), ...posada});
+  pieza({nombre:"marco del ratón", tipo:"toro", c:[0,0,4], R:rr+2, r:5.5, ...mad(nogal), ...posada});
+  pieza({nombre:"ventanuco del ratón", tipo:"elipsoide", c:[0,7,6.5], r:[6,6,3], ...lumbre, ...posada});
+  pieza({nombre:"pomo del ratón", tipo:"elipsoide", c:[11.5,-3,9], r:[3,3,3], ...laton, ...posada});
+  pieza({nombre:"seta sobre la puertecita", tipo:"torno", c:[0,rr+4,3], aplasta:.7, perfil:[[-3,22],[1,26],[7,22],[13,12],[16,1.5]], ...gorro, ...posada});
+  pieza({nombre:"escaloncito del ratón", tipo:"caja", c:[x,Y0+10,z], r:[15,6,20], redondeo:5, ...pied(grises[2]), relieve:{tipo:"roca",tam:14,alto:1.6}});
+}
+
+// Falda plisada bajo el sombrero: hace de porche natural
+const yV = alto - 142, rV = rT(yV), nF = 28, aF = Math.PI*(rV+27)/nF;
+pieza({nombre:"falda de la seta", tipo:"torno", c:[0,yV,0], perfil:[[0,rV+19],[6,rV+24],[22,rV+14],[40,rV+3],[52,rV-7]], color:"#e8d3a6", material:"cuero", capas:[{tipo:"suciedad",color:"#8a6840",cantidad:.4}]});
+pieza({nombre:"pliegue de la falda", tipo:"cuerpo", eje:"y", cuadrado:.15, secciones:[[yV-9,0,rV+26,aF*.34,3],[yV-6,0,rV+27,aF*.7,6.5],[yV+2,0,rV+28,aF,9.5],[yV+16,0,rV+21,aF*1.03,10],[yV+35,0,rV+6,aF*.96,8],[yV+56,0,rV-12,aF*.86,5]],
+  radial:{n:nF,eje:"y",c:[0,0]}, color:"#f8eed6", material:"cuero", capas:[{tipo:"degradado",color:"#d9bb89",eje:"y",de:yV+14,a:yV+54},{tipo:"suciedad",color:"#b08a55",cantidad:.4}]});
+// Nervios finos en el cuello, entre la falda y el sombrero
+pieza({nombre:"estría del cuello", tipo:"tubo", puntos:[[0,yV+40,rT(yV+40)-1,6],[0,alto-70,rT(alto-70)-1,5.2],[0,alto-14,rT(alto-14)-1,4.4]], radial:{n:40,eje:"y",c:[0,0]}, color:"#eedcb6", material:"cuero", capas:[{tipo:"suciedad",color:"#a07c4a",cantidad:.45}]});
+// Guirnalda de luces colgada de la falda
+grupo({rot:[0,12,0]}, () => {
+  const rB = rV + 26;
+  pieza({nombre:"cable de la guirnalda", tipo:"tubo", puntos:[0,6,12,18,24].map(d => { const [x,z] = polar(d, rB); return [x,yV-9-6*Math.sin(d*Math.PI/24),z,2.6]; }), radial:{n:15,eje:"y",c:[0,0]}, color:"#4a3a2c", material:"goma"});
+  pieza({nombre:"casquillo de la guirnalda", tipo:"cilindro", c:[0,yV-8.5,rB], r:[3.8,5.5,3.8], redondeo:1, radial:{n:15,eje:"y",c:[0,0]}, ...laton});
+  pieza({nombre:"bombilla de la guirnalda", tipo:"elipsoide", c:[0,yV-19.5,rB], r:[7.5,9,7.5], radial:{n:15,eje:"y",c:[0,0]}, ...lumbre});
+});
+
+// ───────── DENTRO DE LA TIENDA (se ve al abrir la puerta) ─────────
+pieza({nombre:"tarima de la tienda", tipo:"cilindro", c:[0,yR-1,0], r:[Rt*.775,4,Rt*.775], ...mad(roble, [{tipo:"rayas",color:"#4b2c16",eje:"x",tam:30,ancho:.08}])});
+grupo({c:[0,yR+2,-Rt*.16]}, () => {
+  pieza({nombre:"mostrador", tipo:"caja", c:[0,33,0], r:[72,34,20], redondeo:4, ...mad(nogal)});
+  pieza({nombre:"listón del mostrador", tipo:"caja", c:[-56,33,21], r:[9,27,3], redondeo:2, repite:{n:5,paso:[28,0,0]}, ...mad(turquesa)});
+  pieza({nombre:"tablero del mostrador", tipo:"caja", c:[0,70,2], r:[82,5,27], redondeo:4, ...mad("#c08a52")});
+  pieza({nombre:"campanilla del mostrador", tipo:"torno", c:[46,74,8], perfil:[[-1,12],[2,12],[9,8],[13,3],[18,2.5]], ...laton});
+  pieza({nombre:"vela del mostrador", tipo:"torno", c:[66,74,-12], perfil:[[-1,11],[2,11],[4,6],[20,5.5],[23,2]], espejo:true, color:"#f6ead0", material:"ceramica"});
+  pieza({nombre:"llama de la vela", tipo:"torno", c:[66,96,-12], perfil:[[-1,2.5],[5,6],[12,4],[20,1]], espejo:true, color:"#ffb33a", luz:true});
+});
+for (let n = 0; n < 2; n++) {
+  const y = yR + 98 + n*50;
+  pieza({nombre:"estante "+(n+1), tipo:"caja", c:[0,y,-Rt*.6], r:[Rt*.4,4,22], redondeo:2, ...mad(roble)});
+  for (let i = 0; i < 4; i++) pieza({nombre:"tarro "+(n*4+i+1), tipo:"torno", c:[(i-1.5)*Rt*.18,y+3,-Rt*.56], perfil:[[0,10],[3,12],[18,12],[23,8],[27,9.5],[31,9]],
+    color:elige(["#c8513a","#e0a63a","#3f8f8a","#7a9b45","#d9c7a0"]), material:"ceramica"});
+}
+const yL = Math.min(yP+Rp*.7, yT-50);
+pieza({nombre:"cordón de la lámpara", tipo:"tubo", puntos:[[0,yT+6,20,3],[0,(yT+yL)/2,20,3],[0,yL+12,20,3]], ...hierro});
+pieza({nombre:"lámpara de dentro", tipo:"elipsoide", c:[0,yL,20], r:[15,17,15], ...lumbre});
+// Pared izquierda: es la que asoma al abrir la puerta
+grupo({c:[-Rt*.6,yR+2,-Rt*.04], rot:[0,90,0]}, () => {
+  const an = Rt*.27;
+  pieza({nombre:"costado de la estantería", tipo:"caja", c:[an,60,0], r:[3.5,62,13], redondeo:2, espejo:true, ...mad(nogal)});
+  pieza({nombre:"balda de la estantería", tipo:"caja", c:[0,22,0], r:[an,3,12.5], redondeo:1.5, repite:{n:3,paso:[0,38,0]}, ...mad(roble)});
+  [["tarro de miel","#e2a233"],["frasco turquesa","#3aa69b"],["tarro de mermelada","#c23a2c"]].forEach(([nombre,color], f) => {
+    pieza({nombre, tipo:"torno", c:[-an*.66,24+f*38,0], perfil:[[0,8.5],[3,10.5],[15,10.5],[20,6.5],[23,8.5],[28,8]], repite:{n:4,paso:[an*.44,0,0]}, color, material:"ceramica"});
+  });
+});
+pieza({nombre:"saco de harina", tipo:"torno", c:[-Rt*.34,yR+2,Rt*.38], perfil:[[0,21],[8,27],[24,27],[38,19],[46,9],[50,9],[57,15],[59,11]], repite:{n:2,paso:[-Rt*.08,0,-Rt*.25]}, color:"#d8c096", material:"tela", capas:[{tipo:"suciedad",color:"#7a5a34",cantidad:.5}]});
+pieza({nombre:"cordel del saco", tipo:"toro", c:[-Rt*.34,yR+50,Rt*.38], R:9.5, r:2.2, rot:[90,0,0], repite:{n:2,paso:[-Rt*.08,0,-Rt*.25]}, color:"#8a5a2c", material:"tela"});
+pieza({nombre:"alfombra de la tienda", tipo:"cilindro", c:[12,yR+4,Rt*.3], r:[48,2.6,36], redondeo:1.5, color:"#b23a2a", material:"tela", capas:[{tipo:"rayas",color:"#e9bd62",eje:"x",tam:24,ancho:.25},{tipo:"suciedad",color:"#4a1a12",cantidad:.4}]});
+
+// ───────── PORTAL DE PIEDRA ─────────
+pieza({nombre:"argamasa del arco", tipo:"aro", c:[0,yP,(zA+zDel-9)/2], R:Rp+37, r:Rp+11, grosor:zDel-9-zA, ...pied("#756e62")});
+const nD = 20, Rd = Rp + 27;
+for (let k = 0; k < nD; k++) {
+  const a = k*360/nD, clave = k === 0, R = Rd + (clave ? 5 : 0);
+  if (yP + Math.cos(rad(a))*Rd < yR-4) continue;
+  const fuera = zDel + (clave ? 9 : azar(-3,4));
+  pieza({nombre:clave ? "piedra clave" : "dovela "+k, tipo:"caja", c:[Math.sin(rad(a))*R, yP+Math.cos(rad(a))*R, (zA+fuera)/2], r:[Math.PI*Rd/nD*(clave ? 1.15 : .93), clave ? 19 : 14+azar(-1,2), (fuera-zA)/2],
+    redondeo:5, rot:[0,0,-a], ...pied(elige(grises)), relieve:{tipo:"roca",tam:20,alto:2}});
+}
+pieza({nombre:"marco redondo", tipo:"aro", c:[0,yP,(zA+zDel)/2], R:Rp+15, r:Rp+1.5, grosor:zDel-zA, ...mad(nogal)});
+
+// ───────── PUERTA REDONDA (se abre hacia fuera) ─────────
+movil("puerta", {pivote:[-Rp,yP,zP], eje:"y", giro:-85});
+grupo({c:[0,yP,zP], movil:"puerta"}, () => {
+  const R1 = Rp - 2, ancho = 2*R1/7, media = x => Math.sqrt(Math.max(0, R1*R1-x*x));
+  pieza({nombre:"fondo de la puerta", tipo:"cilindro", c:[0,0,-6], r:[Rp-1.5,5,Rp-1.5], rot:[90,0,0], ...mad("#9a6a40", [{tipo:"rayas",color:"#3b2413",eje:"x",tam:2*Rp/7,ancho:.07}])});
+  pieza({nombre:"tornapunta de detrás", tipo:"caja", c:[0,0,-12], r:[Rp*.6,7,2.6], redondeo:1.5, rot:[0,0,37], ...mad(tono(nogal,18))});
+  pieza({nombre:"pestillo de detrás", tipo:"caja", c:[Rp*.68,-3,-12], r:[12,6,3], redondeo:1.5, ...hierro});
+  pieza({nombre:"pomo de dentro", tipo:"torno", c:[Rp*.66,-3,-13], rot:[-90,0,0], perfil:[[0,8],[3,8],[6,4],[10,8],[16,9],[21,5],[22,1]], ...laton});
+  for (let i = 0; i < 7; i++) {
+    const a = -R1 + i*ancho + 1.3, xs = [0,1,2,3].map(j => a + (ancho-2.6)*j/3);
+    pieza({nombre:"tablón de la puerta "+(i+1), tipo:"silueta", c:[0,0,3], puntos:[...xs.map(x => [x,-media(x)]), ...xs.slice().reverse().map(x => [x,media(x)])], grosor:i%2 ? 11.5 : 9.5, ...mad(tono(turquesa,azar(-16,14)))});
+  }
+  pieza({nombre:"cerco de la puerta", tipo:"aro", c:[0,0,6], R:Rp-1, r:Rp-11, grosor:12, ...mad(tono(turquesa,-34))});
+  for (const s of [-1, 1]) {
+    const L = Rp*1.1;
+    pieza({nombre:s > 0 ? "bisagra de arriba" : "bisagra de abajo", tipo:"silueta", c:[-Rp*.86,s*Rp*.5,11], puntos:[[0,-6],[L*.7,-4.5],[L*.78,-11],[L,0],[L*.78,11],[L*.7,4.5],[0,6]], grosor:6, ...hierro});
+    pieza({nombre:s > 0 ? "clavo de bisagra de arriba" : "clavo de bisagra de abajo", tipo:"elipsoide", c:[-Rp*.74,s*Rp*.5,14], r:[3.6,3.6,3], repite:{n:3,paso:[Rp*.3,0,0]}, ...laton});
+  }
+  pieza({nombre:"luz de la mirilla", tipo:"cilindro", c:[0,0,7], r:[Rp*.26,4,Rp*.26], rot:[90,0,0], ...lumbre});
+  pieza({nombre:"aro de la mirilla", tipo:"toro", c:[0,0,10], R:Rp*.27, r:5, ...laton});
+  pieza({nombre:"cruceta de la mirilla", tipo:"caja", c:[0,0,11], r:[2.4,Rp*.26,2.6], radial:{n:2,eje:"z",c:[0,0],arco:180}, ...laton});
+  pieza({nombre:"pomo", tipo:"torno", c:[Rp*.68,-3,7], rot:[90,0,0], perfil:[[0,12],[3,12],[5,5],[11,4.5],[15,9],[21,10.5],[26,7],[28,1.5]], ...laton, detalle:2});
+  pieza({nombre:"travesaño de detrás", tipo:"caja", c:[0,-Rp*.45,-13], r:[Rp*.76,8,4], redondeo:2, repite:{n:2,paso:[0,Rp*.9,0]}, ...mad(nogal)});
+});
+
+// ───────── ESCALERA DE PIEDRA ─────────
+for (let i = 0; i <= nE; i++) {
+  const top = yR - i*hE, ancho = xE + i*5, fondo = i ? huella/2 : (zR1-zP+34)/2, z = i ? zR1+(i-.5)*huella : zR1-fondo;
+  pieza({nombre:i ? "bloque del escalón "+i : "bloque del rellano", tipo:"caja", c:[0,(top-10+Y0-4)/2,z-3], r:[ancho-7,(top-6-Y0)/2,fondo+2], redondeo:4, ...pied(tono(grises[1],azar(-14,4))), relieve:{tipo:"roca",tam:34,alto:4}});
+  pieza({nombre:i ? "peldaño "+i : "losa del rellano", tipo:"caja", c:[azar(-3,3),top-6.5,z+2], r:[ancho,6.5,fondo+5], redondeo:5, rot:[0,azar(-1.3,1.3),0], ...pied(elige(grises),[{tipo:"manchas",color:"#7d8f58",tam:38,cantidad:.25}]), relieve:{tipo:"roca",tam:46,alto:1.6}});
+}
+pieza({nombre:"losa de entrada", tipo:"caja", c:[6,Y0+7,zR1+nE*huella+16], r:[74,6,15], redondeo:6, rot:[0,-2,0], ...pied(grises[2]), relieve:{tipo:"roca",tam:40,alto:2}});
+pieza({nombre:"felpudo", tipo:"caja", c:[0,yR+1.5,zP+40], r:[46,3.5,17], redondeo:3, color:"#b9833f", material:"tela", capas:[{tipo:"rayas",color:"#8f2f22",eje:"x",tam:23,ancho:.3},{tipo:"suciedad",color:"#3b2814",cantidad:.5}]});
+
+// Barandilla de ramas, igual a los dos lados
+const xB = xE - 12, pie = i => [xB+i*4, yR-i*hE, i ? zR1+(i-.5)*huella : zR1-14];
+const pasamanos = (h, g) => [[xB,yR+h,Math.sqrt(rT(yR+h)**2-xB*xB)-8,g], ...[0,2,4].map(i => { const [x,y,z] = pie(i); return [x,y+h,z,g]; })];
+grupo({espejo:true}, () => {
+  for (let i = 0; i <= nE; i++) {
+    const [x,y,z] = pie(i), gordo = i%2 === 0, h = gordo ? 98 : 84;
+    pieza({nombre:gordo ? "poste de la barandilla "+i : "balaustre "+i, tipo:"tubo", puntos:[[x,y-8,z,gordo?9.5:5.5],[x+azar(-2.5,2.5),y+h*.5,z+azar(-2,2),gordo?7.5:4.5],[x,y+h,z,gordo?8:4.5]], ...mad(tono(nogal,azar(-8,16))), relieve:{tipo:"corteza",eje:"y",tam:12,alto:1.6}});
+    if (gordo && i < nE) pieza({nombre:"bola del poste "+i, tipo:"elipsoide", c:[x,y+h+8,z], r:[11,10,11], ...mad(roble)});
+  }
+  const [x,y,z] = pie(nE);
+  pieza({nombre:"pasamanos", tipo:"tubo", puntos:[...pasamanos(84,7),[x+2,y+72,z+17,6]], ...mad(roble)});
+  pieza({nombre:"barra baja", tipo:"tubo", puntos:pasamanos(42,4.5), ...mad(nogal)});
+  pieza({nombre:"seta del poste", tipo:"torno", c:[x,y+96,z], perfil:[[-3,18],[2,24],[10,22],[19,14],[25,6],[26,1.5]], ...gorro});
+  pieza({nombre:"pintas de la seta del poste", tipo:"elipsoide", c:[0,0,0], r:[4.2,4,2], ...pinta, esparce:{sobre:"seta del poste", n:9, lado:[0,1,0], abre:75, varia:[.7,1.3]}});
+});
+
+// ───────── VENTANAS CON LUZ ─────────
+const ventana = (nom, az, r, flores) => grupo({c:[0,yW,0], rot:[0,az,0]}, () => {
+  const R = rT(yW), zb = Math.sqrt(R*R-(r+14)**2) - 8;
+  pieza({nombre:"luz de la ventana "+nom, tipo:"cilindro", c:[0,0,(zb+R+4)/2], r:[r+2,(R+4-zb)/2,r+2], rot:[90,0,0], ...lumbre});
+  pieza({nombre:"marco de la ventana "+nom, tipo:"aro", c:[0,0,(zb+R+12)/2], R:r+13, r:r-1, grosor:R+12-zb, ...mad(nogal)});
+  pieza({nombre:"moldura de la ventana "+nom, tipo:"toro", c:[0,0,R+11], R:r+6, r:6, ...mad(roble)});
+  pieza({nombre:"parteluz vertical "+nom, tipo:"caja", c:[0,0,R+6.5], r:[3.5,r+2,5], redondeo:1.5, ...mad(nogal)});
+  pieza({nombre:"parteluz horizontal "+nom, tipo:"caja", c:[0,0,R+5], r:[r+2,3.5,4], redondeo:1.5, ...mad(nogal)});
+  pieza({nombre:"visera "+nom, tipo:"torno", c:[0,r+13,R-6], aplasta:.55, perfil:[[-4,r+20],[2,r+25],[12,r+17],[22,r*.75],[28,r*.3],[30,2]], ...gorro});
+  pieza({nombre:"pintas de la visera "+nom, tipo:"elipsoide", c:[0,0,0], r:[7,6.5,2.6], ...pinta, esparce:{sobre:"visera "+nom, n:14, lado:[0,.6,1], abre:65, varia:[.6,1.3]}});
+  if (!flores) {
+    pieza({nombre:"alféizar "+nom, tipo:"caja", c:[0,-r-16,R+7], r:[r+18,5,17], redondeo:3, ...mad(roble)});
+    pieza({nombre:"ménsula "+nom, tipo:"cuerpo", eje:"y", cuadrado:.7, secciones:[[-r-42,r*.6,R+1,4,5],[-r-30,r*.6,R+5,5,9],[-r-18,r*.6,R+8,6,13]], espejo:true, ...mad(nogal)});
+    return;
+  }
+  pieza({nombre:"jardinera "+nom, tipo:"caja", c:[0,-r-29,R+14], r:[r+8,13,17], redondeo:3, ...mad(turquesa, [{tipo:"linea",color:"#f0d9a0",grueso:2.5,cerrado:true,curvo:false,puntos:[[-r-1,-7],[r+1,-7],[r+1,7],[-r-1,7]],lado:1}])});
+  pieza({nombre:"mantillo "+nom, tipo:"caja", c:[0,-r-18,R+15], r:[r+3,4,12], redondeo:2, color:"#3d2817", material:"piedra"});
+  pieza({nombre:"hojas de la jardinera "+nom, tipo:"elipsoide", c:[0,0,8], r:[4.5,2.2,12], color:verdes[0], material:"tela", esparce:{sobre:"mantillo "+nom, n:26, lado:[0,1,0], abre:40, giro:180, varia:[.7,1.3], tonos:verdes}});
+  for (let j = 0; j < 4; j++) {
+    const x = (j-1.5)*r*.52, y = -r+azar(-5,5), z = R+21+azar(-3,4), col = elige(["#f2b632","#f4efe6","#e06a8c","#8d6fc4"]);
+    pieza({nombre:\`tallito \${nom} \${j+1}\`, tipo:"tubo", puntos:[[x,-r-17,R+15,2.2],[x+1,(y-r-17)/2,R+17,2],[x,y,z-1,2]], color:verdes[2], material:"tela"});
+    grupo({c:[x,y,z], rot:[-22,azar(-20,20),0]}, () => {
+      pieza({nombre:\`pétalos \${nom} \${j+1}\`, tipo:"elipsoide", c:[5.5,0,0], r:[5.4,3.7,2], radial:{n:5,eje:"z",c:[0,0]}, color:col, material:"tela"});
+      pieza({nombre:\`botón de flor \${nom} \${j+1}\`, tipo:"elipsoide", c:[0,0,1.5], r:[3.6,3.6,3], color:"#a8641f", material:"tela"});
+    });
+  }
+});
+ventana("derecha", 64, 43, true);
+ventana("izquierda", -64, 43, true);
+ventana("de atrás", 180, 40, false);
+
+// Cortinas recogidas a los lados de cada ventana
+[["derecha",64,43],["izquierda",-64,43],["de atrás",180,40]].forEach(([nom,az,r]) => {
+  grupo({c:[0,yW,0], rot:[0,az,0]}, () => {
+    pieza({nombre:"cortina "+nom, tipo:"silueta", c:[0,0,rT(yW)+4.6], puntos:[[-1,r*.97],[-r*.42,r*.87],[-r*.76,r*.6],[-r*.95,r*.2],[-r*.95,-r*.2],[-r*.72,-r*.1],[-r*.5,r*.2],[-r*.24,r*.42],[-1,r*.5]], grosor:4, espejo:true, color:"#dd6f57", material:"tela", capas:[{tipo:"suciedad",color:"#8a3324",cantidad:.45}]});
+  });
+});
+
+// ───────── HONGOS DE REPISA que trepan por el costado liso ─────────
+[[107,-66,42],[120,-26,34],[109,12,27],[123,40,20]].forEach(([az,dy,R], i) => {
+  const y = yW + dy, [x,z] = polar(az, rT(y)-R*.12);
+  grupo({c:[x,y,z], rot:[0,az,0]}, () => {
+    pieza({nombre:"hongo de repisa "+(i+1), tipo:"torno", c:[0,0,0], aplasta:.85, perfil:[[-R*.17,R*.5],[-R*.11,R*.88],[0,R],[R*.09,R*.95],[R*.2,R*.7],[R*.27,R*.38],[R*.3,1]], color:"#dd8a3e", material:"cuero",
+      capas:[{tipo:"degradado",color:"#8f4a1e",eje:"y",de:R*.1,a:R*.28},{tipo:"banda",color:"#f8e7c2",eje:"y",de:-R*.2,a:R*.04},{tipo:"suciedad",color:"#6b3c18",cantidad:.4}]});
+  });
+});
+
+// ───────── ESCALERA DE MANO apoyada detrás, para cepillar el sombrero ─────────
+grupo({rot:[0,157,0]}, () => {
+  const y0 = Y0 + 2, y1 = yV - 20, r0 = Rg + 28, r1 = rT(y1) + 2;
+  pieza({nombre:"larguero de la escalera de mano", tipo:"tubo", puntos:[[27,y0,r0,6],[24,(y0+y1)/2,(r0+r1)/2,5.6],[21,y1,r1,5]], espejo:true, ...mad(roble)});
+  pieza({nombre:"travesaño de la escalera de mano", tipo:"cilindro", c:[0,y0+(y1-y0)*.1,r0+(r1-r0)*.1], r:[3.8,23,3.8], rot:[0,0,90], repite:{n:9,paso:[0,(y1-y0)*.1,(r1-r0)*.1]}, ...mad(nogal)});
+});
+
+// ───────── FAROLILLO junto a la puerta ─────────
+grupo({rot:[0,38,0]}, () => {
+  const yF = alto - 170, z0 = rT(yF) - 4, zL = z0 + 83;
+  pieza({nombre:"placa del farolillo", tipo:"caja", c:[0,yF-16,z0+5], r:[9,27,6], redondeo:3, ...hierro});
+  pieza({nombre:"tornillo de la placa", tipo:"tornillo", c:[0,yF-35,z0+10], r:5, alto:4, repite:{n:2,paso:[0,38,0]}, ...laton});
+  pieza({nombre:"brazo del farolillo", tipo:"tubo", puntos:[[0,yF-28,z0+8,4.5],[0,yF-10,z0+32,4.5],[0,yF+3,z0+56,4.5],[0,yF+2,z0+72,4],[0,yF-6,zL,3.6],[0,yF+3,zL+9,3.2]], ...hierro});
+  pieza({nombre:"voluta del brazo", tipo:"tubo", puntos:[[0,yF-2,z0+8,3.6],[0,yF+4,z0+20,3.6],[0,yF-3,z0+30,3.2],[0,yF-10,z0+24,3]], ...hierro});
+  pieza({nombre:"anilla del farolillo", tipo:"toro", c:[0,yF-15,zL], R:8, r:2.8, ...laton});
+  grupo({c:[0,yF-24,zL]}, () => {
+    pieza({nombre:"tejadillo del farolillo", tipo:"torno", c:[0,0,0], curvo:false, perfil:[[-27,26],[-24,30],[-21,30],[-12,19],[-4,9],[0,7],[4,3]], ...laton});
+    pieza({nombre:"cristal del farolillo", tipo:"torno", c:[0,0,0], perfil:[[-77,15],[-52,21],[-24,20]], color:"#ffe6b0", material:"cristal", transparente:true});
+    pieza({nombre:"llama del farolillo", tipo:"torno", c:[0,0,0], perfil:[[-76,5],[-64,10],[-52,7],[-38,2]], color:"#ffae36", luz:true});
+    pieza({nombre:"varilla del farolillo", tipo:"tubo", puntos:[[17,-78,0,2.6],[22.5,-52,0,2.6],[21.5,-22,0,2.6]], radial:{n:6,eje:"y",c:[0,0]}, ...laton});
+    pieza({nombre:"aro del farolillo", tipo:"toro", c:[0,-52,0], R:22, r:2.6, rot:[90,0,0], ...laton});
+    pieza({nombre:"base del farolillo", tipo:"torno", c:[0,0,0], curvo:false, perfil:[[-92,4],[-88,13],[-82,20],[-75,20],[-73,17]], ...laton});
+    pieza({nombre:"borla del farolillo", tipo:"elipsoide", c:[0,-96,0], r:[4.5,7,4.5], color:rojo, material:"tela"});
+  });
+});
+
+// ───────── SOMBRERO, un poco ladeado ─────────
+const perfS = [[-.13,.9],[-.1,.965],[-.03,1],[.1,.995],[.28,.95],[.47,.862],[.65,.725],[.8,.555],[.91,.365],[.975,.18],[1,.006]].map(([u,v]) => [u*Hs,v*Rs]);
+const yB = -.13*Hs, Rh = Rs*.88, Hh = Hs*.26, bajo = x => yB + Hh*Math.sqrt(Math.max(0, 1-(x/Rh)**2));
+grupo({c:[0,alto,0], rot:[-4,0,-3]}, () => {
+  // Margen estriado de la amanita: 64 vetas finas que suben desde el borde, cada una de un largo
+  const vetas = [];
+  for (let i = 0; i <= 20; i++) vetas.push(polar(i*18, Rs*1.2));
+  vetas.push(polar(360, Rs*.985));
+  for (let i = 63; i >= 0; i--) {
+    const a = (i+.5)*5.625 + 1.4*Math.sin(i*5.1), k = .93 - .21*((i*29)%13)/12;
+    vetas.push(polar(a+.75, Rs*.985), polar(a, Rs*k), polar(a-.75, Rs*.985));
+  }
+  vetas.push(polar(0, Rs*.985));
+  pieza({nombre:"sombrero", tipo:"torno", c:[0,0,0], perfil:perfS, color:rojo, material:"pintura", relieve:{tipo:"bultos",tam:420,alto:8},
+    capas:[{tipo:"manchas",color:"#d8452c",tam:230,cantidad:.4,fuerza:.3},{tipo:"degradado",color:"#8e1b13",eje:"y",de:Hs*.42,a:-Hs*.1,fuerza:.8,rug:.55},{tipo:"degradado",color:"#e2502f",eje:"y",de:Hs*.55,a:Hs,fuerza:.7,rug:.42},
+      {tipo:"dibujo",color:"#7d150f",eje:"y",curvo:false,fuerza:.45,puntos:vetas},{tipo:"suciedad",color:"#4a0d09",cantidad:.45}]});
+  pieza({nombre:"hueco del sombrero", tipo:"elipsoide", c:[0,yB,0], r:[Rh,Hh,Rh], color:"#e3c795", material:"madera", resta:true, con:["sombrero"]});
+  pieza({nombre:"labio del sombrero", tipo:"toro", c:[0,-.115*Hs,0], R:Rs*.915, r:8, rot:[90,0,0], color:"#f3dfb8", material:"madera", capas:[{tipo:"suciedad",color:"#9a7444",cantidad:.5}]});
+  const lamina = (x0, x1, hondo) => {
+    const xs = [0,1,2,3,4,5].map(i => x0 + (x1-x0)*i/5);
+    return [...xs.map(x => [x,bajo(x)+5]), ...xs.map((x,i) => [x,bajo(x)-hondo[i]]).reverse()];
+  };
+  pieza({nombre:"laminilla larga", tipo:"silueta", z:0, puntos:lamina(Rt*.8,Rh*.985,[34,35,31,25,16,6]), grosor:4.5, radial:{n:46,eje:"y",c:[0,0]}, color:"#f1dcb2", material:"madera", capas:[{tipo:"suciedad",color:"#94703f",cantidad:.6}]});
+  grupo({rot:[0,180/46,0]}, () => {
+    pieza({nombre:"laminilla corta", tipo:"silueta", z:0, puntos:lamina(Rh*.66,Rh*.985,[3,14,18,17,12,6]), grosor:4, radial:{n:46,eje:"y",c:[0,0]}, color:"#e6cb98", material:"madera"});
+  });
+  // lunares grandes puestos a mano (ángulo, distancia, tamaño) y pequeños esparcidos
+  [[-31,.8,50],[31,.74,44],[-14,.48,40],[61,.87,40],[-68,.68,54],[46,.42,32],[98,.8,48],[138,.64,50],[170,.86,46],[-150,.72,52],[-110,.86,44],[-98,.4,38],[10,.16,44],[-168,.38,36]].forEach(([az,v,s], i) => {
+    const [x,z] = polar(az, v*Rs);
+    pieza({nombre:"lunar grande "+(i+1), tipo:"elipsoide", c:[0,0,-7], r:[s,s*(.84+.07*(i%3)),24], desde:[x,Hs+260,z], sobre:"sombrero", color:"#fbf1de", material:"cuero", relieve:{tipo:"bultos",tam:s*.62,alto:s*.13}, detalle:2, capas:[{tipo:"suciedad",color:"#cfa877",cantidad:.45}]});
+  });
+  pieza({nombre:"lunar mediano", tipo:"elipsoide", c:[0,0,-4], r:[24,21,16], ...pinta, material:"cuero", relieve:{tipo:"bultos",tam:15,alto:3}, detalle:2, esparce:{sobre:"sombrero", n:11, lado:[0,1,0], abre:88, giro:90, varia:[.7,1.25]}});
+  pieza({nombre:"lunar pequeño", tipo:"elipsoide", c:[0,0,-2], r:[12,11,9], ...pinta, material:"cuero", relieve:{tipo:"bultos",tam:9,alto:1.6}, detalle:2, esparce:{sobre:"sombrero", n:26, lado:[0,1,0], abre:84, giro:90, varia:[.55,1.3]}});
+
+  // Buhardilla
+  const rL = 29, yD = .36*Hs, zD = radioEn(perfS, yD-49) + 2;
+  pieza({nombre:"maceta de la buhardilla", tipo:"torno", c:[38,yD-46,zD+10], perfil:[[0,7],[11,9.5],[12,11],[17,11],[18,8]], color:"#b9633b", material:"ceramica", capas:[{tipo:"suciedad",color:"#5a2a16",cantidad:.5}]});
+  pieza({nombre:"mata de la maceta", tipo:"elipsoide", c:[38,yD-20,zD+10], r:[13,11,12], color:verdes[0], material:"tela", relieve:{tipo:"bultos",tam:9,alto:3}});
+  pieza({nombre:"flor de la maceta", tipo:"elipsoide", c:[0,0,1], r:[4,4,2.6], color:"#f2b632", material:"tela", esparce:{sobre:"mata de la maceta", n:10, lado:[0,.5,1], abre:80, varia:[.8,1.2], tonos:["#f2b632","#f4efe6"]}});
+  pieza({nombre:"cuerpo de la buhardilla", tipo:"silueta", c:[0,yD,zD-80], puntos:[[-46,-46],[46,-46],[46,30],[0,76],[-46,30]], curvo:false, grosor:160, ...mad(crema, [{tipo:"rayas",color:"#b0905f",eje:"y",tam:15,ancho:.1}])});
+  pieza({nombre:"alféizar de la buhardilla", tipo:"caja", c:[0,yD-49,zD-4], r:[54,5,27], redondeo:3, ...mad(roble)});
+  pieza({nombre:"luz de la buhardilla", tipo:"cilindro", c:[0,yD,zD-2], r:[rL,5,rL], rot:[90,0,0], ...lumbre});
+  pieza({nombre:"marco de la buhardilla", tipo:"aro", c:[0,yD,zD+2], R:rL+14, r:rL-2, grosor:15, ...mad(nogal)});
+  pieza({nombre:"parteluz de la buhardilla", tipo:"caja", c:[0,yD,zD+4.5], r:[3.2,rL,4], redondeo:1.5, ...mad(nogal)});
+  pieza({nombre:"travesaño de la buhardilla", tipo:"caja", c:[0,yD,zD+3.5], r:[rL,3.2,3.5], redondeo:1.5, ...mad(nogal)});
+  // Tejadillo a dos aguas: cuatro hiladas de tejas montadas unas sobre otras
+  for (let j = 0; j < 4; j++) for (const p of [0, 1]) {
+    const t = (j+.5)/4;
+    pieza({nombre:\`teja de la buhardilla \${j+1}\${p ? "b" : "a"}\`, tipo:"caja", c:[64*(1-t),yD+14+64*t,zD+2.7-p*28], r:[14.4,3.2,13.4], redondeo:2.2, rot:[0,0,-39], repite:{n:3,paso:[0,0,-56]}, espejo:true, ...mad(tono(turquesa,azar(-22,18)))});
+  }
+  pieza({nombre:"cumbrera de la buhardilla", tipo:"cilindro", c:[0,yD+79,zD-66], r:[8,88,6.5], rot:[90,0,0], redondeo:3, ...mad(tono(turquesa,-34))});
+  pieza({nombre:"remate de la cumbrera", tipo:"elipsoide", c:[0,yD+80,zD+23], r:[8.5,8.5,8], ...laton});
+  pieza({nombre:"tabla del hastial", tipo:"caja", c:[27,yD+41,zD+6.5], r:[46,5,8], redondeo:2, rot:[0,0,-45], espejo:true, ...mad(nogal)});
+
+  // Chimenea de piedra, algo torcida
+  const rC = .437*Rs, yC = alturaEn(perfS, rC+44) - 10, H = alturaEn(perfS, rC) + Hc - yC, filas = Math.max(4, Math.round(H/27)), hF = H/filas;
+  pieza({nombre:"musgo de la chimenea", tipo:"elipsoide", c:[0,0,1], r:[22,17,8], color:verdes[2], material:"tela", esparce:{sobre:"sombrero", n:34, lado:[0,1,0], abre:80, zona:[.42*Rs-66,-300,-.12*Rs-66,.42*Rs+66,2000,-.12*Rs+66], giro:90, varia:[.6,1.3], tonos:["#5d8a3a","#74a046","#4d7a33"]}});
+  grupo({c:[.42*Rs,yC,-.12*Rs], rot:[2,18,5]}, () => {
+    pieza({nombre:"núcleo de la chimenea", tipo:"caja", c:[0,H/2,0], r:[31,H/2,31], redondeo:3, ...pied("#6d655a")});
+    pieza({nombre:"zócalo de la chimenea", tipo:"caja", c:[0,14,0], r:[45,30,45], redondeo:6, ...pied(tono(grises[1],-6)), relieve:{tipo:"roca",tam:28,alto:3}});
+    for (let f = 0; f < filas; f++) {
+      const w = azar(11,19), s = f%2 ? 1 : -1, y = hF*(f+.5);
+      grupo({radial:{n:4,eje:"y"}}, () => {
+        pieza({nombre:\`piedra de chimenea \${f+1}a\`, tipo:"caja", c:[s*(w-36),y,28+azar(0,2.5)], r:[w-1,hF/2-1.2,8.5], redondeo:4, ...pied(elige(grises)), relieve:{tipo:"roca",tam:16,alto:1.8}});
+        pieza({nombre:\`piedra de chimenea \${f+1}b\`, tipo:"caja", c:[s*(w-5),y,28+azar(0,2.5)], r:[30-w,hF/2-1.2,8.5], redondeo:4, ...pied(elige(grises)), relieve:{tipo:"roca",tam:16,alto:1.8}});
+      });
+    }
+    pieza({nombre:"corona de la chimenea", tipo:"caja", c:[0,H+5,0], r:[46,8,46], redondeo:5, ...pied(grises[2]), relieve:{tipo:"roca",tam:26,alto:2}});
+    pieza({nombre:"remate de la chimenea", tipo:"caja", c:[0,H+16,0], r:[36,6,36], redondeo:4, ...pied(grises[3])});
+    pieza({nombre:"tiro de barro", tipo:"torno", c:[0,H+19,0], hueco:true, curvo:false, perfil:[[44,23],[41,26],[34,26],[30,21],[4,25],[0,25],[0,0],[6,0],[6,15],[30,15],[44,18]], color:"#b9633b", material:"ceramica", capas:[{tipo:"suciedad",color:"#2a1a14",cantidad:.7},{tipo:"degradado",color:"#3a2620",eje:"y",de:26,a:52,fuerza:.7}]});
+    pieza({nombre:"pata del sombrerete", tipo:"tubo", puntos:[[20.5,H+55,0,3],[21,H+68,0,3],[20,H+80,0,3]], radial:{n:3,eje:"y",c:[0,0]}, ...hierro});
+    pieza({nombre:"sombrerete", tipo:"torno", c:[0,H+77,0], curvo:false, perfil:[[0,30],[4,33],[7,31],[19,12],[24,5],[31,2]], ...hierro});
+  });
+});
+
+// ───────── CARTEL DE LA TIENDA ─────────
+grupo({c:[-(xE+166),Y0+4,zP+62], rot:[0,15,-2]}, () => {
+  const w = 118, h = 32, y = 174;
+  pieza({nombre:"poste del cartel", tipo:"tubo", puntos:[[0,-16,3,17],[0,2,3,16],[1,14,3,14],[2,60,3,12],[-1,150,3,12],[1,226,3,10.5],[2,242,3,5.5]], ...mad(nogal), relieve:{tipo:"corteza",eje:"y",tam:15,alto:2}});
+  pieza({nombre:"tierra apisonada del poste", tipo:"torno", c:[0,0,3], perfil:[[-10,44],[0,42],[6,34],[11,24],[15,11]], color:"#6f4c2f", material:"piedra", relieve:{tipo:"bultos",tam:24,alto:3}, capas:[{tipo:"manchas",color:"#8d6540",tam:22,cantidad:.4},{tipo:"suciedad",color:"#2e1d10",cantidad:.5}]});
+  pieza({nombre:"cuña de piedra del poste", tipo:"elipsoide", c:[27,8,3], r:[13,9,10], radial:{n:5,eje:"y",c:[0,3]}, ...pied(grises[0]), relieve:{tipo:"roca",tam:14,alto:3}});
+  pieza({nombre:"listón de detrás del cartel", tipo:"caja", c:[-72,y,8], r:[6,27,4], redondeo:2, repite:{n:2,paso:[140,0,0]}, ...mad(nogal)});
+  pieza({nombre:"fleje del poste", tipo:"toro", c:[0,y-17,3], R:12, r:2.6, rot:[90,0,0], repite:{n:2,paso:[0,34,0]}, ...hierro});
+  pieza({nombre:"tabla del cartel", tipo:"silueta", c:[4,y,17], puntos:[[-w,-h+3],[-w*.3,-h],[w-14,-h+2],[w+20,0],[w-14,h],[0,h-2],[-w,h-1],[-w+10,3]], grosor:14, ...mad("#6f4324", [
+    {tipo:"linea",color:"#4a2a14",grueso:2,puntos:[[-w,11],[-20,9],[w,12]]},{tipo:"linea",color:"#4a2a14",grueso:2,puntos:[[-w,-12],[10,-10],[w,-12]]},
+    {tipo:"linea",color:"#e9b94c",grueso:3,cerrado:true,curvo:false,lado:1,puntos:[[-w+15,-h+8],[w-18,-h+8],[w+9,0],[w-18,h-8],[-w+15,h-8]]}])});
+  pieza({nombre:"letras TIENDA", tipo:"texto", texto:"TIENDA", c:[0,y,25.5], alto:33, grueso:8, grosor:9, color:"#ffe7a8", material:"pintura", capas:[{tipo:"desgaste",color:"#ffffff",cantidad:.3}]});
+  for (const s of [-1, 1]) pieza({nombre:s > 0 ? "clavo alto del cartel" : "clavo bajo del cartel", tipo:"elipsoide", c:[-w+20,y+s*(h-7),24], r:[4,4,3], repite:{n:2,paso:[2*w-48,0,0]}, ...hierro});
+  pieza({nombre:"eslabón del medallón", tipo:"toro", c:[14,y-34,19], R:4.8, r:2.2, repite:{n:2,paso:[0,-7.5,0]}, espejo:true, ...hierro});
+  pieza({nombre:"medallón de la seta", tipo:"cilindro", c:[0,y-72,18], r:[31,4.5,31], rot:[90,0,0], redondeo:2.5, ...mad(nogal)});
+  pieza({nombre:"aro del medallón", tipo:"toro", c:[0,y-72,22], R:27.5, r:3, ...laton});
+  pieza({nombre:"pie de la seta del medallón", tipo:"silueta", c:[0,y-72,23.5], puntos:[[-8,-18],[8,-18],[5,2],[-5,2]], grosor:7, abombado:.5, color:"#fbf1da", material:"pintura"});
+  pieza({nombre:"gorro de la seta del medallón", tipo:"silueta", c:[0,y-72,25], puntos:[[0,-5],[20,-2],[17,9],[9,17],[0,20],[-9,17],[-17,9],[-20,-2]], grosor:10, abombado:.7, color:rojo, material:"pintura"});
+  pieza({nombre:"pinta del medallón", tipo:"elipsoide", c:[0,y-58,29], r:[3.6,3.6,2.4], radial:{n:3,eje:"z",c:[0,y-65]}, ...pinta});
+  // caracol curioso encima de la tabla
+  grupo({c:[62,y+h-3,17]}, () => {
+    pieza({nombre:"cuerpo del caracol", tipo:"tubo", puntos:[[-25,3,0,3],[-10,5,0,6],[8,6,0,7],[20,11,0,6],[25,21,0,6.5]], color:"#d8b07a", material:"piel"});
+    pieza({nombre:"concha del caracol", tipo:"elipsoide", c:[-4,20,0], r:[15,15,9], color:"#c9793f", material:"ceramica", fusion:0});
+    pieza({nombre:"espiral de la concha", tipo:"tubo", c:[-4,20,0], puntos:Array.from({length:14}, (_, i) => [Math.cos(i*.65)*(13-i*.92),Math.sin(i*.65)*(13-i*.92),3+i*.48,3.8-i*.12]), espejoZ:true, color:"#8f4c26", material:"ceramica", fusion:0});
+    pieza({nombre:"cuerno del caracol", tipo:"tubo", puntos:[[26,24,3,2.2],[29,32,5,2],[32,38,7,2]], espejoZ:true, color:"#d8b07a", material:"piel"});
+    pieza({nombre:"ojo del caracol", tipo:"elipsoide", c:[32.5,40,7], r:[3.2,3.2,3.2], espejoZ:true, color:"#1d1512", material:"ceramica", fusion:0});
+  });
+});
+
+// ───────── GÉNERO A LA PUERTA: barril con calabaza y cajón de manzanas ─────────
+const [bx,bz] = polar(52, Rg+46), [cx,cz] = polar(36, Rg+116);
+grupo({c:[bx,Y0+5,bz], rot:[0,20,0]}, () => {
+  pieza({nombre:"barril", tipo:"torno", c:[0,0,0], perfil:[[0,30],[18,35],[45,38],[72,35],[90,30]], ...mad("#93602f", [{tipo:"rayas",color:"#4a2b14",eje:"x",tam:13,ancho:.1}])});
+  pieza({nombre:"fleje del barril", tipo:"torno", c:[0,18,0], curvo:false, perfil:[[-5,36],[-4,37.6],[4,38],[5,36.5]], repite:{n:2,paso:[0,54,0]}, ...hierro});
+  pieza({nombre:"tapa del barril", tipo:"cilindro", c:[0,90,0], r:[27,3.5,27], redondeo:1.5, ...mad(roble)});
+  pieza({nombre:"gajo de la calabaza", tipo:"elipsoide", c:[11,102,0], r:[14,15,10.5], radial:{n:8,eje:"y",c:[0,0]}, color:"#e0812a", material:"cuero", capas:[{tipo:"suciedad",color:"#a04c14",cantidad:.6}]});
+  pieza({nombre:"rabo de la calabaza", tipo:"tubo", puntos:[[0,108,0,5.5],[1,121,1,3.8],[7,129,3,3]], color:"#5d7a35", material:"madera"});
+});
+grupo({c:[cx,Y0+6,cz], rot:[0,24,0]}, () => {
+  pieza({nombre:"fondo del cajón", tipo:"caja", c:[0,6,0], r:[40,5,27], redondeo:2, ...mad(nogal)});
+  pieza({nombre:"tablilla larga del cajón", tipo:"caja", c:[0,14,28], r:[43.5,6.5,3], redondeo:2, repite:{n:3,paso:[0,16,0]}, espejoZ:true, ...mad("#bb8752")});
+  pieza({nombre:"tablilla corta del cajón", tipo:"caja", c:[41,15.5,0], r:[3,6.5,26.5], redondeo:2, repite:{n:3,paso:[0,16,0]}, espejo:true, ...mad("#a87342")});
+  pieza({nombre:"esquina del cajón", tipo:"caja", c:[36,27,23], r:[4,28,4], redondeo:1.5, espejo:true, espejoZ:true, ...mad(nogal)});
+  pieza({nombre:"montón de manzanas", tipo:"elipsoide", c:[0,34,0], r:[35,17,23], color:"#7c1f14", material:"ceramica"});
+  pieza({nombre:"manzana", tipo:"elipsoide", c:[0,0,3], r:[10,10,9], color:"#cf3a24", material:"ceramica", esparce:{sobre:"montón de manzanas", n:24, lado:[0,1,0], abre:75, varia:[.85,1.12], tonos:["#cf3a24","#e0652f","#a9b53c"]}});
+});
+
+// ───────── DETRÁS: leña, valla y enredaderas ─────────
+const [lx,lz] = polar(207, Rg+42);
+grupo({c:[lx,Y0+4,lz], rot:[0,207,0]}, () => {
+  [[-26,13],[0,13],[26,13],[-13,35],[13,35],[0,57]].forEach(([z,y], i) => {
+    const x = azar(-5,5), r = azar(12,14);
+    pieza({nombre:"leño "+(i+1), tipo:"cilindro", c:[x,y,z], r:[r,44,r], rot:[0,0,90], redondeo:3, ...mad(tono("#6b4527",azar(-12,16))), relieve:{tipo:"corteza",eje:"y",tam:12,alto:1.8}});
+    pieza({nombre:"corte del leño "+(i+1), tipo:"cilindro", c:[x,y,z], r:[r-2.5,46.5,r-2.5], rot:[0,0,90], redondeo:1, color:"#dcb680", material:"madera"});
+  });
+});
+pieza({nombre:"estaca de la valla", tipo:"silueta", c:[0,0,0], puntos:[[-10,-36],[10,-36],[10,23],[0,36],[-10,23]], curvo:false, grosor:7, repite:{n:18,camino:arco(110,250,11,Rb*.92,Y0+38)}, ...mad("#d9c6a0")});
+for (const s of [0, 1]) pieza({nombre:s ? "larguero alto de la valla" : "larguero bajo de la valla", tipo:"tubo", puntos:arco(108,252,13,Rb*.92-6,Y0+26+s*27,4.5), ...mad("#b89a6c")});
+
+const liana = (n, az, giro, y1, g) => {
+  const y0 = Y0 + 16;
+  pieza({nombre:"enredadera "+n, tipo:"tubo", puntos:Array.from({length:8}, (_, i) => {
+    const t = i/7, y = y0+(y1-y0)*t, [x,z] = polar(az+giro*t+Math.sin(t*9)*7, rT(y)+2);
+    return [x,y,z,g*(1-.5*t)];
+  }), ...mad("#5e4a2c")});
+  pieza({nombre:"hojas de la enredadera "+n, tipo:"silueta", c:[0,0,3], puntos:[[0,-13],[9,-9],[13,1],[5,4],[0,16],[-5,4],[-13,1],[-9,-9]], grosor:4, abombado:.6, color:verdes[2], material:"cuero",
+    esparce:{sobre:"enredadera "+n, n:62, hacia:[0,-1,0], giro:50, varia:[.65,1.3], tonos:["#4a7a34","#5f9440","#3b6a35","#7aa548"]}});
+};
+liana(1, -98, -34, alto-165, 8);
+liana(2, -142, 26, alto-215, 7);
+
+// ───────── JARDÍN ─────────
+[[-78,58,74,36,rojo,4],[-66,112,48,25,"#d9782c",-6],[-91,106,36,19,rojo,7],[150,54,66,32,"#d9782c",-4],[163,98,42,21,rojo,6],[80,116,42,23,"#b9533a",5]].forEach(([az,d,h,R,color,inc], i) => {
+  const [x,z] = polar(az, Rg+d), n = i + 1;
+  grupo({c:[x,Y0+4,z], rot:[inc,az,-inc]}, () => {
+    pieza({nombre:"pie de setita "+n, tipo:"torno", c:[0,0,0], perfil:[[-6,R*.5],[h*.25,R*.34],[h*.7,R*.27],[h+2,R*.26]], color:"#f1e4c8", material:"madera", capas:[{tipo:"suciedad",color:"#7a5a34",cantidad:.6}]});
+    pieza({nombre:"láminas de setita "+n, tipo:"torno", c:[0,0,0], perfil:[[h-7,R*.28],[h-2,R*.8],[h+3,R*.9]], color:"#dfc592", material:"madera"});
+    pieza({nombre:"gorro de setita "+n, tipo:"torno", c:[0,0,0], perfil:[[h,R*.9],[h+R*.1,R],[h+R*.35,R*.9],[h+R*.62,R*.58],[h+R*.76,R*.22],[h+R*.78,1.5]], ...gorro, color});
+    pieza({nombre:"pintas de setita "+n, tipo:"elipsoide", c:[0,0,0], r:[R*.15,R*.14,2.6], ...pinta, esparce:{sobre:"gorro de setita "+n, n:9, lado:[0,1,0], abre:72, varia:[.6,1.3]}});
+  });
+});
+[[-28,.9,"#fbf6ea"],[-56,.93,"#c9a2e0"],[27,.93,"#fbf6ea"],[45,.94,"#f3c33f"],[96,.9,"#c9a2e0"],[-104,.88,"#fbf6ea"],[188,.8,"#f3c33f"]].forEach(([az,k,color], i) => {
+  const [x,z] = polar(az, Rb*k), alt = azar(22,34);
+  grupo({c:[x,Y0+4,z], rot:[0,az,0]}, () => {
+    pieza({nombre:"tallo de margarita "+(i+1), tipo:"tubo", puntos:[[0,-3,0,2.4],[2,alt*.5,-1,2.2],[0,alt,2,2]], color:verdes[2], material:"tela"});
+    grupo({c:[0,alt+1,3], rot:[-55,0,0]}, () => {
+      pieza({nombre:"pétalos de margarita "+(i+1), tipo:"elipsoide", c:[7,0,0], r:[6.4,3.3,2], radial:{n:7,eje:"z",c:[0,0]}, color, material:"tela"});
+      pieza({nombre:"centro de margarita "+(i+1), tipo:"elipsoide", c:[0,0,1.5], r:[4.4,4.4,3.4], color:"#e09a22", material:"tela"});
+    });
+  });
+});
+for (let i = 0; i < 10; i++) {
+  const [x,z] = polar(76+i*25.5, Rb*azar(.79,.86)), t = azar(15,28);
+  pieza({nombre:"piedra del jardín "+(i+1), tipo:"elipsoide", c:[x,Y0+6+t*.25,z], r:[t*azar(1,1.35),t*.75,t*azar(.85,1.1)], rot:[0,azar(0,180),azar(-8,8)], ...pied(elige(grises),[{tipo:"degradado",color:"#6f8f45",eje:"y",de:t*.15,a:t*.8,fuerza:.6}]), relieve:{tipo:"roca",tam:t*.8,alto:t*.22}});
+}
+[["izquierda",[-Rb,0,-Rb,-xE-24,160,Rb],140],["derecha",[xE+24,0,-Rb,Rb,160,Rb],140],["de atrás",[-xE-24,0,-Rb,xE+24,160,-Rg*.9],40]].forEach(([lado,zona,n]) =>
+  pieza({nombre:"hierba "+lado, tipo:"silueta", c:[0,0,0], rot:[90,0,0], puntos:[[-9,-5],[-15,15],[-6,7],[-4,30],[1,9],[8,23],[7,6],[15,12],[9,-5]], curvo:false, grosor:4.5, abombado:.5, color:verdes[0], material:"tela",
+    esparce:{sobre:"césped", n, lado:[0,1,0], abre:50, zona, giro:180, varia:[.8,1.6], tonos:verdes}}));` },
+{ nombre: "Robot guardián", pedido: "un robot guardián oxidado de un templo perdido, con musgo y flores creciéndole en los hombros, un solo ojo de luz azul y un puño enorme", codigo: `modelo({nombre:"Guardián oxidado del templo perdido", alto:340});
+
+// ── Medidas que se pueden tocar ──
+const P = medida("Largo de piernas", 330, 280, 390);
+const W = medida("Anchura de hombros", 255, 228, 295);
+const F = medida("Fondo del pecho", 160, 138, 190);
+const K = medida("Tamaño de la cabeza", 100, 84, 118);
+const O = medida("Tamaño del ojo", 46, 36, 56);
+const U = medida("Tamaño del puño", 146, 108, 162);
+
+// ── Puntos clave (D = x positiva, el brazo del puño enorme) ──
+const G = 180/Math.PI, ojo = Math.min(O, K*.5), Y0 = P+464;
+const RD = Math.min(W*.47, (W-K*1.16)/1.02), RI = RD*.88;
+const hD = [W,P+392,0], cD = [W+40+U*.46,P+232,-2], mD = [W+16+U*.97,P+98,24], pD = [mD[0]+U*.15,mD[1]-U*.83,mD[2]+8];
+const hI = [-W,P+390,0], cI = [-W-58,P+228,-6], mI = [-W-78,P+96,30], pI = [mI[0]-2,mI[1]-34,mI[2]+8];
+const ing = [W*.36,P+14,0], rod = [W*.42,P*.57,12], tob = [W*.44,96,0];
+esqueleto({
+  cadera:[0,P+36,0], pecho:[0,P+270,0], cuello:[0,P+440,0], cabeza:[0,Y0+10,0], coronilla:[0,Y0+K*1.76,0],
+  hombroD:hD, codoD:cD, munecaD:mD, manoD:[pD[0]+U*.16,pD[1]-U*.9,pD[2]],
+  hombroI:hI, codoI:cI, munecaI:mI, manoI:[pI[0],pI[1]-86,pI[2]+10],
+  ingleD:ing, rodillaD:rod, tobilloD:tob, puntaD:[tob[0],28,122]
+});
+
+// ── Acabados ──
+const PLACA = "#a5734f", PLACA2 = "#744b37", PLACA3 = "#8a806b", TINTA = "#2b1a12";
+const viejo = (color, extra=[]) => ({color, material:"metal", capas:[
+  {tipo:"manchas",color:"#74391d",tam:92,cantidad:.45,fuerza:.5,rug:.95}, {tipo:"manchas",color:"#b35a2b",tam:30,cantidad:.32,fuerza:.65,rug:.95}, {tipo:"manchas",color:"#5f9482",tam:34,cantidad:.12,fuerza:.75},
+  ...extra, {tipo:"suciedad",color:"#2a180f",cantidad:.5}, {tipo:"desgaste",color:"#e8b27c",cantidad:.46}]});
+const menudo = color => ({color, material:"metal", capas:[{tipo:"suciedad",color:"#2a180f",cantidad:.45}, {tipo:"desgaste",color:"#e8b27c",cantidad:.45}]}); // para lo pequeño: sin manchas que lo emborronen
+const hierro = {color:"#453b34", material:"metal", capas:[{tipo:"manchas",color:"#74401f",tam:40,cantidad:.36},{tipo:"desgaste",color:"#948270",cantidad:.4}]};
+const bronce = {color:"#b88f48", material:"metal", capas:[{tipo:"manchas",color:"#5a9785",tam:34,cantidad:.36},{tipo:"suciedad",color:"#35230f",cantidad:.7},{tipo:"desgaste",color:"#f2d38c",cantidad:.5}]};
+const goma = {color:"#2c2826", material:"goma", capas:[{tipo:"suciedad",color:"#5b4a35",cantidad:.4}]};
+const musgo = color => ({color, material:"tela", relieve:{tipo:"bultos",tam:30,alto:10}, capas:[{tipo:"manchas",color:"#87a53d",tam:30,cantidad:.4},{tipo:"suciedad",color:"#2b3c14",cantidad:.65}]});
+const VERDES = ["#5d7a2e","#6f8f36","#4b6627","#89a844"], UMBRIA = ["#4b6627","#5d7a2e","#3f5722","#6f8f36"], BROTES = ["#648f36","#7ba544","#4f772b"];
+const brizna = {tipo:"silueta", c:[0,0,0], puntos:[[-5,-6],[-8,10],[-5,25],[0,42],[5,25],[8,10],[5,-6]], grosor:4, abombado:.5, rot:[66,0,0], color:"#648f36", material:"tela"};
+
+// ── Ayudas ──
+const S = [[P+62,0,W*.46,F*.66],[P+130,2,W*.54,F*.78],[P+210,8,W*.69,F*.93],[P+300,12,W*.84,F],[P+372,8,W*.86,F*.96],[P+424,0,W*.7,F*.78],[P+452,-4,W*.5,F*.56]];
+const sec = y => { // [y, z, medio ancho, medio fondo] del torso a esa altura
+  let i = 0; while (i < S.length-2 && y > S[i+1][0]) i++;
+  const a = S[i], b = S[i+1], t = Math.max(0, Math.min(1, (y-a[0])/(b[0]-a[0])));
+  return a.map((v,j) => j === 0 ? y : v+(b[j]-v)*t);
+};
+const faja = (nombre, y0, y1, mas, acabado) => pieza({nombre, tipo:"cuerpo", eje:"y", cuadrado:.55, secciones:[0,.2,.8,1].map(t => {
+  const s = sec(y0+(y1-y0)*t), m = t === 0 || t === 1 ? mas*.5 : mas; return [s[0],0,s[1],s[2]+m,s[3]+m]; }), ...acabado});
+const tramo = (a, b, f) => { // dentro, y va de 0 (en a) a -L (en b)
+  const d = [b[0]-a[0],b[1]-a[1],b[2]-a[2]], L = Math.hypot(d[0],d[1],d[2]);
+  grupo({c:a, rot:[Math.atan2(-d[2],-d[1])*G, 0, Math.asin(d[0]/L)*G]}, () => f(L));
+};
+const estrella = (n, a, b) => Array.from({length:2*n}, (_,i) => { const t = i*Math.PI/n, r = i%2 ? b : a; return [Math.sin(t)*r, Math.cos(t)*r]; });
+const corola = (r, n) => Array.from({length:n*6}, (_,i) => { const t = i/(n*6)*2*Math.PI, k = r*(.56+.44*Math.abs(Math.cos(n*t/2))); return [Math.cos(t)*k, Math.sin(t)*k]; });
+const greca = (k, s, c, mas={}) => ({tipo:"linea", color:TINTA, puntos:[[-30,-18],[-30,18],[14,18],[14,-8],[-14,-8],[-14,5],[0,5]].map(p => [p[0]*k*s,p[1]*k]), grueso:5*k, curvo:false, c, ...mas});
+
+// ── Torso ──
+pieza({nombre:"torso", tipo:"cuerpo", eje:"y", cuadrado:.55, secciones:S.map(s => [s[0],0,s[1],s[2],s[3]]), relieve:{tipo:"bultos",tam:120,alto:4},
+  ...viejo(PLACA2, [{tipo:"degradado",color:"#5b3322",eje:"y",de:P+300,a:P+70,fuerza:.6}, greca(1.25,1,[-W*.655,66]), greca(1.25,-1,[W*.655,66])])});
+const yh = P+166, xh = -W*.2, zh = sec(yh)[1]+sec(yh)[3];
+pieza({nombre:"boquete del vientre", tipo:"elipsoide", c:[xh,yh,zh+4], r:[46,40,58], resta:true, con:["torso"], color:"#3a2217", material:"metal"});
+pieza({nombre:"eje del engranaje", tipo:"cilindro", c:[xh-10,yh-4,zh-37], r:[8,24,8], rot:[90,0,0], redondeo:2, ...hierro});
+pieza({nombre:"engranaje grande", tipo:"engranaje", c:[xh-10,yh-4,zh-26], R:35, r:7, dientes:12, hondo:8, grosor:12, detalle:2, ...menudo("#e0b45c")});
+pieza({nombre:"engranaje pequeño", tipo:"engranaje", c:[xh+21,yh+14,zh-14], R:21, r:5, dientes:9, hondo:5, grosor:8, detalle:2, ...menudo("#9a8a74")});
+pieza({nombre:"eje del engranaje pequeño", tipo:"cilindro", c:[xh+21,yh+14,zh-27], r:[6,22,6], rot:[90,0,0], ...bronce});
+for (let i = 0; i < 8; i++) { // lengüetas que nacen en el borde del boquete y se abren hacia fuera
+  const a = (i*45+[0,9,-7][i%3])/G, u = Math.cos(a), v = Math.sin(a), q = .5+.6*Math.abs(u);
+  pieza({nombre:\`chapa rasgada \${i+1}\`, tipo:"silueta", c:[0,0,0], puntos:[[-13,-16],[-13,16],[5*q,11],[24*q,-3],[8*q,-10]].map(p => [p[0]*u-p[1]*v,p[0]*v+p[1]*u]), curvo:false, grosor:6,
+    rot:[36*v,-36*u,0], desde:[xh+u*58,yh+v*52,700], sobre:"torso", ...viejo(i%2 ? PLACA : PLACA2)});
+}
+pieza({nombre:"marco de la rejilla", tipo:"caja", c:[W*.24,P+166,zh-9], r:[42,42,13], redondeo:7, rot:[0,8,0], ...hierro});
+pieza({nombre:"lamas de la rejilla", tipo:"caja", c:[W*.24,P+192,zh], r:[33,5,9], redondeo:3, rot:[24,8,0], repite:{n:4,paso:[0,-17,-1]}, ...bronce});
+const chapa = {desde:[W*.51,P+170,700], sobre:"torso"}; // remiendo clavado torcido en el costado del vientre
+pieza({nombre:"remiendo del vientre", tipo:"silueta", c:[0,0,-2.5], puntos:[[-27,-30],[-25,27],[21,31],[28,4],[17,-31]], curvo:false, grosor:17, rot:[0,0,-8], ...viejo(PLACA3), ...chapa});
+[[-19,-21],[-15,19],[15,21],[11,-23]].forEach(([x,y],i) => pieza({nombre:\`remache del remiendo \${i+1}\`, tipo:"elipsoide", c:[x,y,6], r:[6,6,5], ...hierro, ...chapa}));
+faja("cinturón", P+68, P+108, 10, hierro);
+faja("ribete del cinturón", P+103, P+115, 14, bronce);
+faja("fleje del pecho", P+221, P+241, 9, viejo(PLACA3));
+faja("fleje alto", P+405, P+424, 9, bronce);
+const ys = [P+248,P+292,P+350,P+398], an = [W*.28,W*.47,W*.54,W*.4];
+pieza({nombre:"peto", tipo:"cuerpo", eje:"y", cuadrado:.6, secciones:ys.map((y,i) => { const s = sec(y); return [y,0,50,an[i],s[1]+s[3]+14-50]; }),
+  ...viejo(PLACA, [greca(.75,1,[-W*.36,34]), greca(.75,-1,[W*.36,34]), {tipo:"linea",color:TINTA,puntos:estrella(12,96,96),grueso:4,cerrado:true}])});
+const med = {desde:[0,P+326,700], sobre:"peto"};
+pieza({nombre:"rayos del sol del templo", tipo:"silueta", puntos:estrella(12,80,56), curvo:false, c:[0,0,0], grosor:24, ...bronce, ...med});
+pieza({nombre:"disco del sol", tipo:"cilindro", c:[0,0,4], r:[53,14,53], rot:[90,0,0], redondeo:4, detalle:2, ...viejo(PLACA2), ...med});
+pieza({nombre:"anillo del sol", tipo:"toro", c:[0,0,18], R:38, r:6, detalle:2, ...bronce, ...med});
+pieza({nombre:"piedra apagada", tipo:"elipsoide", c:[0,0,17], r:[21,21,12], detalle:2, color:"#3d7d75", material:"ceramica", capas:[{tipo:"suciedad",color:"#16302d",cantidad:.6}], ...med});
+[[.33,386],[.45,346],[.39,298],[.21,262]].forEach(([x,y],i) => { for (const s of [1,-1])
+  pieza({nombre:\`tornillo del peto \${s>0?"derecho":"izquierdo"} \${i+1}\`, tipo:"tornillo", c:[0,0,0], r:9, alto:8, desde:[s*x*W,P+y,700], sobre:"peto", ...hierro}); });
+[-.54,-.36,-.18,0,.18,.36,.54].forEach((x,i) => { for (const z of [700,-700])
+  pieza({nombre:\`remache del fleje \${z>0?"delante":"detrás"} \${i+1}\`, tipo:"elipsoide", c:[0,0,1], r:[7,7,6], desde:[x*W,P+231,z], sobre:"fleje del pecho", ...bronce}); });
+// Hiedra que sale del boquete y trepa por el costado
+const hiedra = (id, n, zona, lado) => {
+  const e = {sobre:"torso", zona, lado, abre:70};
+  pieza({nombre:\`tallos de hiedra \${id}\`, tipo:"tubo", puntos:[[-6,-28,0,3.5],[4,-9,3,3.5],[-4,10,3,3],[5,28,0,3]], color:"#4a5f2b", material:"madera", esparce:{...e, n:Math.ceil(n/3), hacia:[0,1,0], giro:40, varia:[.8,1.2]}});
+  pieza({nombre:\`hojas de hiedra \${id}\`, tipo:"silueta", c:[0,0,3], puntos:[[0,-8],[10,-12],[17,-2],[9,3],[8,12],[0,23],[-8,12],[-9,3],[-17,-2],[-10,-12]], grosor:4, abombado:.4, rot:[20,0,0], color:"#5f8a35", material:"tela",
+    esparce:{...e, n, hacia:[0,-1,0], giro:50, varia:[.65,1.2], tonos:["#5f8a35","#76a042","#48702a","#8bb04e"]}});
+};
+hiedra("del vientre", 26, [-W*.9,P+114,0,-W*.42,P+222,F*1.4], [-.6,0,1]);
+hiedra("del costado", 15, [-W*1.05,P+242,0,-W*.6,P+302,F*1.4], [-.7,0,1]);
+hiedra("de la espalda", 20, [W*.02,P+112,-F*1.4,W*.8,P+222,0], [.4,0,-1]);
+pieza({nombre:"musgo junto a la gola", tipo:"elipsoide", c:[0,0,1], r:[13,13,6], color:VERDES[0], material:"tela", esparce:{sobre:"torso", n:46, lado:[.5,1,0], abre:55, zona:[W*.4,P+424,-F*.7,W*.9,P+470,F*.7], giro:80, varia:[.6,1.5], tonos:VERDES}});
+
+// ── Espalda ──
+const zm = -F*.94-10;
+pieza({nombre:"caldera", tipo:"caja", c:[0,P+316,zm], r:[W*.42,88,38], redondeo:18, ...viejo(PLACA)});
+pieza({nombre:"tapa de la caldera", tipo:"caja", c:[0,P+316,zm-36], r:[W*.34,70,9], redondeo:5, ...viejo(PLACA3, [greca(.8,1,[-W*.2,-38],{lado:-1}), greca(.8,-1,[W*.2,-38],{lado:-1})])});
+pieza({nombre:"tornillos de la caldera", tipo:"tornillo", c:[W*.29,P+374,zm-44], r:8, alto:8, rot:[0,180,0], repite:{n:2,paso:[0,-116,0]}, espejo:true, ...hierro});
+pieza({nombre:"respiradero", tipo:"caja", c:[0,P+366,zm-45], r:[W*.2,4.5,7], redondeo:2.5, rot:[-20,0,0], repite:{n:4,paso:[0,-15,0]}, ...hierro});
+pieza({nombre:"eje de la válvula", tipo:"cilindro", c:[0,P+276,zm-54], r:[7,16,7], rot:[90,0,0], ...hierro});
+pieza({nombre:"volante de la válvula", tipo:"toro", c:[0,P+276,zm-64], R:27, r:5, ...bronce});
+pieza({nombre:"radios de la válvula", tipo:"caja", c:[14,P+276,zm-65], r:[15,4.5,5], redondeo:2, radial:{n:4,eje:"z",c:[0,P+276]}, ...bronce});
+pieza({nombre:"tuerca de la válvula", tipo:"tornillo", c:[0,P+276,zm-68], r:11, alto:9, rot:[0,180,0], ...hierro});
+for (const s of [1,-1]) pieza({nombre:\`chimenea \${s>0?"derecha":"izquierda"}\`, tipo:"torno", hueco:true, curvo:false, c:[s*W*.29,P+390,zm-4], rot:[-9,0,-7*s],
+  perfil:s>0 ? [[118,27],[102,27],[98,21],[0,20],[0,0],[24,0],[24,13],[118,19]] : [[84,26],[70,26],[66,21],[0,20],[0,0],[24,0],[24,13],[84,18]], ...viejo(PLACA2)});
+pieza({nombre:"vértebras", tipo:"caja", c:[0,P+204,-F*.9+4], r:[22,11,15], redondeo:5, repite:{n:4,paso:[0,-33,F*.06]}, ...hierro});
+pieza({nombre:"zunchos de la caldera", tipo:"caja", c:[0,P+262,zm], r:[W*.42+4,8,42], redondeo:6, repite:{n:2,paso:[0,108,0]}, ...bronce});
+pieza({nombre:"tuberías de la caldera", tipo:"tubo", puntos:[[W*.3,P+250,zm-5,12],[W*.31,P+204,zm-8,12],[W*.34,P+160,zm+8,12],[W*.32,P+126,-F*.5,12]], espejo:true, ...bronce});
+pieza({nombre:"bridas de las tuberías", tipo:"cilindro", c:[W*.305,P+225,zm-6], r:[20,8,20], redondeo:3, espejo:true, ...hierro});
+pieza({nombre:"collarines de las tuberías", tipo:"cilindro", c:[W*.33,P+143,-F*.72], r:[20,9,20], rot:[-62,0,0], redondeo:3, espejo:true, ...hierro});
+pieza({nombre:"musgo de la caldera", tipo:"elipsoide", c:[0,0,2], r:[12,12,8], color:VERDES[0], material:"tela", esparce:{sobre:"caldera", n:46, lado:[0,1,-.3], abre:52, giro:80, varia:[.6,1.6], tonos:VERDES}});
+grupo({c:[-W*.29,P+390,zm-4], rot:[-9,0,7]}, () => { // un pájaro ha anidado en la boca de la chimenea rota
+  pieza({nombre:"nido", tipo:"torno", hueco:true, curvo:false, c:[0,0,0], perfil:[[99,27],[90,33],[78,29],[68,18],[66,0],[82,0],[84,13],[96,20]], color:"#7d5f38", material:"madera"});
+  pieza({nombre:"huevos del nido", tipo:"elipsoide", c:[0,92,9], r:[7,9,7], radial:{n:3,eje:"y",c:[0,0]}, detalle:2, color:"#a5dcd6", material:"ceramica"});
+});
+pieza({nombre:"ramitas del nido", tipo:"capsula", a:[-17,-3,2], b:[17,4,3], ra:3, rb:2.5, color:"#8e6d42", material:"madera", esparce:{sobre:"nido", n:26, lado:[0,1,0], abre:115, giro:60, varia:[.7,1.2], tonos:["#8e6d42","#6d5030","#a88655"]}});
+
+// ── Cadera, faldones y estandarte ──
+pieza({nombre:"pelvis", tipo:"cuerpo", eje:"y", cuadrado:.5, secciones:[[P-34,0,0,W*.16,F*.34],[P,0,0,W*.38,F*.54],[P+44,0,0,W*.45,F*.63],[P+80,0,0,W*.44,F*.62]], ...hierro});
+const yt = P-14, zt = F*.7+15;
+pieza({nombre:"estandarte raído", tipo:"cuerpo", eje:"y", cuadrado:1, detalle:2, // tela con caída: ondea hacia delante y hacia atrás
+  secciones:[[-128,3,16,52],[-96,3,7,54],[-64,2,-1,55],[-30,1,-2,56],[4,0,4,56],[38,0,7,55],[72,0,3,53],[104,0,0,52]].map(([y,x,z,w]) => [yt+y,x,zt+z,w,4.5]),
+  color:"#cdb47e", material:"tela", capas:[{tipo:"manchas",color:"#8f8544",tam:50,cantidad:.2,fuerza:.6}, {tipo:"banda",color:"#7a3426",eje:"y",de:yt+64,a:yt+80},
+    {tipo:"dibujo",color:"#8a3526",puntos:estrella(8,42,26),agujeros:[[0,0,15]],curvo:false,c:[0,28]}, {tipo:"dibujo",color:"#8a3526",puntos:corola(8,8),c:[0,28]},
+    ...[-46,46].map(x => ({tipo:"linea",color:"#8a6a3a",puntos:[[x,-112],[x,112]],grueso:4,puntada:13,hueco:9})),
+    {tipo:"degradado",color:"#5a4a2c",eje:"y",de:yt-10,a:yt-128,fuerza:.7}, {tipo:"suciedad",color:"#3a2a16",cantidad:.4}]});
+pieza({nombre:"jirones del estandarte", tipo:"silueta", z:zt+8, grosor:80, curvo:false, puntos:[[-90,-160],[-90,-96],[-57,-96],[-45,-116],[-36,-104],[-26,-56],[-12,-106],[0,-124],[9,-110],[19,-70],[28,-102],[36,-96],[43,-48],[52,-80],[60,-76],[90,-76],[90,-160]].map(p => [p[0],p[1]+yt]),
+  resta:true, con:["estandarte raído"], color:"#8f7a4c", material:"tela"});
+pieza({nombre:"pomos de la barra", tipo:"elipsoide", c:[66,P+90,zt], r:[13,13,13], espejo:true, ...bronce});
+pieza({nombre:"barra del estandarte", tipo:"cilindro", c:[0,P+90,zt], r:[9,64,9], rot:[0,0,90], redondeo:4, ...bronce});
+pieza({nombre:"hebilla", tipo:"cilindro", c:[0,P+90,zt+4], r:[25,12,25], rot:[90,0,0], redondeo:5, ...bronce});
+pieza({nombre:"tornillo de la hebilla", tipo:"tornillo", c:[0,P+90,zt+15], r:13, alto:9, ...hierro});
+for (const s of [1,-1]) grupo({c:[s*W*.56,P+50,0], rot:[0,0,24*s]}, () => {
+  const n = s>0 ? "derecho" : "izquierdo";
+  pieza({nombre:\`faldón \${n}\`, tipo:"silueta", c:[0,-8,0], puntos:[[-56,34],[56,34],[66,-30],[44,-58],[-44,-58],[-66,-30]], curvo:false, grosor:15, abombado:.2, rot:[0,90,0], ...viejo(s>0?PLACA3:PLACA, [greca(1,1,[0,-10])])});
+  pieza({nombre:\`tornillos del faldón \${n}\`, tipo:"tornillo", c:[s*7,10,38], r:8, alto:8, rot:[0,90*s,0], repite:{n:2,paso:[0,0,-76]}, ...hierro});
+  pieza({nombre:\`bisagra del faldón \${n}\`, tipo:"cilindro", c:[0,27,0], r:[10,50,10], rot:[90,0,0], redondeo:3, ...bronce}); // lo cuelga del cinturón
+});
+grupo({c:[0,P+66,-F*.66-9], rot:[11,0,0]}, () => { // cuelga por dentro del cinturón
+  pieza({nombre:"faldón trasero", tipo:"silueta", c:[0,-31,0], puntos:[[-64,53],[64,53],[56,-21],[24,-53],[-24,-53],[-56,-21]], curvo:false, grosor:15, abombado:.2, ...viejo(PLACA, [greca(1.15,1,[9,-10],{lado:-1})])});
+  pieza({nombre:"tornillos del faldón trasero", tipo:"tornillo", c:[48,-12,-6], r:8, alto:8, rot:[0,180,0], repite:{n:2,paso:[-96,0,0]}, ...hierro});
+});
+
+// ── Piernas ──
+for (const s of [1,-1]) {
+  const n = s>0 ? "derecha" : "izquierda", m = s>0 ? "derecho" : "izquierdo", a = [s*ing[0],ing[1],ing[2]], b = [s*rod[0],rod[1],rod[2]], t = [s*tob[0],tob[1],tob[2]], x = t[0]+s*4;
+  pieza({nombre:\`núcleo de la pierna \${n}\`, tipo:"tubo", puntos:[[...a,52],[...b,40],[...t,40]], ...hierro});
+  tramo(a, b, L => {
+    pieza({nombre:\`muslo \${m}\`, tipo:"cuerpo", eje:"y", cuadrado:.5, secciones:[[-L*.84,0,2,50,52],[-L*.6,0,2,62,64],[-L*.3,0,0,66,68],[-L*.04,0,0,54,58]], ...viejo(s>0?PLACA:PLACA2)});
+    pieza({nombre:\`fleje del muslo \${m}\`, tipo:"cuerpo", eje:"y", cuadrado:.5, secciones:[[-L*.58,0,1,66,68],[-L*.54,0,1,71,73],[-L*.42,0,1,72,74],[-L*.38,0,1,67,69]], ...bronce});
+    pieza({nombre:\`remaches del muslo \${m}\`, tipo:"elipsoide", c:[71,-L*.48,1], r:[6,8,8], radial:{n:4,eje:"y",c:[0,1]}, ...hierro});
+  });
+  pieza({nombre:\`rodilla \${n}\`, tipo:"cilindro", c:b, r:[45,52,45], rot:[0,0,90], redondeo:9, ...hierro});
+  pieza({nombre:\`tapa de la rodilla \${n}\`, tipo:"cilindro", c:[b[0]+s*50,b[1],b[2]], r:[30,8,30], rot:[0,0,90], redondeo:4, ...bronce});
+  pieza({nombre:\`tornillo de la rodilla \${n}\`, tipo:"tornillo", c:[b[0]+s*57,b[1],b[2]], r:13, alto:9, rot:[0,90*s,0], ...hierro});
+  pieza({nombre:\`rodillera \${n}\`, tipo:"cuerpo", eje:"y", cuadrado:.35, secciones:[[b[1]-44,b[0],b[2]+22,18,16],[b[1]-22,b[0],b[2]+26,38,30],[b[1]+14,b[0],b[2]+26,44,34],[b[1]+42,b[0],b[2]+22,34,26],[b[1]+54,b[0],b[2]+18,16,14]], ...viejo(PLACA3, [{tipo:"dibujo",color:TINTA,puntos:estrella(6,22,10),curvo:false,lado:1}])});
+  tramo(b, t, L => {
+    pieza({nombre:\`espinilla \${n}\`, tipo:"cuerpo", eje:"y", cuadrado:.5, relieve:{tipo:"bultos",tam:80,alto:3}, secciones:[[-L*1.04,0,4,72,74],[-L*.7,0,4,68,70],[-L*.35,0,2,56,58],[-L*.08,0,0,44,46]], ...viejo(s>0?PLACA2:PLACA, [greca(.75,s,[s*6,-10],{lado:1})])});
+    pieza({nombre:\`ribete de la espinilla \${n}\`, tipo:"cuerpo", eje:"y", cuadrado:.5, secciones:[[-L*1.14,0,4,71,73],[-L*1.08,0,4,78,80],[-L*.93,0,4,78,80],[-L*.87,0,4,71,73]], ...bronce});
+    pieza({nombre:\`remaches de la espinilla \${n}\`, tipo:"elipsoide", c:[77,-L,4], r:[6,7,7], radial:{n:4,eje:"y",c:[0,4]}, ...hierro});
+    pieza({nombre:\`soporte de los pistones, pierna \${n}\`, tipo:"caja", c:[0,-L*.2,-52], r:[31,8,14], redondeo:4, ...hierro});
+    pieza({nombre:\`vástagos de los pistones, pierna \${n}\`, tipo:"capsula", a:[17,-L*.2,-61], b:[17,-L*.6,-72], ra:6, rb:6, repite:{n:2,paso:[-34,0,0]}, color:"#b3a894", material:"metal", capas:[{tipo:"manchas",color:"#8a4a26",tam:26,cantidad:.3}]});
+    pieza({nombre:\`cilindros de los pistones, pierna \${n}\`, tipo:"capsula", a:[17,-L*.55,-71], b:[17,-L*.92,-77], ra:11, rb:11, repite:{n:2,paso:[-34,0,0]}, ...viejo(PLACA3)});
+  });
+  pieza({nombre:\`suela \${n}\`, tipo:"cuerpo", eje:"z", cuadrado:.75, secciones:[[-88,x,9,46,9],[-60,x,9,68,9],[20,x,9,79,9],[98,x,9,77,9],[130,x,8,68,8]], ...goma});
+  pieza({nombre:\`pie \${m}\`, tipo:"cuerpo", eje:"z", cuadrado:.65, secciones:[[-82,x,36,42,28],[-52,x,46,63,41],[10,x,51,73,46],[62,x,42,73,37],[96,x,35,69,30]], ...viejo(PLACA, [{tipo:"degradado",color:"#55602c",eje:"y",de:72,a:8,fuerza:.7}])});
+  for (let i = -1; i <= 1; i++) { // punteras en cuña
+    const q = x+i*47, f = -7*Math.abs(i);
+    pieza({nombre:\`dedo del pie \${m} \${i+2}\`, tipo:"cuerpo", eje:"z", cuadrado:.7, secciones:[[72+f,q,31,18,24],[84+f,q,32,22,28],[112+f,q,28,22,24],[133+f,q,20,19,16],[143+f,q,15,13,10]], ...viejo(i ? PLACA2 : PLACA3)});
+  }
+  pieza({nombre:\`remaches de las punteras, pie \${m}\`, tipo:"elipsoide", c:[x-47,45,116], r:[7,7,7], repite:{n:3,paso:[47,0,0]}, ...bronce});
+  pieza({nombre:\`musgo del pie \${m}\`, tipo:"elipsoide", c:[0,0,1], r:[13,13,6], color:UMBRIA[0], material:"tela", esparce:{sobre:\`pie \${m}\`, n:s>0?36:26, lado:[-s*.4,1,-.2], abre:45, giro:80, varia:[.5,1.6], tonos:UMBRIA}});
+}
+
+// ── Cuello y cabeza ──
+pieza({nombre:"cuello de fuelle", tipo:"torno", c:[0,0,0], perfil:[[P+434,K*.62],[P+442,K*.68],[P+448,K*.57],[P+455,K*.68],[P+461,K*.57],[P+468,K*.68],[P+476,K*.6]], ...goma});
+pieza({nombre:"gola", tipo:"toro", c:[0,P+444,0], R:K, r:16, rot:[90,0,0], ...bronce});
+pieza({nombre:"cráneo", tipo:"cuerpo", eje:"y", cuadrado:.45, secciones:[[0,8,.7,.66],[.22,10,.93,.87],[.8,8,1,.94],[1.28,4,.92,.86],[1.62,0,.68,.64],[1.76,-3,.46,.43],[1.83,-4,.2,.19]].map(s => [Y0+s[0]*K,0,s[1],s[2]*K,s[3]*K]), ...viejo(PLACA)});
+pieza({nombre:"mandíbula", tipo:"cuerpo", eje:"y", cuadrado:.55, secciones:[[Y0-14,0,14,K*.5,K*.6],[Y0+K*.04,0,17,K*.68,K*.78],[Y0+K*.22,0,16,K*.74,K*.84],[Y0+K*.3,0,14,K*.7,K*.78]], ...viejo(PLACA3)});
+pieza({nombre:"rejilla de la voz", tipo:"caja", c:[-K*.32,Y0+K*.12,16+K*.74], r:[4.5,K*.1,14], redondeo:3, repite:{n:5,paso:[K*.16,0,0]}, ...hierro});
+pieza({nombre:"nervio central del casco", tipo:"tubo", puntos:[[0,Y0+K*1.56,K*.66,8],[0,Y0+K*1.83,K*.1,12],[0,Y0+K*1.68,-K*.52,11],[0,Y0+K*1.2,-K*.86,8]], ...bronce});
+pieza({nombre:"nervios laterales del casco", tipo:"tubo", puntos:[[K*.42,Y0+K*1.46,K*.64,6],[K*.42,Y0+K*1.74,K*.08,9],[K*.42,Y0+K*1.5,-K*.6,8],[K*.42,Y0+K*1.16,-K*.8,6]], espejo:true, ...hierro});
+pieza({nombre:"placa de la nuca", tipo:"caja", c:[0,Y0+K*.7,-K*.84], r:[K*.46,K*.34,15], redondeo:8, ...viejo(PLACA2)});
+pieza({nombre:"ranuras de la nuca", tipo:"caja", c:[0,Y0+K*.86,-K*.84-13], r:[K*.3,4,6], redondeo:2, repite:{n:3,paso:[0,-K*.16,0]}, ...hierro});
+
+// ── El ojo ──
+const yo = Y0+K*.94, zo = 8+K*.95;
+const arco = (r, a0, a1, n) => Array.from({length:n}, (_,i) => { const a = (a0+(a1-a0)*i/(n-1))/G; return [Math.cos(a)*r, Math.sin(a)*r]; });
+pieza({nombre:"carcasa del ojo", tipo:"torno", c:[0,yo,zo-50], rot:[90,0,0], curvo:false, perfil:[[-12,ojo*1.3],[0,ojo*1.58],[30,ojo*1.58],[36,ojo*1.5],[52,ojo*1.5]], ...viejo(PLACA2)});
+pieza({nombre:"cuenca del ojo", tipo:"cilindro", c:[0,yo,zo-10], r:[ojo*1.26,16,ojo*1.26], rot:[90,0,0], resta:true, con:["cráneo","carcasa del ojo"], color:"#10151b", material:"metal"});
+pieza({nombre:"aro del ojo", tipo:"toro", c:[0,yo,zo+2], R:ojo*1.35, r:ojo*.17, detalle:2, ...bronce});
+pieza({nombre:"garras del aro", tipo:"caja", c:[0,yo+ojo*1.38,zo+5], r:[ojo*.13,ojo*.17,ojo*.2], redondeo:3, radial:{n:6,eje:"z",c:[0,yo]}, ...hierro});
+pieza({nombre:"halo del ojo", tipo:"toro", c:[0,yo,zo-22], R:ojo*1.13, r:5, color:"#7ed6ff", luz:true, detalle:2});
+pieza({nombre:"ojo de luz", tipo:"elipsoide", c:[0,yo,zo-16], r:[ojo,ojo,ojo*.56], color:"#1e9bff", luz:true, detalle:2});
+pieza({nombre:"iris", tipo:"toro", c:[0,yo,zo-16+ojo*.45], R:ojo*.62, r:ojo*.065, color:"#0b3f94", material:"metal", detalle:2});
+pieza({nombre:"pupila de luz", tipo:"elipsoide", c:[0,yo,zo-16+ojo*.5], r:[ojo*.34,ojo*.34,ojo*.14], color:"#c4f0ff", luz:true, detalle:2});
+pieza({nombre:"brillo del ojo", tipo:"elipsoide", c:[-ojo*.32,yo+ojo*.34,zo-16+ojo*.52], r:[ojo*.1,ojo*.1,ojo*.06], color:"#ffffff", luz:true});
+pieza({nombre:"párpado de hierro", tipo:"silueta", puntos:arco(ojo*1.2,30,150,11), c:[0,yo,zo+6], grosor:10, rot:[0,0,-6], ...viejo(PLACA3)});
+grupo({c:[0,yo-3,zo-ojo*.54], rot:[18,0,0]}, () => { // visera de media luna: nace de la carcasa, cae hacia delante como un ceño y muere en los lados
+  const punto = g => { const a = g/G, q = Math.cos(a); return [Math.sin(a)*ojo*1.68, q*ojo*1.68, q*q*ojo*1.15, q]; };
+  pieza({nombre:"visera", tipo:"cuerpo", cuadrado:.6, secciones:[-68,-60,-44,-22,0,22,44,60,68].map(g => {
+    const [x,y,v,q] = punto(g), f = Math.abs(g) > 65 ? .55 : 1; return [x,y,v*.45-14,Math.min(13,6.5/q)*f,(8+v*.55)*f]; }), ...viejo(PLACA3)});
+  pieza({nombre:"ribete de la visera", tipo:"tubo", puntos:[-64,-42,-21,0,21,42,64].map(g => { const [x,y,v] = punto(g); return [x,y,v-7,5]; }), ...bronce});
+});
+for (const s of [1,-1]) {
+  const n = s>0 ? "derecha" : "izquierda";
+  pieza({nombre:\`oreja \${n}\`, tipo:"cilindro", c:[s*K*.98,yo-4,0], r:[K*.36,17,K*.36], rot:[0,0,90], redondeo:5, detalle:2, ...bronce});
+  pieza({nombre:\`tapa de la oreja \${n}\`, tipo:"cilindro", c:[s*(K*.98+16),yo-4,0], r:[K*.23,8,K*.23], rot:[0,0,90], redondeo:3, detalle:2, ...viejo(PLACA2)});
+  pieza({nombre:\`tornillo de la oreja \${n}\`, tipo:"tornillo", c:[s*(K*.98+23),yo-4,0], r:12, alto:8, rot:[0,90*s,0], ...hierro});
+}
+pieza({nombre:"antena", tipo:"tubo", puntos:[[-K*1.02,yo+K*.26,-8,7],[-K*1.1,yo+K*.62,-14,5],[-K*1.02,yo+K*1.0,-24,4]], ...hierro});
+pieza({nombre:"bola de la antena", tipo:"elipsoide", c:[-K*1.02,yo+K*1.02,-24], r:[10,10,10], ...bronce});
+pieza({nombre:"antena rota", tipo:"tubo", curvo:false, puntos:[[K*1.02,yo+K*.26,-8,7],[K*1.08,yo+K*.46,-12,5.5],[K*1.2,yo+K*.52,-10,4]], ...hierro});
+pieza({nombre:"manto de musgo del casco", tipo:"elipsoide", c:[K*.53,Y0+K*1.4,-K*.06], r:[K*.46,K*.34,K*.58], rot:[0,0,-42], ...musgo(VERDES[0])});
+pieza({nombre:"almohadillas del casco", tipo:"elipsoide", c:[0,0,2], r:[11,11,7], color:VERDES[1], material:"tela", esparce:{sobre:"manto de musgo del casco", n:34, lado:[.75,1,0], abre:62, giro:80, varia:[.6,1.4], tonos:VERDES}});
+pieza({nombre:"brotes del casco", ...brizna, esparce:{sobre:"manto de musgo del casco", n:9, lado:[.6,1,0], abre:50, hacia:[0,-1,0], giro:70, varia:[.5,.8], tonos:BROTES}});
+
+// ── Hombros con su jardín ──
+const FLORES = [["#fbf5e6","#f3dc86","#f0ab2c",8,6.5],["#ee82ab","#b63d72","#f4c23c",5,11],["#f8d04c","#ee8f2c","#8a4416",6,9]]; // pétalo, su base, corazón, cuántos pétalos y su medio ancho
+const flor = (id, p, mira, t, k) => { // nace en p y mira hacia "mira"; dentro del tramo, el tallo es el eje y
+  const m = Math.hypot(...mira)/(34*t), [petalo,base,centro,n,w] = FLORES[k];
+  tramo(p.map((v,i) => v+mira[i]/m), p, L => {
+    pieza({nombre:\`tallo de la flor \${id}\`, tipo:"tubo", puntos:[[4,-L-14,0,4],[3,-L*.5,2,3.5],[0,0,0,3.5]], color:"#4c7030", material:"tela"});
+    pieza({nombre:\`pétalos de la flor \${id}\`, tipo:"elipsoide", c:[0,3*t,14.5*t], r:[w*t,4,13*t], rot:[-20,0,0], radial:{n,eje:"y",c:[0,0]}, detalle:2, color:petalo, material:"tela",
+      capas:[{tipo:"degradado",color:base,eje:"z",de:19*t,a:6*t}]});
+    pieza({nombre:\`corazón de la flor \${id}\`, tipo:"elipsoide", c:[0,5*t,0], r:[9*t,6.5*t,9*t], detalle:2, color:centro, material:"tela"});
+  });
+};
+const MANTO = [[105,0],[98,.32],[78,.67],[48,.93],[30,1]]; // perfil del musgo de los hombros: altura y radio en partes de R
+const enManto = (a, k, R, s) => { // punto del musgo en el rumbo a, y hacia dónde mira allí la superficie
+  let i = 0; while (i < MANTO.length-2 && k > MANTO[i+1][1]) i++;
+  const [ya,ra] = MANTO[i], [yb,rb] = MANTO[i+1], u = Math.cos(a/G)*s, v = Math.sin(a/G);
+  return [[u*R*k, ya+(yb-ya)*(k-ra)/(rb-ra), v*R*k], [u*(ya-yb), (rb-ra)*R, v*(ya-yb)]];
+};
+const hombro = (lado, h, R, s, matas, ramo, lenguas) => {
+  const manto = \`manto de musgo \${lado}\`;
+  pieza({nombre:\`rótula del hombro \${lado}\`, tipo:"elipsoide", c:h, r:[R*.68,R*.66,R*.66], ...hierro});
+  grupo({c:[h[0],h[1]-6,h[2]], rot:[0,0,-15*s]}, () => {
+    pieza({nombre:\`hombrera \${lado}\`, tipo:"torno", c:[0,0,0], perfil:[[-40,R*.84],[-35,R],[-16,R*1.07],[6,R*1.03],[44,R*.88],[74,R*.62],[92,R*.3],[98,0]], ...viejo(s>0?PLACA:PLACA3)});
+    pieza({nombre:\`ribete de la hombrera \${lado}\`, tipo:"toro", c:[0,-20,0], R:R*1.06, r:10, rot:[90,0,0], ...bronce});
+    pieza({nombre:\`remaches de la hombrera \${lado}\`, tipo:"elipsoide", c:[R*1.04,4,0], r:[6,7,7], radial:{n:16,eje:"y",c:[0,0]}, ...hierro});
+    pieza({nombre:manto, tipo:"torno", c:[0,0,0], perfil:[[18,R*.94],[30,R*1.0],[48,R*.93],[78,R*.67],[98,R*.32],[105,0]], ...musgo(VERDES[0])});
+    ramo.forEach(([a,k,t,c],i) => flor(\`\${lado} \${i+1}\`, ...enManto(a, k, R, s), t, c));
+    lenguas.forEach(([a,fin,g],i) => { // el musgo rebosa por encima del ribete y cuelga, cada lengua con su largo
+      const u = Math.cos(a/G)*s, v = Math.sin(a/G);
+      pieza({nombre:\`lengua de musgo \${lado} \${i+1}\`, tipo:"tubo", puntos:[[.88,44,.9],[1.01,14,1],[1.09,-18,.85],[1.1,fin,.45]].map(([k,y,q]) => [u*R*k,y,v*R*k,g*q]), ...musgo(VERDES[i%3]), relieve:{tipo:"bultos",tam:24,alto:6}});
+    });
+    for (let i = 0; i < matas; i++) {
+      const a = (i+azar(-.3,.3))/matas*2*Math.PI;
+      pieza({nombre:\`colgajo de musgo \${lado} \${i+1}\`, tipo:"elipsoide", c:[Math.cos(a)*R*.9,azar(6,22),Math.sin(a)*R*.9], r:[azar(20,30),azar(18,30),azar(20,30)], ...musgo(VERDES[i%3])});
+    }
+  });
+  pieza({nombre:\`almohadillas de musgo \${lado}\`, tipo:"elipsoide", c:[0,0,2], r:[11,11,8], color:VERDES[1], material:"tela", esparce:{sobre:manto, n:s>0?130:100, lado:[0,1,0], abre:80, giro:90, varia:[.6,1.4], tonos:VERDES}});
+  pieza({nombre:\`hojas tiernas \${lado}\`, tipo:"elipsoide", c:[0,9,9], r:[8,15,4], rot:[38,0,0], color:"#7fae45", material:"tela", esparce:{sobre:manto, n:44, lado:[0,1,0], abre:82, hacia:[0,-1,0], giro:60, varia:[.8,1.35], tonos:["#7fae45","#93bf55","#649638"]}});
+  pieza({nombre:\`florecillas \${lado}\`, tipo:"capsula", a:[0,0,0], b:[0,0,17], ra:4, rb:7.5, color:"#fff7e0", material:"tela", esparce:{sobre:manto, n:24, lado:[0,1,0], abre:80, giro:40, varia:[.7,1.15], tonos:["#fff7e0","#f7c4d6","#ffe38c"]}});
+  pieza({nombre:\`helechos \${lado}\`, ...brizna, esparce:{sobre:manto, n:s>0?36:28, lado:[0,1,0], abre:72, hacia:[0,-1,0], giro:70, varia:[.7,1.3], tonos:BROTES}});
+  lenguas.forEach(([a],i) => pieza({nombre:\`almohadillas de la lengua \${lado} \${i+1}\`, tipo:"elipsoide", c:[0,0,2], r:[10,10,7], color:VERDES[1], material:"tela",
+    esparce:{sobre:\`lengua de musgo \${lado} \${i+1}\`, n:14, lado:[Math.cos(a/G)*s,.3,Math.sin(a/G)], abre:95, giro:90, varia:[.6,1.3], tonos:VERDES}}));
+};
+// Cada flor: rumbo (90 = delante, 0 = hacia fuera), distancia al centro, tamaño y clase. Cada lengua: rumbo, hasta dónde cuelga y grosor
+hombro("derecho", hD, RD, 1, 9, [[97,.86,1.25,0],[58,.8,1.05,1],[76,.4,1.05,2],[136,.8,1,1],[17,.84,1.15,0],[156,.36,.95,0],[334,.8,1.05,2],[304,.42,1.1,1],[266,.85,1.2,0],[228,.6,1,1],[296,.88,.95,2]],
+  [[97,-64,22],[48,-46,19],[262,-66,21],[306,-42,18]]);
+hombro("izquierdo", hI, RI, -1, 7, [[86,.85,1.15,1],[44,.82,1.05,0],[64,.34,1,2],[126,.76,1,0],[6,.8,1.1,2],[322,.76,1,1],[272,.84,1.15,1],[222,.55,1,0]],
+  [[84,-56,20],[128,-40,17],[262,-58,19]]);
+flor("del casco", [K*.74,Y0+K*1.63,K*.04], [.67,.74,.2], 1, 0);
+flor("del casco, detrás", [K*.73,Y0+K*1.6,-K*.36], [.64,.7,-.32], .85, 1);
+flor("de la caldera", [W*.02,P+400,zm-10], [.1,1,-.5], 1.1, 2);
+
+// ── Lianas ──
+const liana = (id, pts, cada = 34) => { // cada: distancia entre hojas
+  let largo = 0;
+  for (let i = 1; i < pts.length; i++) largo += Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1], pts[i][2]-pts[i-1][2]);
+  pieza({nombre:\`liana \${id}\`, tipo:"tubo", puntos:pts, color:"#4a5f2b", material:"madera"});
+  // dos juegos de hojas anchas, cruzados: la liana se ve frondosa desde cualquier lado
+  [48,-42].forEach((g,j) => pieza({nombre:\`hojas de la liana \${id}, \${j ? "envés" : "haz"}\`, tipo:"silueta", c:[0,0,0], puntos:[[-5,0],[-4,11],[5,23],[18,28],[23,19],[17,8],[8,0],[17,-8],[23,-19],[18,-28],[5,-23],[-4,-11]], grosor:6, abombado:.5, rot:[g,0,0], detalle:2,
+    color:j ? "#587f30" : "#74a03c", material:"tela", repite:{n:Math.max(4,Math.round(largo/cada))-j, camino:pts.map(p => [p[0],p[1],p[2]])}}));
+};
+const colgante = (id, h, R, ang, largo) => liana(id, [[.78,34,5],[1.1,4,6],[1.17,-largo*.4,5],[1.08,-largo*.75,4.5],[1.13,-largo,3]].map(([k,y,r]) => [h[0]+Math.cos(ang/G)*R*k, h[1]+y, h[2]+Math.sin(ang/G)*R*k, r]));
+colgante("del hombro derecho, delante", hD, RD, 112, 190);
+colgante("del hombro derecho, corta", hD, RD, 70, 105);
+colgante("del hombro derecho, detrás", hD, RD, 252, 170);
+colgante("del hombro izquierdo, delante", hI, RI, 74, 135);
+colgante("del hombro izquierdo, detrás", hI, RI, 285, 180);
+tramo(cD, mD, L => liana("enroscada en el antebrazo", Array.from({length:7}, (_,i) => { // se apoya en los nervios y mete las puntas en la chapa
+  const t = .42+i*.055, a = (75-i*45)/G, r = U*(.57+.2*t)+(i%6 ? 8 : -14);
+  return [Math.cos(a)*r, -L*t, Math.sin(a)*r, i<6 ? 6 : 4]; }), 62));
+
+// ── Brazo del puño enorme ──
+pieza({nombre:"núcleo del brazo derecho", tipo:"tubo", puntos:[[...hD,46],[...cD,43],[...mD,U*.42]], ...hierro});
+tramo(hD, cD, L => {
+  pieza({nombre:"brazo derecho", tipo:"cuerpo", eje:"y", cuadrado:0, secciones:[[-L*.88,0,0,48,48],[-L*.72,0,0,59,59],[-L*.48,0,0,61,61],[-L*.28,0,0,50,50]], ...viejo(PLACA2)});
+  pieza({nombre:"anillo del brazo derecho", tipo:"torno", c:[0,0,0], curvo:false, perfil:[[-L*.68,56],[-L*.665,67],[-L*.575,67],[-L*.56,56]], ...bronce});
+});
+pieza({nombre:"codo derecho", tipo:"cilindro", c:cD, r:[53,60,53], rot:[0,0,90], redondeo:10, ...hierro});
+pieza({nombre:"tapa del codo derecho", tipo:"cilindro", c:[cD[0]+59,cD[1],cD[2]], r:[36,8,36], rot:[0,0,90], redondeo:4, ...bronce});
+pieza({nombre:"tornillo del codo derecho", tipo:"tornillo", c:[cD[0]+66,cD[1],cD[2]], r:16, alto:10, rot:[0,90,0], ...hierro});
+tramo(cD, mD, L => {
+  pieza({nombre:"antebrazo derecho", tipo:"cuerpo", eje:"y", cuadrado:.25, secciones:[[-L*1.05,0,0,U*.6,U*.57],[-L*.92,0,0,U*.7,U*.67],[-L*.62,0,0,U*.68,U*.65],[-L*.36,0,0,U*.55,U*.53],[-L*.15,0,0,U*.4,U*.4]], ...viejo(PLACA, [greca(U/108,1,[U*.075,-3],{lado:1})])});
+  pieza({nombre:"nervios del antebrazo", tipo:"tubo", puntos:[[U*.5,-L*.28,0,6],[U*.65,-L*.5,0,7],[U*.71,-L*.72,0,7],[U*.7,-L*.9,0,6]], radial:{n:6,eje:"y",c:[0,0]}, ...hierro});
+  pieza({nombre:"aro del antebrazo", tipo:"torno", c:[0,0,0], curvo:false, perfil:[[-L*.37,U*.48],[-L*.355,U*.62],[-L*.265,U*.57],[-L*.25,U*.42]], ...bronce});
+  pieza({nombre:"brazalete derecho", tipo:"torno", c:[0,0,0], curvo:false, perfil:[[-L*1.11,U*.6],[-L*1.1,U*.8],[-L*1.06,U*.83],[-L*1.02,U*.79],[-L*.93,U*.79],[-L*.89,U*.83],[-L*.85,U*.8],[-L*.84,U*.62]], ...bronce});
+  pieza({nombre:"remaches del brazalete", tipo:"elipsoide", c:[U*.79,-L*.975,0], r:[7,7,7], radial:{n:14,eje:"y",c:[0,0]}, ...hierro});
+});
+pieza({nombre:"manguera del brazo", tipo:"tubo", puntos:[[W-20,P+372,-RD*.6,10],[cD[0]-14,P+304,-82,10],[cD[0]+4,cD[1]-6,-74,10],[cD[0]+30,cD[1]-64,-U*.4,10]], ...goma});
+pieza({nombre:"manguera fina del brazo", tipo:"tubo", puntos:[[W+16,P+368,-RD*.62,7],[cD[0]+18,P+296,-80,7],[cD[0]+30,cD[1]-4,-66,7],[cD[0]+44,cD[1]-62,-U*.36,7]], color:"#7a3426", material:"goma"});
+
+// ── El puño ──
+grupo({c:pD, rot:[0,-12,10]}, () => {
+  pieza({nombre:"puño: palma", tipo:"cuerpo", eje:"y", cuadrado:.75, secciones:[[-U*.56,0,0,U*.78,U*.46],[-U*.42,0,0,U*.86,U*.55],[U*.36,0,0,U*.88,U*.6],[U*.7,0,0,U*.74,U*.55],[U*.96,0,0,U*.56,U*.48]], ...viejo(PLACA2)});
+  pieza({nombre:"puño: interior de los dedos", tipo:"cuerpo", eje:"y", cuadrado:.8, secciones:[[-U,0,0,U*.78,U*.3],[-U*.72,0,0,U*.81,U*.37],[-U*.4,0,0,U*.81,U*.42]], ...hierro});
+  pieza({nombre:"puño: placa de la palma", tipo:"caja", c:[0,U*.2,-U*.57], r:[U*.64,U*.32,U*.1], redondeo:U*.07, ...viejo(PLACA, [greca(U/125,1,[-U*.22,0],{lado:-1}), greca(U/125,-1,[U*.22,0],{lado:-1})])});
+  pieza({nombre:"puño: tornillos de la palma", tipo:"tornillo", c:[U*.54,U*.42,-U*.66], r:U*.05, alto:U*.06, rot:[0,180,0], repite:{n:2,paso:[0,-U*.44,0]}, espejo:true, ...hierro});
+  pieza({nombre:"puño: placa lateral", tipo:"caja", c:[U*.87,-U*.03,0], r:[U*.07,U*.31,U*.42], redondeo:U*.05, ...viejo(PLACA)});
+  pieza({nombre:"puño: tornillos de la placa lateral", tipo:"tornillo", c:[U*.93,U*.19,U*.32], r:U*.05, alto:U*.06, rot:[0,90,0], repite:{n:2,paso:[0,-U*.44,0]}, espejoZ:true, ...hierro});
+  pieza({nombre:"puño: engranaje lateral", tipo:"engranaje", c:[U*.95,-U*.03,0], R:U*.26, r:U*.06, dientes:10, hondo:U*.06, grosor:U*.1, rot:[0,90,0], detalle:2, ...bronce});
+  pieza({nombre:"puño: tornillo lateral", tipo:"tornillo", c:[U*.99,-U*.03,0], r:U*.1, alto:U*.07, rot:[0,90,0], ...hierro});
+  pieza({nombre:"puño: placa del dorso", tipo:"caja", c:[0,U*.18,U*.57], r:[U*.7,U*.37,U*.13], redondeo:U*.08, ...viejo(PLACA3, [greca(U/120,1,[-U*.34,0]), greca(U/120,-1,[U*.34,0]), {tipo:"dibujo",color:TINTA,puntos:estrella(8,U*.13,U*.07),curvo:false,c:[0,U*.02]}])});
+  pieza({nombre:"puño: tornillos del dorso", tipo:"tornillo", c:[U*.6,U*.45,U*.69], r:U*.055, alto:U*.06, repite:{n:2,paso:[0,-U*.54,0]}, espejo:true, ...hierro});
+  for (let i = 0; i < 4; i++) {
+    const x = U*(-.66+.44*i), w = U*.2, k = [.96,1.05,1.02,.92][i], tono = [PLACA,PLACA3,PLACA2,PLACA][i], d = \`dedo \${i+1}\`;
+    const chaflan = lista => lista.map(p => [U*p[0],x,U*p[1],w*p[2],U*p[3]]);
+    const grabada = lado => viejo(tono, [{tipo:"linea",color:TINTA,puntos:[[-w*.5,-U*.14],[-w*.5,U*.14],[w*.5,U*.14],[w*.5,-U*.14]],grueso:4,curvo:false,cerrado:true,lado}]);
+    pieza({nombre:\`puño: nudillo \${i+1}\`, tipo:"cilindro", c:[x,-U*.38,U*.44], r:[U*.28*k,w*.9,U*.28*k], rot:[0,0,90], redondeo:U*.05, ...hierro});
+    pieza({nombre:\`puño: remate del nudillo \${i+1}\`, tipo:"elipsoide", c:[x,-U*.33,U*(.44+.27*k)], r:[U*.11,U*.11,U*.09], ...bronce});
+    pieza({nombre:\`puño: \${d}, primera falange\`, tipo:"cuerpo", eje:"y", cuadrado:.75, secciones:chaflan([[-1.1,.43,.82,.15],[-1,.45,1,.21*k],[-.64,.47,1,.25*k],[-.5,.46,.84,.17]]), ...grabada(1)});
+    pieza({nombre:\`puño: \${d}, bisagra\`, tipo:"cilindro", c:[x,-U*1.05,U*.42], r:[U*.2,w*.86,U*.2], rot:[0,0,90], redondeo:U*.04, ...bronce});
+    pieza({nombre:\`puño: \${d}, segunda falange\`, tipo:"cuerpo", eje:"z", cuadrado:.75, secciones:chaflan([[-.42,-1.02,.82,.16],[-.3,-1.04,.97,.22*k],[.24,-1.05,.97,.23*k],[.4,-1.02,.82,.16]]), ...viejo(tono)});
+    pieza({nombre:\`puño: \${d}, punta\`, tipo:"cuerpo", eje:"y", cuadrado:.75, secciones:chaflan([[-1.1,-.42,.78,.12],[-1,-.46,.94,.19],[-.58,-.47,.92,.2*k],[-.42,-.45,.72,.12]]), ...grabada(-1)});
+  }
+  pieza({nombre:"puño: base del pulgar", tipo:"elipsoide", c:[-U*.88,U*.2,U*.14], r:[U*.27,U*.3,U*.31], ...hierro});
+  pieza({nombre:"puño: pulgar, primera falange", tipo:"caja", c:[-U*1.02,-U*.18,U*.24], r:[U*.17,U*.33,U*.21], redondeo:U*.08, rot:[-12,0,-5], ...viejo(PLACA3)});
+  pieza({nombre:"puño: pulgar, bisagra", tipo:"cilindro", c:[-U*1.02,-U*.5,U*.32], r:[U*.19,U*.145,U*.19], rot:[0,0,90], redondeo:U*.04, ...bronce});
+  pieza({nombre:"puño: pulgar, punta", tipo:"caja", c:[-U*.99,-U*.76,U*.38], r:[U*.155,U*.27,U*.18], redondeo:U*.09, rot:[-10,0,6], ...viejo(PLACA)});
+  pieza({nombre:"mata de musgo del puño", tipo:"elipsoide", c:[U*.66,U*.5,-U*.04], r:[U*.44,U*.32,U*.52], rot:[0,0,-56], ...musgo(VERDES[2])});
+  flor("del puño 1", [U*.91,U*.66,-U*.02], [.8,.6,.05], 1.2, 1);
+  flor("del puño 2", [U*.86,U*.62,U*.3], [.73,.49,.47], .95, 0);
+  flor("del puño 3", [U*.94,U*.46,-U*.34], [.9,.13,-.43], .95, 2);
+});
+pieza({nombre:"almohadillas del puño", tipo:"elipsoide", c:[0,0,3], r:[13,13,9], color:VERDES[0], material:"tela", esparce:{sobre:"mata de musgo del puño", n:64, lado:[1,.7,0], abre:80, giro:90, varia:[.6,1.5], tonos:UMBRIA}});
+pieza({nombre:"musgo suelto del puño", tipo:"elipsoide", c:[0,0,1], r:[11,11,6], color:UMBRIA[0], material:"tela", esparce:{sobre:"puño: placa lateral", n:18, lado:[1,.4,0], abre:55, zona:[pD[0]+U*.4,pD[1]+U*.14,pD[2]-U*.7,pD[0]+U*1.4,pD[1]+U*.6,pD[2]+U*.7], giro:90, varia:[.5,1.4], tonos:UMBRIA}});
+pieza({nombre:"brotes del puño", ...brizna, esparce:{sobre:"mata de musgo del puño", n:16, lado:[.8,1,0], abre:60, hacia:[0,-1,0], giro:70, varia:[.6,1.1], tonos:BROTES}});
+
+// ── Brazo fino ──
+pieza({nombre:"núcleo del brazo izquierdo", tipo:"tubo", puntos:[[...hI,38],[...cI,29],[...mI,23]], ...hierro});
+tramo(hI, cI, L => {
+  pieza({nombre:"brazo izquierdo", tipo:"cuerpo", eje:"y", cuadrado:0, secciones:[[-L*.88,0,0,35,35],[-L*.66,0,0,45,45],[-L*.46,0,0,45,45],[-L*.28,0,0,38,38]], ...viejo(PLACA)});
+  pieza({nombre:"anillo del brazo izquierdo", tipo:"torno", c:[0,0,0], curvo:false, perfil:[[-L*.63,42],[-L*.615,51],[-L*.54,51],[-L*.525,42]], ...bronce});
+});
+pieza({nombre:"codo izquierdo", tipo:"cilindro", c:cI, r:[38,42,38], rot:[0,0,90], redondeo:8, ...hierro});
+pieza({nombre:"tapa del codo izquierdo", tipo:"cilindro", c:[cI[0]-41,cI[1],cI[2]], r:[25,7,25], rot:[0,0,90], redondeo:3, ...bronce});
+pieza({nombre:"tornillo del codo izquierdo", tipo:"tornillo", c:[cI[0]-47,cI[1],cI[2]], r:11, alto:8, rot:[0,-90,0], ...hierro});
+tramo(cI, mI, L => {
+  pieza({nombre:"antebrazo izquierdo", tipo:"cuerpo", eje:"y", cuadrado:.35, secciones:[[-L*.98,0,0,42,40],[-L*.72,0,0,49,47],[-L*.42,0,0,43,42],[-L*.14,0,0,31,31]], ...viejo(PLACA3, [greca(.8,1,[0,-6])])});
+  pieza({nombre:"brazalete izquierdo", tipo:"torno", c:[0,0,0], curvo:false, perfil:[[-L*1.02,38],[-L*1.0,56],[-L*.86,56],[-L*.84,40]], ...bronce});
+  pieza({nombre:"remaches del brazalete izquierdo", tipo:"elipsoide", c:[56,-L*.93,0], r:[5,5,5], radial:{n:10,eje:"y",c:[0,0]}, ...hierro});
+});
+grupo({c:pI, rot:[-8,14,0]}, () => {
+  pieza({nombre:"palma izquierda", tipo:"cuerpo", eje:"y", cuadrado:.6, secciones:[[-32,0,2,31,17],[-6,0,0,37,22],[22,0,0,32,21],[42,0,0,23,18]], ...viejo(PLACA2)});
+  pieza({nombre:"placa de la mano izquierda", tipo:"caja", c:[0,2,20], r:[25,20,7], redondeo:5, ...viejo(PLACA3)});
+  const LATON = "#b08a45"; // falanges con chaflán, como las del puño grande, y colores limpios
+  const hueso = (nombre, a, b, g, color) => tramo(a, b, L => pieza({nombre, tipo:"cuerpo", eje:"y", cuadrado:.6, detalle:2,
+    secciones:[[-L-g*.5,0,0,g*.5,g*.5],[-L*.95,0,0,g*.82,g*.82],[-L*.3,0,0,g,g],[g*.3,0,0,g*.8,g*.8]], ...menudo(color)}));
+  for (const [n,x,k] of [["meñique",-27,.88],["medio",0,1.08],["índice",27,1]]) {
+    hueso(\`\${n}: falange\`, [x,-28,4], [x*1.16,-60*k,13], 14, PLACA);
+    pieza({nombre:\`\${n}: articulación\`, tipo:"cilindro", c:[x*1.16,-64*k,14], r:[13,12,13], rot:[0,0,90], redondeo:3, ...menudo(LATON)});
+    hueso(\`\${n}: punta\`, [x*1.16,-68*k,14], [x*1.1,-98*k,5], 12.5, PLACA2);
+  }
+  hueso("pulgar izquierdo: falange", [31,8,4], [50,-20,16], 14, PLACA);
+  pieza({nombre:"pulgar izquierdo: articulación", tipo:"elipsoide", c:[51,-24,17], r:[13,13,13], ...menudo(LATON)});
+  hueso("pulgar izquierdo: punta", [51,-28,18], [45,-54,22], 12.5, PLACA2);
+});` },
 { nombre: "Caballero cabezón", pedido: "un caballero medieval de dibujos animados, cabezón y simpático, con armadura, capa roja, espada y escudo", codigo: String.raw`modelo({nombre:"Caballero cabezón", alto:150});
 
 // ---------- MEDIDAS ----------
@@ -514,6 +1345,350 @@ esqueleto({
   ingleD:[xL,yI,0], rodillaD:[xL,yR,4], tobilloD:[xL,yT,0],
   puntaD:[xL+104*Math.sin(12*rad),22,104*Math.cos(12*rad)]
 });` },
+{ nombre: "Dragón guardián", pedido: "un dragón rojo pequeño sentado sobre un montón de monedas de oro, con las alas medio abiertas", codigo: String.raw`modelo({nombre:"Dragón guardián del tesoro", alto:48});
+
+// ===================== MEDIDAS =====================
+const MR = medida("Ancho del montón", 880, 800, 1000) / 2;
+const MH = medida("Altura del montón", 210, 170, 260);
+const abre = medida("Apertura de las alas", 50, 25, 75);
+const K = medida("Tamaño de la cabeza", 100, 88, 112) / 100;
+const KC = medida("Largo de los cuernos", 100, 60, 145) / 100;
+const G = medida("Barriga", 100, 90, 114) / 100;
+
+// ===================== CUENTAS =====================
+const rad = Math.PI / 180;
+const sen = g => Math.sin(g * rad), cs = g => Math.cos(g * rad);
+const mas = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const menos = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const por = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const largo = a => Math.hypot(a[0], a[1], a[2]) || 1;
+const uni = a => [a[0] / largo(a), a[1] / largo(a), a[2] / largo(a)];
+// giro que lleva el eje x de una pieza a la dirección u y su eje y a la dirección v
+const eulerN = (u, v, n) => Math.abs(n[0]) > .9999
+  ? [Math.atan2(v[2], v[1]) / rad, n[0] > 0 ? 90 : -90, 0]
+  : [Math.atan2(-n[1], n[2]) / rad, Math.asin(n[0]) / rad, Math.atan2(-v[0], u[0]) / rad];
+const euler = (u, v) => eulerN(u, v, cruz(u, v));
+// giro que hace mirar hacia n una pieza que mira a +z
+const mira = n => [Math.atan2(-n[1], n[2]) / rad, Math.asin(Math.max(-1, Math.min(1, n[0]))) / rad, 0];
+const lados = [1, -1];
+const E = (...v) => v.map(n => n * K);
+
+// forma del montón: altura y cuesta (en grados) a una distancia r del centro
+const alturaM = r => MH * Math.pow(Math.max(0, 1 - (r / MR) * (r / MR)), 1.35);
+const cuestaM = r => Math.atan((alturaM(r - 4) - alturaM(r + 4)) / 8) / rad;
+const sup = (a, f, dy) => [MR * f * sen(a), alturaM(MR * f) + dy, MR * f * cs(a)];
+
+// sitio donde se sienta el dragón y altura de las monedas vista desde él
+const y0 = MH - 18, zS = -42;
+const piso = (x, z) => alturaM(Math.hypot(x, z + zS)) - y0;
+
+// ===================== ACABADOS =====================
+const sombra = {tipo:"suciedad", color:"#560b0c", cantidad:.6};
+const brilloRojo = {tipo:"desgaste", color:"#f2704e", cantidad:.35};
+const piel = {color:"#c92a1f", material:"piel", capas:[
+  {tipo:"lunares", color:"#a01a14", tam:24, ancho:.6, fuerza:.45},
+  {tipo:"manchas", color:"#9c1914", tam:110, cantidad:.35, fuerza:.5}, sombra, brilloRojo]};
+const cara = {color:"#c92a1f", material:"piel", capas:[
+  {tipo:"lunares", color:"#a01a14", tam:22, ancho:.55, fuerza:.22}, sombra, brilloRojo]};
+const oscura = {color:"#971a14", material:"piel", capas:[sombra, {tipo:"desgaste", color:"#d8492f", cantidad:.45}]};
+const vientre = {material:"piel", capas:[
+  {tipo:"suciedad", color:"#9a5520", cantidad:.65}, {tipo:"desgaste", color:"#fff2cc", cantidad:.45}]};
+const cuerno = {color:"#efe1bd", material:"ceramica", capas:[
+  {tipo:"suciedad", color:"#7a4c22", cantidad:.6}, {tipo:"desgaste", color:"#fffaf0", cantidad:.4}]};
+const espina = {color:"#ef8d29", material:"piel", capas:[
+  {tipo:"suciedad", color:"#8e2410", cantidad:.65}, {tipo:"desgaste", color:"#ffd58a", cantidad:.5}]};
+const membrana = {color:"#de5d23", material:"cuero", capas:[
+  {tipo:"manchas", color:"#b23a17", tam:60, cantidad:.3, fuerza:.5},
+  {tipo:"suciedad", color:"#6a170d", cantidad:.6}, {tipo:"desgaste", color:"#ffc27a", cantidad:.35}]};
+const oro = tono => ({color:["#e7ae2c", "#d99a20", "#f4c850", "#c88a1b", "#eebb3c"][tono % 5], material:"metal", capas:[
+  {tipo:"suciedad", color:"#6a4208", cantidad:.65}, {tipo:"desgaste", color:"#ffe9a3", cantidad:.5}]});
+// moneda tumbada: canto, borde levantado, fondo hundido y sello en el centro (16 de grueso)
+const moneda = (R, tono, centro = 6) => ({tipo:"torno", curvo:false, hueco:true, perfil:[
+  [8, R * .95], [5, R], [-5, R], [-8, R * .95], [-8, 0], [centro, 0], [centro, R * .32], [3, R * .4], [3, R * .74], [8, R * .82]], ...oro(tono)});
+
+// púa: nace en o, se inclina hacia u y crece hacia v
+const pua = (nombre, o, u, v, k) => grupo({c:o, rot:euler(u, v)}, () => pieza({nombre, tipo:"silueta",
+  puntos:[[-.6, -.32], [-.52, .08], [-.26, .5], [.1, .88], [.58, 1.18], [.46, .78], [.44, .4], [.56, .06], [.6, -.32]].map(p => [p[0] * k, p[1] * k]),
+  z:0, grosor:Math.max(5, k * .34), abombado:.9, fusion:0, ...espina}));
+
+// ===================== DRAGÓN =====================
+// torso sentado, con forma de pera, que sube hasta el cuello: [y, x, z, medio ancho, medio fondo]
+const tor = [
+  [-14, 0, -24, 98 * G, 90 * G],
+  [35, 0, -14, 140 * G, 126 * G],
+  [95, 0, -4, 150 * G, 138 * G],
+  [160, 0, 2, 134 * G, 126 * G],
+  [225, 0, 2, 106, 102],
+  [285, 0, -6, 80, 82],
+  [345, 0, -8, 65, 68],
+  [405, 0, 0, 60, 63],
+  [455, 0, 12, 56, 56]];
+const tramo = y => tor.filter((t, i) => i > 0 && i < tor.length - 1 && t[0] <= y).length;
+const entre = (a, b, y, k) => a[k] + (b[k] - a[k]) * Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0])));
+const val = (y, k) => entre(tor[tramo(y)], tor[tramo(y) + 1], y, k);
+const frente = y => val(y, 2) + val(y, 4), espalda = y => val(y, 2) - val(y, 4);
+
+// cola: sale por detrás y rodea el montón por la derecha hasta delante
+const cola = [[0, 70, -70, 84], [2, 40, -140, 68]].concat(
+  [[162, .585, 40, 52], [137, .72, 36, 44], [111, .8, 33, 38], [86, .845, 30, 32], [62, .865, 27, 27], [40, .87, 24, 22], [21, .865, 24, 16], [7, .85, 36, 9]]
+    .map(([a, f, dy, r]) => [MR * f * sen(a), alturaM(MR * f) - y0 + dy, MR * f * cs(a) - zS, r]));
+
+// las alas se abren un poco más girando en el hombro
+const HX = 54, HY = 258, HZ = -72;
+movil("ala derecha", {pivote:[HX, y0 + HY, zS + HZ], eje:"y", giro:-20});
+movil("ala izquierda", {pivote:[-HX, y0 + HY, zS + HZ], eje:"y", giro:20});
+
+const ala = s => {
+  const mv = s > 0 ? "ala derecha" : "ala izquierda";
+  const th = 62 - abre * .6, k = abre / 100;
+  const M = [215, 318, 0];
+  const P = (x, y, z) => [s * (HX + x * cs(th) + z * sen(th)), HY + y, HZ - x * sen(th) + z * cs(th)];
+  const punto = (a, L, z, b, f) => P(
+    M[0] + L * f * cs(a) - sen(a) * b * 4 * f * (1 - f),
+    M[1] + L * f * sen(a) + cs(a) * b * 4 * f * (1 - f), z * f);
+  const dedo = (a, L, z, b) => [0, .34, .68, 1].map(f => punto(a, L, z, b, f));
+  const d1 = dedo(-80 + 128 * k, 245, 92, 22), d2 = dedo(-86 + 70 * k, 300, 40, 15), d3 = dedo(-92 + 24 * k, 345, 0, 10);
+  const W = P(M[0], M[1], M[2]), S = P(0, 0, 0), B0 = P(16, -94, 0);
+  // borde de la membrana, recogido hacia la muñeca entre dedo y dedo
+  const onda = (A, B, h) => [.18, .36, .5, .64, .82].map(t =>
+    mas(mas(A, menos(B, A), t), uni(menos(W, mas(A, menos(B, A), .5))), h * 4 * t * (1 - t)));
+  // cada paño va en el plano exacto que forman la muñeca y sus dos dedos
+  const panel = (A, B, borde, color) => {
+    const u = uni(menos(A, W)), n = uni(cruz(u, menos(B, W))), v = cruz(n, u);
+    grupo({c:W, rot:euler(u, v)}, () => pieza({nombre:"membrana del ala", tipo:"silueta",
+      puntos:borde.map(p => [por(menos(p, W), u), por(menos(p, W), v)]), z:0, grosor:8, abombado:.15,
+      movil:mv, fusion:0, color, material:"cuero", capas:[
+        {tipo:"degradado", color:"#f5a03e", eje:"x", de:70, a:340},
+        {tipo:"manchas", color:"#a83416", tam:75, cantidad:.3, fuerza:.45},
+        {tipo:"suciedad", color:"#5b140c", cantidad:.6},
+        {tipo:"desgaste", color:"#ffc977", cantidad:.35}]}));
+  };
+  panel(d1[3], d2[3], [W, d1[1], d1[2], d1[3], ...onda(d1[3], d2[3], 42), d2[3], d2[2], d2[1]], "#d24e1f");
+  panel(d2[3], d3[3], [W, d2[1], d2[2], d2[3], ...onda(d2[3], d3[3], 44), d3[3], d3[2], d3[1]], "#da5822");
+  panel(d3[3], B0, [W, d3[1], d3[2], d3[3], ...onda(d3[3], B0, 62), B0, S, P(84, 82, 0), P(130, 152, 0), P(178, 240, 0)], "#cc4a1e");
+  pieza({nombre:"brazo del ala", tipo:"tubo", puntos:[[...S, 27], [...P(68, 22, 0), 24], [...P(126, 74, 0), 21], [...P(178, 194, 0), 16], [...W, 17]], movil:mv, ...piel, fusion:6});
+  [d1, d2, d3].forEach(d => {
+    const e = uni(menos(d[3], d[2]));
+    pieza({nombre:"dedo del ala", tipo:"tubo", puntos:[[...d[0], 14], [...d[1], 10.5], [...d[2], 8], [...d[3], 5.5]], movil:mv, ...piel, fusion:5});
+    pieza({nombre:"garra del ala", tipo:"tubo", puntos:[[...mas(d[3], e, -5), 7], [...mas(d[3], e, 14), 5.5], [...mas(d[3], e, 32), 2]], movil:mv, ...cuerno, fusion:0});
+  });
+  pieza({nombre:"espolón del ala", tipo:"tubo", puntos:[[...W, 15], [...P(212, 350, 6), 11], [...P(232, 384, 16), 2.5]], movil:mv, ...cuerno, fusion:0});
+};
+
+grupo({c:[0, y0, zS]}, () => {
+  // ---------- cuerpo, patas y cola (todo fundido) ----------
+  const cmu = [112 * G, 60, 30], rmu = [60, 82, 94], gmu = -16;
+  pieza({nombre:"torso y cuello", tipo:"cuerpo", eje:"y", secciones:tor, cuadrado:.06, ...piel});
+  pieza({nombre:"nacimiento del ala", tipo:"elipsoide", c:[HX, HY, HZ + 8], r:[36, 44, 30], espejo:true, ...piel, fusion:18});
+  pieza({nombre:"cola", tipo:"tubo", puntos:cola, ...piel, fusion:24});
+  pieza({nombre:"muslo", tipo:"elipsoide", c:cmu, r:rmu, rot:[gmu, 0, 0], espejo:true, ...piel, fusion:22});
+
+  // pies apoyados en la cuesta de monedas
+  const yT = piso(146, 96) + 26, yP = piso(164, 214) + 20;
+  pieza({nombre:"pie", tipo:"tubo", puntos:[[136, 46, 66, 44], [147, yT + 10, 104, 37], [154, (yT + yP) / 2 + 11, 150, 36], [162, yP + 8, 194, 28]], espejo:true, ...piel, fusion:18});
+  [-1, 0, 1].forEach(i => {
+    pieza({nombre:"dedo del pie", tipo:"tubo", puntos:[[158 + i * 20, yP + 8, 186, 19], [165 + i * 32, yP + 6, 224, 17.5], [169 + i * 36, yP - 10, 250, 11]], espejo:true, ...piel, fusion:8});
+    pieza({nombre:"garra del pie", tipo:"tubo", puntos:[[168 + i * 36, yP - 6, 243, 10.5], [172 + i * 39, yP - 14, 270, 8], [173 + i * 40, yP - 42, 290, 2.5]], espejo:true, ...cuerno, fusion:0});
+  });
+
+  // ---------- brazos que abrazan su moneda favorita ----------
+  const yM = 202, alfa = Math.atan((frente(yM + 25) - frente(yM - 25)) / 50);
+  const na = [0, -Math.sin(alfa), Math.cos(alfa)];
+  const cM = mas([0, yM, frente(yM)], na, 18);
+  const zM = y => cM[2] - (y - cM[1]) * na[1] / na[2];
+  pieza({nombre:"brazo", tipo:"tubo", puntos:[[80, 268, 0, 40], [126, 240, 20, 37], [146, 204, 62, 32], [120, 184, zM(184) - 22, 27], [82, 190, zM(190) - 4, 24]], espejo:true, ...piel, fusion:16});
+  pieza({nombre:"palma", tipo:"elipsoide", c:[66, 196, zM(196)], r:[22, 27, 21], espejo:true, ...piel, fusion:14});
+  pieza({nombre:"pulgar", tipo:"tubo", puntos:[[66, 212, zM(212) - 2, 13], [57, 235, zM(235) - 2, 11], [43, 253, zM(253) - 2, 7.5]], espejo:true, ...piel, fusion:6});
+  pieza({nombre:"uña del pulgar", tipo:"tubo", puntos:[[46, 250, zM(250) - 2, 6.5], [34, 260, zM(260), 5], [23, 262, zM(262) + 1, 2]], espejo:true, ...cuerno, fusion:0});
+  [217, 197, 177].forEach(y => {
+    pieza({nombre:"dedo de la mano", tipo:"tubo", puntos:[[64, y, zM(y) + 8, 11.5], [49, y + 2, zM(y) + 17, 10.5], [33, y + 1, zM(y) + 14, 7.5]], espejo:true, ...piel, fusion:5});
+    pieza({nombre:"uña de la mano", tipo:"tubo", puntos:[[37, y + 1, zM(y) + 15, 6.5], [27, y, zM(y) + 15, 5], [19, y - 2, zM(y) + 11, 2]], espejo:true, ...cuerno, fusion:0});
+  });
+  grupo({c:cM, rot:[90 + alfa / rad, 0, 0]}, () => pieza({nombre:"moneda favorita", ...moneda(58, 2, 3), c:[0, 0, 0]}));
+  grupo({c:cM, rot:[alfa / rad, 0, 0]}, () => pieza({nombre:"corona del sello", tipo:"silueta", puntos:[[-17, -15], [-21, 13], [-9, 3], [0, 21], [9, 3], [21, 13], [17, -15]], z:5.5, grosor:8, abombado:.3, ...oro(0)}));
+
+  // ---------- vientre de placas ----------
+  pieza({nombre:"vientre", tipo:"cuerpo", eje:"y", secciones:tor.slice(0, 8).map(t => [t[0], 0, t[2] + t[4] * .5, t[3] * .76, t[4] * .5 + 4]), color:"#e9bf78", ...vientre, fusion:2});
+  for (let i = 0; i < 9; i++) {
+    const y = 20 + i * 44, al = Math.atan((frente(y + 22) - frente(y - 22)) / 44), dz = val(y, 4) * .42;
+    pieza({nombre:"placa del vientre", tipo:"elipsoide", c:[0, y + dz * Math.sin(al), frente(y) - dz * Math.cos(al)], r:[val(y, 3) * .71, 52 - i * 1.4, dz + 9], rot:[al / rad - 7, 0, 0], color:i % 2 ? "#f4d596" : "#efca86", ...vientre, fusion:0});
+  }
+
+  // ---------- escamas grandes en muslos y hombros ----------
+  const giraX = v => [v[0], v[1] * cs(gmu) - v[2] * sen(gmu), v[1] * sen(gmu) + v[2] * cs(gmu)];
+  [[58, 14], [88, 12], [118, 14], [72, 36], [104, 36], [88, 58]].forEach(([l, f], i) => {
+    const d = [sen(l) * cs(f), sen(f), cs(l) * cs(f)];
+    const lugar = mas(cmu, giraX([d[0] * rmu[0], d[1] * rmu[1], d[2] * rmu[2]]), 1);
+    const normal = uni(giraX([d[0] / rmu[0], d[1] / rmu[1], d[2] / rmu[2]]));
+    pieza({nombre:"escama del muslo", tipo:"elipsoide", c:lugar, r:[15 - i * .7, 17 - i * .7, 6], rot:mira(normal), espejo:true, ...oscura, fusion:0});
+  });
+  [[.88, .42, .22], [.94, .02, .34], [.8, .5, -.33]].forEach(d =>
+    pieza({nombre:"escama del hombro", tipo:"elipsoide", c:mas([126, 240, 20], uni(d), 36), r:[12.5, 14.5, 6], rot:mira(uni(d)), espejo:true, ...oscura, fusion:0}));
+
+  // ---------- púas del lomo y de la cola ----------
+  [[372, 28], [318, 35], [262, 42], [205, 47], [150, 48], [100, 46]].forEach(([y, k]) => {
+    const m = (espalda(y + 18) - espalda(y - 18)) / 36;
+    pua("púa del lomo", [0, y, espalda(y) + 3], uni([0, -1, -m]), uni([0, m, -1]), k);
+  });
+  for (let i = 1; i < 9; i++) for (let m = 0; m < 2; m++) {
+    if (m && i > 7) continue;
+    const A = cola[i - 1], B = cola[i], C = cola[i + 1], D = cola[Math.min(9, i + 2)];
+    const q = m ? [0, 1, 2, 3].map(j => (-A[j] + 9 * B[j] + 9 * C[j] - D[j]) / 16) : B;
+    const u = uni(m ? menos(C, B) : menos(C, A)), fuera = uni([q[0], 0, q[2] + zS]), peso = i < 2 ? .8 : .35;
+    const v0 = uni([fuera[0] * peso, 1, fuera[2] * peso]), v = uni(mas(v0, u, -por(u, v0)));
+    pua("púa de la cola", mas(q, v, q[3] * .9), u, v, 40 - (i + m * .5) * 3.3);
+  }
+  // punta de flecha
+  const fin = cola[9], uc = uni(menos(fin, cola[8])), fu = uni([fin[0], 0, fin[2] + zS]);
+  const wc = uni(cruz(uni([fu[0] * .7, 1, fu[2] * .7]), uc));
+  grupo({c:[fin[0], fin[1], fin[2]], rot:euler(uc, wc)}, () => {
+    pieza({nombre:"punta de la cola", tipo:"silueta", puntos:[[-8, -7], [4, -12], [-4, -40], [22, -45], [56, -28], [96, 0], [56, 28], [22, 45], [-4, 40], [4, 12], [-8, 7]], z:0, grosor:17, abombado:.85, ...espina, fusion:0});
+    pieza({nombre:"nervio de la punta", tipo:"tubo", puntos:[[-14, 0, 0, 9.5], [30, 0, 0, 11], [76, 0, 0, 5]], ...piel, fusion:4});
+  });
+
+  // ---------- cabeza ----------
+  const globoZ = (x, y) => 35 * Math.sqrt(Math.max(.03, 1 - (x / 41) * (x / 41) - (y / 47) * (y / 47)));
+  const sonrisa = [];
+  for (let i = -6; i <= 6; i++) sonrisa.push([i * 19 * K, (-58 + i * i * 1.12) * K]);
+  for (let i = 6; i >= -6; i--) sonrisa.push([i * 19 * K, (-72 + i * i * 1.37) * K]);
+  const curvaCuerno = [[0, 0, 0, 27], [9, 26, -8, 24], [17, 52, -19, 25], [24, 78, -33, 20.5], [30, 102, -50, 21.5], [34, 124, -70, 16.5], [36, 143, -92, 17], [35, 158, -115, 11], [31, 170, -138, 3]];
+
+  grupo({c:[0, 486, 26], rot:[3, -7, 5]}, () => {
+    pieza({nombre:"cabeza", tipo:"cuerpo", eje:"z", cuadrado:.1, secciones:[
+      E(-120, 0, 8, 46, 46), E(-88, 0, 12, 96, 90), E(-35, 0, 16, 130, 118), E(20, 0, 8, 134, 114), E(65, 0, -12, 116, 92),
+      E(100, 0, -32, 92, 66), E(135, 0, -40, 80, 54), E(165, 0, -42, 68, 46), E(188, 0, -44, 46, 32)], ...cara, fusion:20});
+    pieza({nombre:"barbilla", tipo:"elipsoide", c:E(0, -82, 146), r:E(50, 22, 38), ...cara, fusion:14});
+    lados.forEach(s => {
+      pieza({nombre:"mejilla", tipo:"elipsoide", c:E(s * 90, -36, 42), r:E(44, 40, 44), ...cara, fusion:24});
+      pieza({nombre:"aleta de la nariz", tipo:"elipsoide", c:E(s * 28, -6, 166), r:E(17, 13, 17), ...cara, fusion:10});
+      pieza({nombre:"ceja", tipo:"tubo", puntos:[E(s * 36, 77, 68, 8), E(s * 72, 95, 37, 12), E(s * 108, 78, 20, 6)], ...oscura, fusion:5});
+      pieza({nombre:"raíz del cuerno", tipo:"elipsoide", c:E(s * 56, 104, -46), r:E(35, 18, 34), ...oscura, fusion:8});
+    });
+    // boca entreabierta y sonriente, y orificios de la nariz
+    pieza({nombre:"boca", tipo:"silueta", puntos:sonrisa, z:148 * K, grosor:140 * K, resta:true, color:"#5e1113", material:"piel"});
+    lados.forEach(s => pieza({nombre:"orificio de la nariz", tipo:"elipsoide", c:E(s * 32, -3, 182), r:E(6.5, 5.5, 8), resta:true, color:"#3c0a0b", material:"piel"}));
+    pieza({nombre:"lengua", tipo:"elipsoide", c:E(0, -71, 146), r:E(31, 7, 36), color:"#e8706c", material:"piel", fusion:0});
+    pieza({nombre:"cuernecillo de la nariz", tipo:"tubo", puntos:[E(0, 6, 140, 15), E(0, 30, 147, 10.5), E(0, 53, 160, 2.5)], ...cuerno, fusion:0});
+    // escudos del puente de la nariz
+    [[62, 78, .606, .796, 19], [34, 100, .729, .685, 17], [21, 121, .868, .496, 14]].forEach(([y, z, ny, nz, a]) =>
+      pieza({nombre:"escama del hocico", tipo:"elipsoide", c:E(0, y, z), r:E(a, 12, 6), rot:mira([0, ny, nz]), ...oscura, fusion:0}));
+
+    lados.forEach(s => {
+      pieza({nombre:"colmillo", tipo:"tubo", puntos:[E(s * 38, -50, 179, 7.5), E(s * 39, -66, 185, 6), E(s * 38, -82, 183, 2)], ...cuerno, fusion:0});
+
+      // ojo: globo, borde del iris, iris, pupila, brillos y párpados; el iris va corrido hacia la nariz para que mire al frente
+      grupo({c:E(s * 74, 26, 66), rot:[-5, s * 15, 0]}, () => {
+        pieza({nombre:"globo del ojo", tipo:"elipsoide", c:[0, 0, 0], r:E(41, 47, 35), color:"#fbf4e0", material:"ceramica", fusion:0});
+        pieza({nombre:"borde del iris", tipo:"elipsoide", c:E(-3.5 * s, -1, 13.8), r:E(34, 40, 22.5), color:"#0b5b46", material:"ceramica", fusion:0});
+        pieza({nombre:"iris", tipo:"elipsoide", c:E(-3.5 * s, -1, 14.8), r:E(31, 37, 23.5), color:"#58e0aa", material:"ceramica", capas:[
+          {tipo:"degradado", color:"#139a70", eje:"y", de:-24 * K, a:28 * K}], fusion:0});
+        pieza({nombre:"pupila", tipo:"elipsoide", c:E(-5 * s, 0, 26.2), r:E(15.5, 27, 16), color:"#11100f", material:"ceramica", fusion:0});
+        pieza({nombre:"brillo del ojo", tipo:"elipsoide", c:E(-5 * s - 8, 15, 35.5), r:E(8.5, 10.5, 6), color:"#ffffff", material:"ceramica", fusion:0});
+        pieza({nombre:"brillo pequeño", tipo:"elipsoide", c:E(-5 * s + 9, -15, 34.2), r:E(4.5, 5.5, 5), color:"#d9fff0", material:"ceramica", fusion:0});
+        pieza({nombre:"párpado de arriba", tipo:"tubo", puntos:[4, 34, 62, 90, 118, 146, 176].map(t => E(39 * cs(t), 8 + 32 * sen(t), globoZ(39 * cs(t), 8 + 32 * sen(t)), 7 + 5 * sen(t))), ...oscura, fusion:3});
+        pieza({nombre:"párpado de abajo", tipo:"tubo", puntos:[200, 235, 270, 305, 340].map(t => E(39 * cs(t), -4 + 36 * sen(t), globoZ(39 * cs(t), -4 + 36 * sen(t)), 5.5)), ...cara, fusion:3});
+      });
+
+      // oreja de aleta con tres varillas
+      grupo({c:E(s * 122, 24, -38), rot:[0, s * 20, s * 12]}, () => {
+        pieza({nombre:"oreja", tipo:"silueta", puntos:[[-8, 24], [20, 42], [52, 68], [86, 86], [82, 58], [114, 46], [98, 24], [118, -2], [88, -8], [72, -34], [36, -28], [-6, -24]].map(p => [s * p[0] * K, p[1] * K]), z:0, grosor:8 * K, abombado:.3, ...membrana, fusion:0});
+        [[86, 86], [114, 46], [118, -2]].forEach(p =>
+          pieza({nombre:"varilla de la oreja", tipo:"tubo", puntos:[E(-4 * s, 2, 0, 11), E(s * p[0] * .5, p[1] * .5 + 4, 2, 7.5), E(s * p[0] * .97, p[1] * .97, 0, 3)], ...cara, fusion:4}));
+      });
+
+      // cuernos con anillos (el radio sube y baja) y espinas de la quijada
+      pieza({nombre:"cuerno", tipo:"tubo", puntos:curvaCuerno.map(([x, y, z, r]) => E(s * (56 + x * KC), 100 + y * KC, -46 + z * KC, r)), color:"#f0e2be", material:"ceramica", capas:[
+        {tipo:"degradado", color:"#7d4a22", eje:"y", de:125 * K, a:(100 + 175 * KC) * K},
+        {tipo:"suciedad", color:"#6b3f1c", cantidad:.75}, {tipo:"desgaste", color:"#fffaf0", cantidad:.45}], fusion:0});
+      pieza({nombre:"espina de la quijada", tipo:"tubo", puntos:[E(s * 108, -30, -10, 14), E(s * 136, -40, -30, 9.5), E(s * 157, -42, -54, 2.5)], ...cuerno, fusion:0});
+      pieza({nombre:"espina pequeña de la quijada", tipo:"tubo", puntos:[E(s * 96, -62, -6, 12), E(s * 119, -78, -24, 8), E(s * 135, -86, -45, 2.5)], ...cuerno, fusion:0});
+    });
+
+    // cresta: [z, y, pendiente, tamaño]
+    [[36, 109, -.93, 22], [-8, 129, -.22, 30], [-56, 121, .6, 34], [-98, 87, 1.5, 32]].forEach(([z, y, m, k]) =>
+      pua("púa de la cresta", E(0, y - 2, z), uni([0, -m, -1]), uni([0, 1, -m]), k * K));
+  });
+
+  // ---------- alas medio abiertas ----------
+  ala(1);
+  ala(-1);
+});
+
+// ===================== TESORO =====================
+pieza({nombre:"montón de oro", tipo:"torno", c:[0, 0, 0], perfil:[[0, MR * .985]].concat(
+  [.93, .84, .72, .58, .42, .24].map(t => [alturaM(MR * t) - 9, MR * t]), [[MH - 9, MR * .06]]), color:"#b67a17", material:"metal", capas:[
+  {tipo:"lunares", color:"#e0a62e", tam:44, ancho:.7, fuerza:.7}, {tipo:"manchas", color:"#7d4d0c", tam:60, cantidad:.45, fuerza:.7}, {tipo:"suciedad", color:"#4f3006", cantidad:.8}]});
+
+// capa de monedas que tapa toda la cuesta: varios anillos cruzados, cada uno con su inclinación
+[[.965, 13, 3], [.835, 11, 3], [.7, 10, 3], [.565, 9, 3], [.43, 8, 2], [.3, 6, 1]].forEach(([t, n, veces], j) => {
+  for (let i = 0; i < veces; i++) {
+    const R = azar(44, 50), r = MR * t + azar(-12, 12), ix = cuestaM(r) * .9 + azar(-12, 12), iz = azar(-13, 13);
+    const y = Math.max(alturaM(r) + azar(2, 9), R * sen(Math.hypot(ix, iz)) + 9);
+    grupo({c:[0, y, 0], rot:[0, (i + azar(-.25, .25)) * 360 / n / veces, 0]}, () =>
+      pieza({nombre:"monedas del montón", ...moneda(R, i * 2 + j), c:[0, 0, r], rot:[ix, 0, iz], radial:{n:n + i % 2, eje:"y", c:[0, 0]}}));
+  }
+});
+
+// sitio de las joyas y del collar: ahí no caen monedas sueltas
+const joyas = [[14, .57, 27, "#2459dd", 24, -14], [68, .64, 25, "#8b42d6", 34, 16], [-116, .84, 26, "#2459dd", 40, 12]];
+const esmeraldas = [[-5, .71, 28, -12], [168, .88, 38, 15]];
+const hilo = [[-16, .82], [-26, .89], [-38, .91], [-49, .86], [-59, .77], [-65, .66]].map(([a, f]) => sup(a, f, 23));
+const reservado = hilo.concat(joyas.map(p => sup(p[0], p[1], 0)), esmeraldas.map(p => sup(p[0], p[1], 0)));
+
+// monedas sueltas, todas distintas; dejan libres también los pies y el final de la cola
+for (let i = 0; i < 62; i++) {
+  const a = i * 137.5 + azar(-18, 18), t = Math.sqrt(azar(.18, .95)), r = MR * t, R = azar(42, 52);
+  const x = r * sen(a), z = r * cs(a), ang = ((a % 360) + 360) % 360, bajo = t > .78;
+  const ix = cuestaM(r) + azar(-24, bajo ? 5 : 22), iz = bajo ? azar(-13, 13) : azar(-26, 26), alza = azar(10, 17);
+  if (Math.abs(x) > 85 && Math.abs(x) < 238 && z > 15 && z < 282) continue;
+  if (ang < 78 && t > .75) continue;
+  if (reservado.some(p => Math.hypot(x - p[0], z - p[2]) < 56)) continue;
+  grupo({c:[x, Math.max(alturaM(r) + alza, R * sen(Math.hypot(ix, iz)) + 9), z], rot:[0, a, 0]}, () =>
+    pieza({nombre:"moneda suelta", ...moneda(R, i), c:[0, 0, 0], rot:[ix, 0, iz]}));
+}
+
+// monedas clavadas de canto
+[[-84, .9, 72, 14], [-21, .7, 64, -20], [128, .92, 76, 10], [205, .72, 70, -14], [-138, .86, 64, 18]].forEach(([a, f, ix, iz], i) =>
+  grupo({c:sup(a, f, 26), rot:[0, a + azar(-30, 30), 0]}, () =>
+    pieza({nombre:"moneda de canto", ...moneda(47, i + 2), c:[0, 0, 0], rot:[ix, 0, iz]})));
+
+// monedas que han rodado hasta el suelo
+[-76, -56, -9, 12, 34, 80, 103, 131, 160, 193, 228, 262].forEach((a, i) => {
+  const R = azar(42, 50), f = azar(1.04, 1.1), ix = azar(-7, 7);
+  grupo({c:[MR * f * sen(a), 10 + R * Math.abs(sen(ix)), MR * f * cs(a)], rot:[0, a, 0]}, () =>
+    pieza({nombre:"moneda del suelo", ...moneda(R, i * 3 + 1), c:[0, 0, 0], rot:[ix, 0, 0]}));
+});
+
+// dos pilas torcidas al pie del montón
+[[-33, 1.07, 6], [57, 1.08, 4]].forEach(([a, f, n]) => {
+  for (let i = 0; i < n; i++)
+    grupo({c:[MR * f * sen(a) + azar(-5, 5), 10 + i * 14, MR * f * cs(a) + azar(-5, 5)], rot:[0, azar(0, 90), 0]}, () =>
+      pieza({nombre:"moneda de la pila", ...moneda(47, i * 2 + n), c:[0, 0, 0]}));
+});
+
+// copa medio enterrada en el lado izquierdo
+grupo({c:[-MR * .64, alturaM(MR * .64) - 40, -18], rot:[66, 0, 41]}, () => {
+  pieza({nombre:"copa", tipo:"torno", c:[0, 0, 0], hueco:true, curvo:false, perfil:[
+    [156, 50], [140, 52], [120, 51], [104, 46], [92, 36], [82, 20], [74, 11], [62, 9], [54, 15], [46, 15], [38, 9], [18, 11], [9, 30], [4, 38], [0, 38], [0, 0],
+    [88, 0], [94, 22], [106, 37], [122, 44], [156, 44]], ...oro(2)});
+  pieza({nombre:"filete de la copa", tipo:"toro", c:[0, 142, 0], R:52, r:4.5, rot:[90, 0, 0], ...oro(1)});
+  pieza({nombre:"piedra de la copa", tipo:"elipsoide", c:[50, 122, 0], r:[7, 10, 9], radial:{n:7, eje:"y", c:[0, 0]}, color:"#1fae74", material:"cristal", fusion:0});
+});
+
+// collar de perlas
+pieza({nombre:"hilo del collar", tipo:"tubo", puntos:hilo.map(p => [p[0], p[1], p[2], 3]), color:"#caa04a", material:"metal"});
+pieza({nombre:"perla", tipo:"elipsoide", c:[0, 0, 0], r:[11.5, 11.5, 11.5], repite:{n:Math.round(MR * .043), camino:hilo}, color:"#f6eee2", material:"ceramica", capas:[{tipo:"suciedad", color:"#b99a86", cantidad:.5}]});
+
+// piedras preciosas talladas
+joyas.forEach(([a, f, R, color, ix, iz]) =>
+  grupo({c:sup(a, f, 23), rot:[0, a, 0]}, () =>
+    pieza({nombre:"piedra redonda", tipo:"torno", c:[0, 0, 0], curvo:false, perfil:[[-R * .8, R * .08], [0, R], [R * .22, R], [R * .55, R * .58]], rot:[ix, 0, iz], color, material:"cristal", capas:[{tipo:"desgaste", color:"#dfe6ff", cantidad:.55}]})));
+esmeraldas.forEach(([a, f, ix, iz]) =>
+  grupo({c:sup(a, f, 24), rot:[0, a + 25, 0]}, () => grupo({c:[0, 0, 0], rot:[ix, 0, iz]}, () => {
+    pieza({nombre:"esmeralda", tipo:"caja", c:[0, 0, 0], r:[31, 11, 23], redondeo:4, color:"#0f9560", material:"cristal", capas:[{tipo:"desgaste", color:"#b8ffe0", cantidad:.55}]});
+    pieza({nombre:"tabla de la esmeralda", tipo:"caja", c:[0, 4, 0], r:[22, 14, 14.5], redondeo:4, color:"#23bd80", material:"cristal", capas:[{tipo:"desgaste", color:"#d8fff0", cantidad:.6}]});
+  })));` },
 { nombre: "Furgoneta de tacos", pedido: "una furgoneta de tacos antigua, de color turquesa, con toldo, ventanilla abierta y letrero", codigo: String.raw`modelo({nombre:"Furgoneta de tacos antigua", alto:325});
 
 // ---------- MEDIDAS ----------
@@ -885,350 +2060,6 @@ grupo({c:[Math.max(x1-64, xS+sL+84),yT+22,0], rot:[0,0,6]}, () => {
   }
 });
 pieza({nombre:"seta de ventilación", tipo:"torno", c:[x0+42,0,0], perfil:[[yT+8,17],[yT+26,17],[yT+27,28],[yT+33,31],[yT+42,24],[yT+49,8]], ...acero});
-pieza({nombre:"chimenea", tipo:"torno", c:[xp,0,-(B-64)], curvo:false, perfil:[[yT+8,17],[yT+14,17],[yT+16,12],[yT+50,12],[yT+51,21],[yT+56,21],[yT+66,5]], ...acero});` },
-{ nombre: "Dragón guardián", pedido: "un dragón rojo pequeño sentado sobre un montón de monedas de oro, con las alas medio abiertas", codigo: String.raw`modelo({nombre:"Dragón guardián del tesoro", alto:48});
-
-// ===================== MEDIDAS =====================
-const MR = medida("Ancho del montón", 880, 800, 1000) / 2;
-const MH = medida("Altura del montón", 210, 170, 260);
-const abre = medida("Apertura de las alas", 50, 25, 75);
-const K = medida("Tamaño de la cabeza", 100, 88, 112) / 100;
-const KC = medida("Largo de los cuernos", 100, 60, 145) / 100;
-const G = medida("Barriga", 100, 90, 114) / 100;
-
-// ===================== CUENTAS =====================
-const rad = Math.PI / 180;
-const sen = g => Math.sin(g * rad), cs = g => Math.cos(g * rad);
-const mas = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const menos = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const por = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const largo = a => Math.hypot(a[0], a[1], a[2]) || 1;
-const uni = a => [a[0] / largo(a), a[1] / largo(a), a[2] / largo(a)];
-// giro que lleva el eje x de una pieza a la dirección u y su eje y a la dirección v
-const eulerN = (u, v, n) => Math.abs(n[0]) > .9999
-  ? [Math.atan2(v[2], v[1]) / rad, n[0] > 0 ? 90 : -90, 0]
-  : [Math.atan2(-n[1], n[2]) / rad, Math.asin(n[0]) / rad, Math.atan2(-v[0], u[0]) / rad];
-const euler = (u, v) => eulerN(u, v, cruz(u, v));
-// giro que hace mirar hacia n una pieza que mira a +z
-const mira = n => [Math.atan2(-n[1], n[2]) / rad, Math.asin(Math.max(-1, Math.min(1, n[0]))) / rad, 0];
-const lados = [1, -1];
-const E = (...v) => v.map(n => n * K);
-
-// forma del montón: altura y cuesta (en grados) a una distancia r del centro
-const alturaM = r => MH * Math.pow(Math.max(0, 1 - (r / MR) * (r / MR)), 1.35);
-const cuestaM = r => Math.atan((alturaM(r - 4) - alturaM(r + 4)) / 8) / rad;
-const sup = (a, f, dy) => [MR * f * sen(a), alturaM(MR * f) + dy, MR * f * cs(a)];
-
-// sitio donde se sienta el dragón y altura de las monedas vista desde él
-const y0 = MH - 18, zS = -42;
-const piso = (x, z) => alturaM(Math.hypot(x, z + zS)) - y0;
-
-// ===================== ACABADOS =====================
-const sombra = {tipo:"suciedad", color:"#560b0c", cantidad:.6};
-const brilloRojo = {tipo:"desgaste", color:"#f2704e", cantidad:.35};
-const piel = {color:"#c92a1f", material:"piel", capas:[
-  {tipo:"lunares", color:"#a01a14", tam:24, ancho:.6, fuerza:.45},
-  {tipo:"manchas", color:"#9c1914", tam:110, cantidad:.35, fuerza:.5}, sombra, brilloRojo]};
-const cara = {color:"#c92a1f", material:"piel", capas:[
-  {tipo:"lunares", color:"#a01a14", tam:22, ancho:.55, fuerza:.22}, sombra, brilloRojo]};
-const oscura = {color:"#971a14", material:"piel", capas:[sombra, {tipo:"desgaste", color:"#d8492f", cantidad:.45}]};
-const vientre = {material:"piel", capas:[
-  {tipo:"suciedad", color:"#9a5520", cantidad:.65}, {tipo:"desgaste", color:"#fff2cc", cantidad:.45}]};
-const cuerno = {color:"#efe1bd", material:"ceramica", capas:[
-  {tipo:"suciedad", color:"#7a4c22", cantidad:.6}, {tipo:"desgaste", color:"#fffaf0", cantidad:.4}]};
-const espina = {color:"#ef8d29", material:"piel", capas:[
-  {tipo:"suciedad", color:"#8e2410", cantidad:.65}, {tipo:"desgaste", color:"#ffd58a", cantidad:.5}]};
-const membrana = {color:"#de5d23", material:"cuero", capas:[
-  {tipo:"manchas", color:"#b23a17", tam:60, cantidad:.3, fuerza:.5},
-  {tipo:"suciedad", color:"#6a170d", cantidad:.6}, {tipo:"desgaste", color:"#ffc27a", cantidad:.35}]};
-const oro = tono => ({color:["#e7ae2c", "#d99a20", "#f4c850", "#c88a1b", "#eebb3c"][tono % 5], material:"metal", capas:[
-  {tipo:"suciedad", color:"#6a4208", cantidad:.65}, {tipo:"desgaste", color:"#ffe9a3", cantidad:.5}]});
-// moneda tumbada: canto, borde levantado, fondo hundido y sello en el centro (16 de grueso)
-const moneda = (R, tono, centro = 6) => ({tipo:"torno", curvo:false, hueco:true, perfil:[
-  [8, R * .95], [5, R], [-5, R], [-8, R * .95], [-8, 0], [centro, 0], [centro, R * .32], [3, R * .4], [3, R * .74], [8, R * .82]], ...oro(tono)});
-
-// púa: nace en o, se inclina hacia u y crece hacia v
-const pua = (nombre, o, u, v, k) => grupo({c:o, rot:euler(u, v)}, () => pieza({nombre, tipo:"silueta",
-  puntos:[[-.6, -.32], [-.52, .08], [-.26, .5], [.1, .88], [.58, 1.18], [.46, .78], [.44, .4], [.56, .06], [.6, -.32]].map(p => [p[0] * k, p[1] * k]),
-  z:0, grosor:Math.max(5, k * .34), abombado:.9, fusion:0, ...espina}));
-
-// ===================== DRAGÓN =====================
-// torso sentado, con forma de pera, que sube hasta el cuello: [y, x, z, medio ancho, medio fondo]
-const tor = [
-  [-14, 0, -24, 98 * G, 90 * G],
-  [35, 0, -14, 140 * G, 126 * G],
-  [95, 0, -4, 150 * G, 138 * G],
-  [160, 0, 2, 134 * G, 126 * G],
-  [225, 0, 2, 106, 102],
-  [285, 0, -6, 80, 82],
-  [345, 0, -8, 65, 68],
-  [405, 0, 0, 60, 63],
-  [455, 0, 12, 56, 56]];
-const tramo = y => tor.filter((t, i) => i > 0 && i < tor.length - 1 && t[0] <= y).length;
-const entre = (a, b, y, k) => a[k] + (b[k] - a[k]) * Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0])));
-const val = (y, k) => entre(tor[tramo(y)], tor[tramo(y) + 1], y, k);
-const frente = y => val(y, 2) + val(y, 4), espalda = y => val(y, 2) - val(y, 4);
-
-// cola: sale por detrás y rodea el montón por la derecha hasta delante
-const cola = [[0, 70, -70, 84], [2, 40, -140, 68]].concat(
-  [[162, .585, 40, 52], [137, .72, 36, 44], [111, .8, 33, 38], [86, .845, 30, 32], [62, .865, 27, 27], [40, .87, 24, 22], [21, .865, 24, 16], [7, .85, 36, 9]]
-    .map(([a, f, dy, r]) => [MR * f * sen(a), alturaM(MR * f) - y0 + dy, MR * f * cs(a) - zS, r]));
-
-// las alas se abren un poco más girando en el hombro
-const HX = 54, HY = 258, HZ = -72;
-movil("ala derecha", {pivote:[HX, y0 + HY, zS + HZ], eje:"y", giro:-20});
-movil("ala izquierda", {pivote:[-HX, y0 + HY, zS + HZ], eje:"y", giro:20});
-
-const ala = s => {
-  const mv = s > 0 ? "ala derecha" : "ala izquierda";
-  const th = 62 - abre * .6, k = abre / 100;
-  const M = [215, 318, 0];
-  const P = (x, y, z) => [s * (HX + x * cs(th) + z * sen(th)), HY + y, HZ - x * sen(th) + z * cs(th)];
-  const punto = (a, L, z, b, f) => P(
-    M[0] + L * f * cs(a) - sen(a) * b * 4 * f * (1 - f),
-    M[1] + L * f * sen(a) + cs(a) * b * 4 * f * (1 - f), z * f);
-  const dedo = (a, L, z, b) => [0, .34, .68, 1].map(f => punto(a, L, z, b, f));
-  const d1 = dedo(-80 + 128 * k, 245, 92, 22), d2 = dedo(-86 + 70 * k, 300, 40, 15), d3 = dedo(-92 + 24 * k, 345, 0, 10);
-  const W = P(M[0], M[1], M[2]), S = P(0, 0, 0), B0 = P(16, -94, 0);
-  // borde de la membrana, recogido hacia la muñeca entre dedo y dedo
-  const onda = (A, B, h) => [.18, .36, .5, .64, .82].map(t =>
-    mas(mas(A, menos(B, A), t), uni(menos(W, mas(A, menos(B, A), .5))), h * 4 * t * (1 - t)));
-  // cada paño va en el plano exacto que forman la muñeca y sus dos dedos
-  const panel = (A, B, borde, color) => {
-    const u = uni(menos(A, W)), n = uni(cruz(u, menos(B, W))), v = cruz(n, u);
-    grupo({c:W, rot:euler(u, v)}, () => pieza({nombre:"membrana del ala", tipo:"silueta",
-      puntos:borde.map(p => [por(menos(p, W), u), por(menos(p, W), v)]), z:0, grosor:8, abombado:.15,
-      movil:mv, fusion:0, color, material:"cuero", capas:[
-        {tipo:"degradado", color:"#f5a03e", eje:"x", de:70, a:340},
-        {tipo:"manchas", color:"#a83416", tam:75, cantidad:.3, fuerza:.45},
-        {tipo:"suciedad", color:"#5b140c", cantidad:.6},
-        {tipo:"desgaste", color:"#ffc977", cantidad:.35}]}));
-  };
-  panel(d1[3], d2[3], [W, d1[1], d1[2], d1[3], ...onda(d1[3], d2[3], 42), d2[3], d2[2], d2[1]], "#d24e1f");
-  panel(d2[3], d3[3], [W, d2[1], d2[2], d2[3], ...onda(d2[3], d3[3], 44), d3[3], d3[2], d3[1]], "#da5822");
-  panel(d3[3], B0, [W, d3[1], d3[2], d3[3], ...onda(d3[3], B0, 62), B0, S, P(84, 82, 0), P(130, 152, 0), P(178, 240, 0)], "#cc4a1e");
-  pieza({nombre:"brazo del ala", tipo:"tubo", puntos:[[...S, 27], [...P(68, 22, 0), 24], [...P(126, 74, 0), 21], [...P(178, 194, 0), 16], [...W, 17]], movil:mv, ...piel, fusion:6});
-  [d1, d2, d3].forEach(d => {
-    const e = uni(menos(d[3], d[2]));
-    pieza({nombre:"dedo del ala", tipo:"tubo", puntos:[[...d[0], 14], [...d[1], 10.5], [...d[2], 8], [...d[3], 5.5]], movil:mv, ...piel, fusion:5});
-    pieza({nombre:"garra del ala", tipo:"tubo", puntos:[[...mas(d[3], e, -5), 7], [...mas(d[3], e, 14), 5.5], [...mas(d[3], e, 32), 2]], movil:mv, ...cuerno, fusion:0});
-  });
-  pieza({nombre:"espolón del ala", tipo:"tubo", puntos:[[...W, 15], [...P(212, 350, 6), 11], [...P(232, 384, 16), 2.5]], movil:mv, ...cuerno, fusion:0});
-};
-
-grupo({c:[0, y0, zS]}, () => {
-  // ---------- cuerpo, patas y cola (todo fundido) ----------
-  const cmu = [112 * G, 60, 30], rmu = [60, 82, 94], gmu = -16;
-  pieza({nombre:"torso y cuello", tipo:"cuerpo", eje:"y", secciones:tor, cuadrado:.06, ...piel});
-  pieza({nombre:"nacimiento del ala", tipo:"elipsoide", c:[HX, HY, HZ + 8], r:[36, 44, 30], espejo:true, ...piel, fusion:18});
-  pieza({nombre:"cola", tipo:"tubo", puntos:cola, ...piel, fusion:24});
-  pieza({nombre:"muslo", tipo:"elipsoide", c:cmu, r:rmu, rot:[gmu, 0, 0], espejo:true, ...piel, fusion:22});
-
-  // pies apoyados en la cuesta de monedas
-  const yT = piso(146, 96) + 26, yP = piso(164, 214) + 20;
-  pieza({nombre:"pie", tipo:"tubo", puntos:[[136, 46, 66, 44], [147, yT + 10, 104, 37], [154, (yT + yP) / 2 + 11, 150, 36], [162, yP + 8, 194, 28]], espejo:true, ...piel, fusion:18});
-  [-1, 0, 1].forEach(i => {
-    pieza({nombre:"dedo del pie", tipo:"tubo", puntos:[[158 + i * 20, yP + 8, 186, 19], [165 + i * 32, yP + 6, 224, 17.5], [169 + i * 36, yP - 10, 250, 11]], espejo:true, ...piel, fusion:8});
-    pieza({nombre:"garra del pie", tipo:"tubo", puntos:[[168 + i * 36, yP - 6, 243, 10.5], [172 + i * 39, yP - 14, 270, 8], [173 + i * 40, yP - 42, 290, 2.5]], espejo:true, ...cuerno, fusion:0});
-  });
-
-  // ---------- brazos que abrazan su moneda favorita ----------
-  const yM = 202, alfa = Math.atan((frente(yM + 25) - frente(yM - 25)) / 50);
-  const na = [0, -Math.sin(alfa), Math.cos(alfa)];
-  const cM = mas([0, yM, frente(yM)], na, 18);
-  const zM = y => cM[2] - (y - cM[1]) * na[1] / na[2];
-  pieza({nombre:"brazo", tipo:"tubo", puntos:[[80, 268, 0, 40], [126, 240, 20, 37], [146, 204, 62, 32], [120, 184, zM(184) - 22, 27], [82, 190, zM(190) - 4, 24]], espejo:true, ...piel, fusion:16});
-  pieza({nombre:"palma", tipo:"elipsoide", c:[66, 196, zM(196)], r:[22, 27, 21], espejo:true, ...piel, fusion:14});
-  pieza({nombre:"pulgar", tipo:"tubo", puntos:[[66, 212, zM(212) - 2, 13], [57, 235, zM(235) - 2, 11], [43, 253, zM(253) - 2, 7.5]], espejo:true, ...piel, fusion:6});
-  pieza({nombre:"uña del pulgar", tipo:"tubo", puntos:[[46, 250, zM(250) - 2, 6.5], [34, 260, zM(260), 5], [23, 262, zM(262) + 1, 2]], espejo:true, ...cuerno, fusion:0});
-  [217, 197, 177].forEach(y => {
-    pieza({nombre:"dedo de la mano", tipo:"tubo", puntos:[[64, y, zM(y) + 8, 11.5], [49, y + 2, zM(y) + 17, 10.5], [33, y + 1, zM(y) + 14, 7.5]], espejo:true, ...piel, fusion:5});
-    pieza({nombre:"uña de la mano", tipo:"tubo", puntos:[[37, y + 1, zM(y) + 15, 6.5], [27, y, zM(y) + 15, 5], [19, y - 2, zM(y) + 11, 2]], espejo:true, ...cuerno, fusion:0});
-  });
-  grupo({c:cM, rot:[90 + alfa / rad, 0, 0]}, () => pieza({nombre:"moneda favorita", ...moneda(58, 2, 3), c:[0, 0, 0]}));
-  grupo({c:cM, rot:[alfa / rad, 0, 0]}, () => pieza({nombre:"corona del sello", tipo:"silueta", puntos:[[-17, -15], [-21, 13], [-9, 3], [0, 21], [9, 3], [21, 13], [17, -15]], z:5.5, grosor:8, abombado:.3, ...oro(0)}));
-
-  // ---------- vientre de placas ----------
-  pieza({nombre:"vientre", tipo:"cuerpo", eje:"y", secciones:tor.slice(0, 8).map(t => [t[0], 0, t[2] + t[4] * .5, t[3] * .76, t[4] * .5 + 4]), color:"#e9bf78", ...vientre, fusion:2});
-  for (let i = 0; i < 9; i++) {
-    const y = 20 + i * 44, al = Math.atan((frente(y + 22) - frente(y - 22)) / 44), dz = val(y, 4) * .42;
-    pieza({nombre:"placa del vientre", tipo:"elipsoide", c:[0, y + dz * Math.sin(al), frente(y) - dz * Math.cos(al)], r:[val(y, 3) * .71, 52 - i * 1.4, dz + 9], rot:[al / rad - 7, 0, 0], color:i % 2 ? "#f4d596" : "#efca86", ...vientre, fusion:0});
-  }
-
-  // ---------- escamas grandes en muslos y hombros ----------
-  const giraX = v => [v[0], v[1] * cs(gmu) - v[2] * sen(gmu), v[1] * sen(gmu) + v[2] * cs(gmu)];
-  [[58, 14], [88, 12], [118, 14], [72, 36], [104, 36], [88, 58]].forEach(([l, f], i) => {
-    const d = [sen(l) * cs(f), sen(f), cs(l) * cs(f)];
-    const lugar = mas(cmu, giraX([d[0] * rmu[0], d[1] * rmu[1], d[2] * rmu[2]]), 1);
-    const normal = uni(giraX([d[0] / rmu[0], d[1] / rmu[1], d[2] / rmu[2]]));
-    pieza({nombre:"escama del muslo", tipo:"elipsoide", c:lugar, r:[15 - i * .7, 17 - i * .7, 6], rot:mira(normal), espejo:true, ...oscura, fusion:0});
-  });
-  [[.88, .42, .22], [.94, .02, .34], [.8, .5, -.33]].forEach(d =>
-    pieza({nombre:"escama del hombro", tipo:"elipsoide", c:mas([126, 240, 20], uni(d), 36), r:[12.5, 14.5, 6], rot:mira(uni(d)), espejo:true, ...oscura, fusion:0}));
-
-  // ---------- púas del lomo y de la cola ----------
-  [[372, 28], [318, 35], [262, 42], [205, 47], [150, 48], [100, 46]].forEach(([y, k]) => {
-    const m = (espalda(y + 18) - espalda(y - 18)) / 36;
-    pua("púa del lomo", [0, y, espalda(y) + 3], uni([0, -1, -m]), uni([0, m, -1]), k);
-  });
-  for (let i = 1; i < 9; i++) for (let m = 0; m < 2; m++) {
-    if (m && i > 7) continue;
-    const A = cola[i - 1], B = cola[i], C = cola[i + 1], D = cola[Math.min(9, i + 2)];
-    const q = m ? [0, 1, 2, 3].map(j => (-A[j] + 9 * B[j] + 9 * C[j] - D[j]) / 16) : B;
-    const u = uni(m ? menos(C, B) : menos(C, A)), fuera = uni([q[0], 0, q[2] + zS]), peso = i < 2 ? .8 : .35;
-    const v0 = uni([fuera[0] * peso, 1, fuera[2] * peso]), v = uni(mas(v0, u, -por(u, v0)));
-    pua("púa de la cola", mas(q, v, q[3] * .9), u, v, 40 - (i + m * .5) * 3.3);
-  }
-  // punta de flecha
-  const fin = cola[9], uc = uni(menos(fin, cola[8])), fu = uni([fin[0], 0, fin[2] + zS]);
-  const wc = uni(cruz(uni([fu[0] * .7, 1, fu[2] * .7]), uc));
-  grupo({c:[fin[0], fin[1], fin[2]], rot:euler(uc, wc)}, () => {
-    pieza({nombre:"punta de la cola", tipo:"silueta", puntos:[[-8, -7], [4, -12], [-4, -40], [22, -45], [56, -28], [96, 0], [56, 28], [22, 45], [-4, 40], [4, 12], [-8, 7]], z:0, grosor:17, abombado:.85, ...espina, fusion:0});
-    pieza({nombre:"nervio de la punta", tipo:"tubo", puntos:[[-14, 0, 0, 9.5], [30, 0, 0, 11], [76, 0, 0, 5]], ...piel, fusion:4});
-  });
-
-  // ---------- cabeza ----------
-  const globoZ = (x, y) => 35 * Math.sqrt(Math.max(.03, 1 - (x / 41) * (x / 41) - (y / 47) * (y / 47)));
-  const sonrisa = [];
-  for (let i = -6; i <= 6; i++) sonrisa.push([i * 19 * K, (-58 + i * i * 1.12) * K]);
-  for (let i = 6; i >= -6; i--) sonrisa.push([i * 19 * K, (-72 + i * i * 1.37) * K]);
-  const curvaCuerno = [[0, 0, 0, 27], [9, 26, -8, 24], [17, 52, -19, 25], [24, 78, -33, 20.5], [30, 102, -50, 21.5], [34, 124, -70, 16.5], [36, 143, -92, 17], [35, 158, -115, 11], [31, 170, -138, 3]];
-
-  grupo({c:[0, 486, 26], rot:[3, -7, 5]}, () => {
-    pieza({nombre:"cabeza", tipo:"cuerpo", eje:"z", cuadrado:.1, secciones:[
-      E(-120, 0, 8, 46, 46), E(-88, 0, 12, 96, 90), E(-35, 0, 16, 130, 118), E(20, 0, 8, 134, 114), E(65, 0, -12, 116, 92),
-      E(100, 0, -32, 92, 66), E(135, 0, -40, 80, 54), E(165, 0, -42, 68, 46), E(188, 0, -44, 46, 32)], ...cara, fusion:20});
-    pieza({nombre:"barbilla", tipo:"elipsoide", c:E(0, -82, 146), r:E(50, 22, 38), ...cara, fusion:14});
-    lados.forEach(s => {
-      pieza({nombre:"mejilla", tipo:"elipsoide", c:E(s * 90, -36, 42), r:E(44, 40, 44), ...cara, fusion:24});
-      pieza({nombre:"aleta de la nariz", tipo:"elipsoide", c:E(s * 28, -6, 166), r:E(17, 13, 17), ...cara, fusion:10});
-      pieza({nombre:"ceja", tipo:"tubo", puntos:[E(s * 36, 77, 68, 8), E(s * 72, 95, 37, 12), E(s * 108, 78, 20, 6)], ...oscura, fusion:5});
-      pieza({nombre:"raíz del cuerno", tipo:"elipsoide", c:E(s * 56, 104, -46), r:E(35, 18, 34), ...oscura, fusion:8});
-    });
-    // boca entreabierta y sonriente, y orificios de la nariz
-    pieza({nombre:"boca", tipo:"silueta", puntos:sonrisa, z:148 * K, grosor:140 * K, resta:true, color:"#5e1113", material:"piel"});
-    lados.forEach(s => pieza({nombre:"orificio de la nariz", tipo:"elipsoide", c:E(s * 32, -3, 182), r:E(6.5, 5.5, 8), resta:true, color:"#3c0a0b", material:"piel"}));
-    pieza({nombre:"lengua", tipo:"elipsoide", c:E(0, -71, 146), r:E(31, 7, 36), color:"#e8706c", material:"piel", fusion:0});
-    pieza({nombre:"cuernecillo de la nariz", tipo:"tubo", puntos:[E(0, 6, 140, 15), E(0, 30, 147, 10.5), E(0, 53, 160, 2.5)], ...cuerno, fusion:0});
-    // escudos del puente de la nariz
-    [[62, 78, .606, .796, 19], [34, 100, .729, .685, 17], [21, 121, .868, .496, 14]].forEach(([y, z, ny, nz, a]) =>
-      pieza({nombre:"escama del hocico", tipo:"elipsoide", c:E(0, y, z), r:E(a, 12, 6), rot:mira([0, ny, nz]), ...oscura, fusion:0}));
-
-    lados.forEach(s => {
-      pieza({nombre:"colmillo", tipo:"tubo", puntos:[E(s * 38, -50, 179, 7.5), E(s * 39, -66, 185, 6), E(s * 38, -82, 183, 2)], ...cuerno, fusion:0});
-
-      // ojo: globo, borde del iris, iris, pupila, brillos y párpados; el iris va corrido hacia la nariz para que mire al frente
-      grupo({c:E(s * 74, 26, 66), rot:[-5, s * 15, 0]}, () => {
-        pieza({nombre:"globo del ojo", tipo:"elipsoide", c:[0, 0, 0], r:E(41, 47, 35), color:"#fbf4e0", material:"ceramica", fusion:0});
-        pieza({nombre:"borde del iris", tipo:"elipsoide", c:E(-3.5 * s, -1, 13.8), r:E(34, 40, 22.5), color:"#0b5b46", material:"ceramica", fusion:0});
-        pieza({nombre:"iris", tipo:"elipsoide", c:E(-3.5 * s, -1, 14.8), r:E(31, 37, 23.5), color:"#58e0aa", material:"ceramica", capas:[
-          {tipo:"degradado", color:"#139a70", eje:"y", de:-24 * K, a:28 * K}], fusion:0});
-        pieza({nombre:"pupila", tipo:"elipsoide", c:E(-5 * s, 0, 26.2), r:E(15.5, 27, 16), color:"#11100f", material:"ceramica", fusion:0});
-        pieza({nombre:"brillo del ojo", tipo:"elipsoide", c:E(-5 * s - 8, 15, 35.5), r:E(8.5, 10.5, 6), color:"#ffffff", material:"ceramica", fusion:0});
-        pieza({nombre:"brillo pequeño", tipo:"elipsoide", c:E(-5 * s + 9, -15, 34.2), r:E(4.5, 5.5, 5), color:"#d9fff0", material:"ceramica", fusion:0});
-        pieza({nombre:"párpado de arriba", tipo:"tubo", puntos:[4, 34, 62, 90, 118, 146, 176].map(t => E(39 * cs(t), 8 + 32 * sen(t), globoZ(39 * cs(t), 8 + 32 * sen(t)), 7 + 5 * sen(t))), ...oscura, fusion:3});
-        pieza({nombre:"párpado de abajo", tipo:"tubo", puntos:[200, 235, 270, 305, 340].map(t => E(39 * cs(t), -4 + 36 * sen(t), globoZ(39 * cs(t), -4 + 36 * sen(t)), 5.5)), ...cara, fusion:3});
-      });
-
-      // oreja de aleta con tres varillas
-      grupo({c:E(s * 122, 24, -38), rot:[0, s * 20, s * 12]}, () => {
-        pieza({nombre:"oreja", tipo:"silueta", puntos:[[-8, 24], [20, 42], [52, 68], [86, 86], [82, 58], [114, 46], [98, 24], [118, -2], [88, -8], [72, -34], [36, -28], [-6, -24]].map(p => [s * p[0] * K, p[1] * K]), z:0, grosor:8 * K, abombado:.3, ...membrana, fusion:0});
-        [[86, 86], [114, 46], [118, -2]].forEach(p =>
-          pieza({nombre:"varilla de la oreja", tipo:"tubo", puntos:[E(-4 * s, 2, 0, 11), E(s * p[0] * .5, p[1] * .5 + 4, 2, 7.5), E(s * p[0] * .97, p[1] * .97, 0, 3)], ...cara, fusion:4}));
-      });
-
-      // cuernos con anillos (el radio sube y baja) y espinas de la quijada
-      pieza({nombre:"cuerno", tipo:"tubo", puntos:curvaCuerno.map(([x, y, z, r]) => E(s * (56 + x * KC), 100 + y * KC, -46 + z * KC, r)), color:"#f0e2be", material:"ceramica", capas:[
-        {tipo:"degradado", color:"#7d4a22", eje:"y", de:125 * K, a:(100 + 175 * KC) * K},
-        {tipo:"suciedad", color:"#6b3f1c", cantidad:.75}, {tipo:"desgaste", color:"#fffaf0", cantidad:.45}], fusion:0});
-      pieza({nombre:"espina de la quijada", tipo:"tubo", puntos:[E(s * 108, -30, -10, 14), E(s * 136, -40, -30, 9.5), E(s * 157, -42, -54, 2.5)], ...cuerno, fusion:0});
-      pieza({nombre:"espina pequeña de la quijada", tipo:"tubo", puntos:[E(s * 96, -62, -6, 12), E(s * 119, -78, -24, 8), E(s * 135, -86, -45, 2.5)], ...cuerno, fusion:0});
-    });
-
-    // cresta: [z, y, pendiente, tamaño]
-    [[36, 109, -.93, 22], [-8, 129, -.22, 30], [-56, 121, .6, 34], [-98, 87, 1.5, 32]].forEach(([z, y, m, k]) =>
-      pua("púa de la cresta", E(0, y - 2, z), uni([0, -m, -1]), uni([0, 1, -m]), k * K));
-  });
-
-  // ---------- alas medio abiertas ----------
-  ala(1);
-  ala(-1);
-});
-
-// ===================== TESORO =====================
-pieza({nombre:"montón de oro", tipo:"torno", c:[0, 0, 0], perfil:[[0, MR * .985]].concat(
-  [.93, .84, .72, .58, .42, .24].map(t => [alturaM(MR * t) - 9, MR * t]), [[MH - 9, MR * .06]]), color:"#b67a17", material:"metal", capas:[
-  {tipo:"lunares", color:"#e0a62e", tam:44, ancho:.7, fuerza:.7}, {tipo:"manchas", color:"#7d4d0c", tam:60, cantidad:.45, fuerza:.7}, {tipo:"suciedad", color:"#4f3006", cantidad:.8}]});
-
-// capa de monedas que tapa toda la cuesta: varios anillos cruzados, cada uno con su inclinación
-[[.965, 13, 3], [.835, 11, 3], [.7, 10, 3], [.565, 9, 3], [.43, 8, 2], [.3, 6, 1]].forEach(([t, n, veces], j) => {
-  for (let i = 0; i < veces; i++) {
-    const R = azar(44, 50), r = MR * t + azar(-12, 12), ix = cuestaM(r) * .9 + azar(-12, 12), iz = azar(-13, 13);
-    const y = Math.max(alturaM(r) + azar(2, 9), R * sen(Math.hypot(ix, iz)) + 9);
-    grupo({c:[0, y, 0], rot:[0, (i + azar(-.25, .25)) * 360 / n / veces, 0]}, () =>
-      pieza({nombre:"monedas del montón", ...moneda(R, i * 2 + j), c:[0, 0, r], rot:[ix, 0, iz], radial:{n:n + i % 2, eje:"y", c:[0, 0]}}));
-  }
-});
-
-// sitio de las joyas y del collar: ahí no caen monedas sueltas
-const joyas = [[14, .57, 27, "#2459dd", 24, -14], [68, .64, 25, "#8b42d6", 34, 16], [-116, .84, 26, "#2459dd", 40, 12]];
-const esmeraldas = [[-5, .71, 28, -12], [168, .88, 38, 15]];
-const hilo = [[-16, .82], [-26, .89], [-38, .91], [-49, .86], [-59, .77], [-65, .66]].map(([a, f]) => sup(a, f, 23));
-const reservado = hilo.concat(joyas.map(p => sup(p[0], p[1], 0)), esmeraldas.map(p => sup(p[0], p[1], 0)));
-
-// monedas sueltas, todas distintas; dejan libres también los pies y el final de la cola
-for (let i = 0; i < 62; i++) {
-  const a = i * 137.5 + azar(-18, 18), t = Math.sqrt(azar(.18, .95)), r = MR * t, R = azar(42, 52);
-  const x = r * sen(a), z = r * cs(a), ang = ((a % 360) + 360) % 360, bajo = t > .78;
-  const ix = cuestaM(r) + azar(-24, bajo ? 5 : 22), iz = bajo ? azar(-13, 13) : azar(-26, 26), alza = azar(10, 17);
-  if (Math.abs(x) > 85 && Math.abs(x) < 238 && z > 15 && z < 282) continue;
-  if (ang < 78 && t > .75) continue;
-  if (reservado.some(p => Math.hypot(x - p[0], z - p[2]) < 56)) continue;
-  grupo({c:[x, Math.max(alturaM(r) + alza, R * sen(Math.hypot(ix, iz)) + 9), z], rot:[0, a, 0]}, () =>
-    pieza({nombre:"moneda suelta", ...moneda(R, i), c:[0, 0, 0], rot:[ix, 0, iz]}));
-}
-
-// monedas clavadas de canto
-[[-84, .9, 72, 14], [-21, .7, 64, -20], [128, .92, 76, 10], [205, .72, 70, -14], [-138, .86, 64, 18]].forEach(([a, f, ix, iz], i) =>
-  grupo({c:sup(a, f, 26), rot:[0, a + azar(-30, 30), 0]}, () =>
-    pieza({nombre:"moneda de canto", ...moneda(47, i + 2), c:[0, 0, 0], rot:[ix, 0, iz]})));
-
-// monedas que han rodado hasta el suelo
-[-76, -56, -9, 12, 34, 80, 103, 131, 160, 193, 228, 262].forEach((a, i) => {
-  const R = azar(42, 50), f = azar(1.04, 1.1), ix = azar(-7, 7);
-  grupo({c:[MR * f * sen(a), 10 + R * Math.abs(sen(ix)), MR * f * cs(a)], rot:[0, a, 0]}, () =>
-    pieza({nombre:"moneda del suelo", ...moneda(R, i * 3 + 1), c:[0, 0, 0], rot:[ix, 0, 0]}));
-});
-
-// dos pilas torcidas al pie del montón
-[[-33, 1.07, 6], [57, 1.08, 4]].forEach(([a, f, n]) => {
-  for (let i = 0; i < n; i++)
-    grupo({c:[MR * f * sen(a) + azar(-5, 5), 10 + i * 14, MR * f * cs(a) + azar(-5, 5)], rot:[0, azar(0, 90), 0]}, () =>
-      pieza({nombre:"moneda de la pila", ...moneda(47, i * 2 + n), c:[0, 0, 0]}));
-});
-
-// copa medio enterrada en el lado izquierdo
-grupo({c:[-MR * .64, alturaM(MR * .64) - 40, -18], rot:[66, 0, 41]}, () => {
-  pieza({nombre:"copa", tipo:"torno", c:[0, 0, 0], hueco:true, curvo:false, perfil:[
-    [156, 50], [140, 52], [120, 51], [104, 46], [92, 36], [82, 20], [74, 11], [62, 9], [54, 15], [46, 15], [38, 9], [18, 11], [9, 30], [4, 38], [0, 38], [0, 0],
-    [88, 0], [94, 22], [106, 37], [122, 44], [156, 44]], ...oro(2)});
-  pieza({nombre:"filete de la copa", tipo:"toro", c:[0, 142, 0], R:52, r:4.5, rot:[90, 0, 0], ...oro(1)});
-  pieza({nombre:"piedra de la copa", tipo:"elipsoide", c:[50, 122, 0], r:[7, 10, 9], radial:{n:7, eje:"y", c:[0, 0]}, color:"#1fae74", material:"cristal", fusion:0});
-});
-
-// collar de perlas
-pieza({nombre:"hilo del collar", tipo:"tubo", puntos:hilo.map(p => [p[0], p[1], p[2], 3]), color:"#caa04a", material:"metal"});
-pieza({nombre:"perla", tipo:"elipsoide", c:[0, 0, 0], r:[11.5, 11.5, 11.5], repite:{n:Math.round(MR * .043), camino:hilo}, color:"#f6eee2", material:"ceramica", capas:[{tipo:"suciedad", color:"#b99a86", cantidad:.5}]});
-
-// piedras preciosas talladas
-joyas.forEach(([a, f, R, color, ix, iz]) =>
-  grupo({c:sup(a, f, 23), rot:[0, a, 0]}, () =>
-    pieza({nombre:"piedra redonda", tipo:"torno", c:[0, 0, 0], curvo:false, perfil:[[-R * .8, R * .08], [0, R], [R * .22, R], [R * .55, R * .58]], rot:[ix, 0, iz], color, material:"cristal", capas:[{tipo:"desgaste", color:"#dfe6ff", cantidad:.55}]})));
-esmeraldas.forEach(([a, f, ix, iz]) =>
-  grupo({c:sup(a, f, 24), rot:[0, a + 25, 0]}, () => grupo({c:[0, 0, 0], rot:[ix, 0, iz]}, () => {
-    pieza({nombre:"esmeralda", tipo:"caja", c:[0, 0, 0], r:[31, 11, 23], redondeo:4, color:"#0f9560", material:"cristal", capas:[{tipo:"desgaste", color:"#b8ffe0", cantidad:.55}]});
-    pieza({nombre:"tabla de la esmeralda", tipo:"caja", c:[0, 4, 0], r:[22, 14, 14.5], redondeo:4, color:"#23bd80", material:"cristal", capas:[{tipo:"desgaste", color:"#d8fff0", cantidad:.6}]});
-  })));` }
+pieza({nombre:"chimenea", tipo:"torno", c:[xp,0,-(B-64)], curvo:false, perfil:[[yT+8,17],[yT+14,17],[yT+16,12],[yT+50,12],[yT+51,21],[yT+56,21],[yT+66,5]], ...acero});` }
 ];
 if (typeof module !== "undefined") module.exports = EJEMPLOS_TEXTO;

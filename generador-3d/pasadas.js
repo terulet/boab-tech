@@ -61,7 +61,7 @@ function rotulosDe(m, partes, w, h, trozo, max = 34, minimo = 40) {
   for (let y = Math.max(0, y0 | 0); y < Math.min(m.h, y1); y += 2) for (let x = Math.max(0, x0 | 0); x < Math.min(m.w, x1); x += 2) { const d = m.de[y * m.w + x]; if (!d) continue; let s = S.get(d); if (!s) S.set(d, s = []); s.push(x, y); }
   // el centro de un aro o de dos piezas gemelas cae fuera: se parte por la mitad hasta dar con un sitio que sea suyo
   const sitio = (L, d) => { for (let k = 0; ; k++) { const n = L.length / 2; let a = 0, b = 0; for (let i = 0; i < L.length; i += 2) { a += L[i]; b += L[i + 1]; } a /= n; b /= n; if (k > 5 || n < 8 || m.de[Math.round(b) * m.w + Math.round(a)] === d) return [a, b]; let va = 0, vb = 0; for (let i = 0; i < L.length; i += 2) { va += (L[i] - a) ** 2; vb += (L[i + 1] - b) ** 2; } const e = va >= vb ? 0 : 1, c = e ? b : a, q = []; for (let i = 0; i < L.length; i += 2) if (L[i + e] <= c) q.push(L[i], L[i + 1]); L = q.length && q.length < L.length ? q : L.slice(0, L.length / 4 * 2); } };
-  return [...S].filter(([, s]) => s.length > minimo).sort((a, b) => b[1].length - a[1].length).slice(0, max).map(([d, s]) => { const [x, y] = sitio(s, d); return { x: x / ex, y: y / ey, t: String(partes[d - 1]?.nombre || "").slice(0, minimo < 40 ? 60 : 22), d }; }).filter(r => r.t);
+  return [...S].filter(([, s]) => s.length > minimo).sort((a, b) => b[1].length - a[1].length).slice(0, max).map(([d, s]) => { const [x, y] = sitio(s, d); return { x: x / ex, y: y / ey, t: String(partes[d - 1]?.nombre || "").slice(0, minimo < 40 ? 60 : 30), d }; }).filter(r => r.t);
 }
 /** Una vista sin perspectiva, con los números de los ejes del objeto. */
 function conEjes(m, partes, titulo) {
@@ -120,18 +120,20 @@ const claveDe = n => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g
 /** Cada pieza con un nombre distinto, para poder señalarla. */
 function nombrar(partes, usados = new Set()) { return partes.map(p => { const b = String(p.nombre || p.tipo || "pieza").trim() || "pieza"; let n = b, k = 2; while (usados.has(claveDe(n))) n = `${b} ${k++}`; usados.add(claveDe(n)); return n === p.nombre ? p : { ...p, nombre: n }; }); }
 const esPieza = p => p && typeof p === "object" && !Array.isArray(p) && (typeof p.tipo === "string" || Array.isArray(p.traza) || Array.isArray(p.calco));
+/** Las piezas como se escribieron: sin las variantes repartidas, que hace el programa a partir de ellas. */
+const comoSeEscribio = partes => partes.filter(p => p && !p.deEsparce).map(p => p.siembra ? p.siembra.de : p);
 /** El plano tal como lo ve la IA: sin lo que calcula el programa y con números cortos. */
 function paraIA(plano) {
   const corto = v => typeof v === "number" ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(corto) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, corto(x)])) : v, { ajustado, fotos, alto_cm, contorno, ...p } = plano;
-  p.partes = p.partes.filter(Boolean).map(({ en, ...q }) => { if (Array.isArray(q.traza)) { const { tipo, puntos, ...r } = q; return r; } if (Array.isArray(q.calco)) { const { tipo, puntos, ...r } = q; return r; } return Array.isArray(q.foto) || Array.isArray(q.desde) ? q : en ? { ...q, en } : q; });
+  p.partes = comoSeEscribio(p.partes).map(({ en, ...q }) => { if (Array.isArray(q.traza)) { const { tipo, puntos, ...r } = q; return r; } if (Array.isArray(q.calco)) { const { tipo, puntos, ...r } = q; return r; } return Array.isArray(q.foto) || Array.isArray(q.desde) ? q : en ? { ...q, en } : q; });
   if (fotos) p.fotos = fotos.map(f => ({ puntos: f.puntos })); return JSON.stringify(corto(p));
 }
 /** Lo que una pieza conserva aunque pase a tener otra forma. */
 const NO_ES_FORMA = new Set(["nombre", "color", "material", "detras", "dibujo", "pintar", "transparente", "luz", "rug", "metal", "detalle", "capas", "relieve", "movil", "espejo", "espejoZ", "unico", "resta", "fusion", "con", "sobre", "n", "foto", "desde", "hacia", "quieta"]);
 /** La IA manda solo los cambios: se aplican sobre el plano. sin: "cambia" para dejar quietas las piezas que ya estaban. */
 function conCambios(plano, r, sin) {
-  const p = structuredClone(plano), lista = x => Array.isArray(x) ? x.filter(Boolean) : [], quita = new Set(sin ? [] : lista(r.quita).map(x => claveDe(x.nombre || x))), cambia = new Map(sin ? [] : lista(r.cambia).filter(x => x.nombre).map(x => [claveDe(x.nombre), x])), puestas = new Map(), i0 = claveDe; delete p.ajustado; let n = quita.size + cambia.size;
-  p.partes = p.partes.filter(x => x && !quita.has(claveDe(x.nombre))).map(x => {
+  const p = { ...structuredClone({ ...plano, partes: comoSeEscribio(plano.partes) }) }, lista = x => Array.isArray(x) ? x.filter(Boolean) : [], quita = new Set(sin ? [] : lista(r.quita).map(x => claveDe(x.nombre || x))), cambia = new Map(sin ? [] : lista(r.cambia).filter(x => x.nombre).map(x => [claveDe(x.nombre), x])), puestas = new Map(), i0 = claveDe; delete p.ajustado; let n = quita.size + cambia.size;
+  p.partes = p.partes.filter(x => !quita.has(claveDe(x.nombre))).map(x => {
     const c = cambia.get(claveDe(x.nombre)); if (!c) return x; cambia.delete(claveDe(x.nombre)); const y = { ...(c.tipo && x.tipo && c.tipo !== x.tipo ? Object.fromEntries(Object.entries(x).filter(([k]) => NO_ES_FORMA.has(k))) : x), ...c, nombre: x.nombre }; delete y.tras; for (const k in y) if (y[k] === null) delete y[k];
     if (["foto", "traza", "calco", "desde"].some(k => c[k])) for (const k of ["foto", "traza", "calco", "desde"]) if (!c[k]) delete y[k]; if (c.c || c.puntos || c.a) for (const k of ["foto", "traza", "calco", "desde", "en"]) if (!c[k]) delete y[k]; return y;
   });
@@ -170,16 +172,18 @@ function validar(it, p) {
   if (!p || !Array.isArray(p.partes)) throw { code: "invalid_json" }; p.partes = nombrar(p.partes.filter(esPieza)); if (!p.partes.length) throw { code: "invalid_json" }; delete p.ajustado; if (it.metodo !== "espacio") return p;
   if (!p.puntos || !Array.isArray(p.fotos)) throw { code: "invalid_json" }; return { ...p, fotos: tomasDe(it).map((f, i) => ({ puntos: p.fotos[i]?.puntos || {}, huecos: p.fotos[i]?.huecos || [], contorno: f.contorno || [] })) };
 }
+/** Cómo se pasa de la foto al objeto y dónde se ve cada pieza, en toda la foto o en un trozo: así la IA no tiene que echar las cuentas de la cámara. */
+const pasoAlObjeto = (m, N) => "Para pasar de la foto al objeto: " + m.camaras.map(c => (N ? `en la foto ${c.foto + 1}, ` : "") + ["x", "y", "z"].map((n, e) => `sumar 10 a ${n} mueve [${c.escala[e]}]`).join(", ")).join("; ") + " en [u,v] (hacia el centro del objeto; lo cercano se mueve algo más).";
+const dondeCae = (it, f, marco, trozo) => { const e = 1000 / Math.max(marco.w, marco.h); return rotulosDe(f, it.plano.partes, marco.w, marco.h, trozo, 400, 4).map(r => ({ d: r.d, t: `${r.t} [${Math.round(r.x * e)},${Math.round(r.y * e)}]` })); };
 /** Todo lo que el programa ha medido del modelo, para que la IA no tenga que adivinarlo. */
 function medido(it) {
   const m = it.modelo, espacio = it.metodo === "espacio", L = [`Medido por el programa. La silueta del modelo coincide con la de la foto al ${Math.round(m.cobertura * 100)} %.`], cada = (t, a) => { if (a?.length) L.push(t + a.join("; ") + "."); }, N = m.camaras?.length > 1;
   if (espacio && m.camaras?.length) {
-    L.push("Error medio de los puntos de referencia: " + m.camaras.map(c => c.desvio.toFixed(1)).join(", ") + " unidades de la foto. Para pasar de la foto al objeto: " + m.camaras.map(c => (N ? `en la foto ${c.foto + 1}, ` : "") + ["x", "y", "z"].map((n, e) => `sumar 10 a ${n} mueve [${c.escala[e]}]`).join(", ")).join("; ") + " en [u,v] (hacia el centro del objeto; lo cercano se mueve algo más).");
+    L.push("Error medio de los puntos de referencia: " + m.camaras.map(c => c.desvio.toFixed(1)).join(", ") + " unidades de la foto. " + pasoAlObjeto(m, N));
     cada("Puntos que no casan ([u,v] en la foto; o está mal leído, o su [x,y,z] no es ese): ", m.fallos);
   }
-  // dónde se ve cada pieza: así la IA no tiene que echar las cuentas de la cámara
   if (espacio) for (const f of m.mapas || []) {
-    const e = 1000 / Math.max(f.w / f.ex, f.h / f.ey), R = rotulosDe(f, it.plano.partes, f.w, f.h, null, 400, 4), ve = new Set(R.map(r => r.d)); cada(`Dónde se ve cada pieza${N ? ` en la foto ${f.foto + 1}` : " en la foto"}, el centro de lo que asoma en [u,v]: `, R.map(r => `${r.t} [${Math.round(r.x / f.ex * e)},${Math.round(r.y / f.ey * e)}]`));
+    const R = dondeCae(it, f, { w: f.w / f.ex, h: f.h / f.ey }), ve = new Set(R.map(r => r.d)); cada(`Dónde se ve cada pieza${N ? ` en la foto ${f.foto + 1}` : " en la foto"}, el centro de lo que asoma en [u,v]: `, R.map(r => r.t));
     if (!N) cada("No asoman en la foto: ", it.plano.partes.filter((p, i) => p && !p.resta && !ve.has(i + 1)).map(p => p.nombre).slice(0, 60));
   }
   cada("Zonas de la foto sin ninguna pieza encima, [u0,v0,u1,v1] (el rectángulo que las rodea; pueden ser tiras finas): ", (m.camaras || []).flatMap(c => (c.huecos || []).map(h => `[${h}]${N ? ` en la foto ${c.foto + 1}` : ""}`)).slice(0, 12));
@@ -227,16 +231,17 @@ function zonas(it, M, cuantos) {
 async function detallar(it, vuelta, cuantos) {
   const M = await material(it); for (const f of M.F) f.grande ||= await lienzoDe(f.url).catch(() => null); let Z = zonas(it, M, cuantos); Z = Z.length > 2 ? Z.slice(vuelta * 2, vuelta * 2 + 2) : vuelta ? [] : Z; if (!Z.length) return;
   const piezas = Z.map(() => 0), hechas = await Promise.allSettled(Z.map(({ i, z }, n) => {
-    const k = M.marcos[i], im = [conRegla([M.F[i].grande || M.F[i].lienzo], k, z), ...careo(it, M, i, z)], val = (e, p) => Math.round(k[e][0] + k[e][1] * p), zona = `La zona va de [${val("u", z[0])},${val("v", z[1])}] a [${val("u", z[2])},${val("v", z[3])}]${M.F.length > 1 ? ` de la foto ${i + 1} (${M.F[i].vista || "sin descripción"})` : ""}.`;
-    return pedirJSON(it, [M.repaso, M.notas, GUIA_DETALLE, zona, PEGADAS, CAMBIOS_PLANO, "JSON actual:\n" + paraIA(it.plano)], caber(im, maxImagenes), t => { piezas[n] = (t.match(/"tipo"|"traza"|"calco"/g) || []).length; marcha.piezas = piezas.reduce((a, b) => a + b, 0); pintarMarcha(); }).then(r => ({ r, i }));
+    const k = M.marcos[i], [a, b, c, d] = z, w = (c - a) * .54, h = (d - b) * .54, trozos = maxImagenes > 5 ? [[a, b, a + w, b + h], [c - w, b, c, b + h], [a, d - h, a + w, d], [c - w, d - h, c, d]] : maxImagenes > 3 ? (c - a > d - b ? [[a, b, a + w, d], [c - w, b, c, d]] : [[a, b, c, b + h], [a, d - h, c, d]]) : [z], im = [...trozos.map(t => conRegla([M.F[i].grande || M.F[i].lienzo], k, t)), ...careo(it, M, i, z)], f = it.modelo.mapas.find(x => x.foto === i),
+      sitio = it.metodo === "espacio" && f && it.modelo.camaras?.length ? pasoAlObjeto({ camaras: it.modelo.camaras.filter(c => c.foto === i) }) + " Dónde se ve ahora cada pieza de la zona, el centro de lo que asoma en [u,v]: " + dondeCae(it, f, k, z).map(r => r.t).join("; ") + "." : "", val = (e, p) => Math.round(k[e][0] + k[e][1] * p), zona = `La zona va de [${val("u", z[0])},${val("v", z[1])}] a [${val("u", z[2])},${val("v", z[3])}]${M.F.length > 1 ? ` de la foto ${i + 1} (${M.F[i].vista || "sin descripción"})` : ""}.`;
+    return pedirJSON(it, [M.repaso, M.notas, GUIA_DETALLE, zona, sitio, PEGADAS, CAMBIOS_PLANO, "JSON actual:\n" + paraIA(it.plano)], caber(im, maxImagenes), t => { piezas[n] = (t.match(/"tipo"|"traza"|"calco"/g) || []).length; marcha.piezas = piezas.reduce((a, b) => a + b, 0); pintarMarcha(); }).then(r => ({ r, i }));
   }));
   for (const f of M.F) f.grande = null; const malo = hechas.find(h => h.status === "rejected"); if (malo && (malo.reason?.code !== "invalid_json" || hechas.every(h => h.status === "rejected"))) throw malo.reason;
   const junto = { cambia: [], nuevas: [], quita: [] }; for (const h of hechas) if (h.status === "fulfilled") { const { r, i } = h.value; for (const k of ["cambia", "nuevas"]) for (const p of Array.isArray(r[k]) ? r[k] : []) if (p) junto[k].push(p.foto || p.traza || p.calco ? { ...p, n: p.n || i + 1 } : p); if (Array.isArray(r.quita)) junto.quita.push(...r.quita); }
   return aplicarCambios(it, junto);
 }
-const MIRADAS = [[Math.PI, 0, "Por detrás (desde z menor)"], [Math.PI / 2, 0, "Desde x mayor"], [-Math.PI / 2, 0, "Desde x menor"], [0, Math.PI / 2, "Desde arriba"], [0, -Math.PI / 2, "Desde abajo"]];
+const MIRADAS = [[Math.PI, 0, "Desde z menor"], [Math.PI / 2, 0, "Desde x menor"], [-Math.PI / 2, 0, "Desde x mayor"], [0, Math.PI / 2, "Desde arriba"], [0, -Math.PI / 2, "Desde abajo"]];
 async function completarOculto(it) {
-  const M = await material(it), miradas = MIRADAS.map(([a, b]) => [a, b]); if (!it.modelo.miradas?.length) await rehacer(it, { rapido: true, miradas });
+  const M = await material(it), miradas = MIRADAS.map(([a, b]) => [a, b, true]); if (!it.modelo.miradas?.length) await rehacer(it, { rapido: true, miradas });
   const m = it.modelo, im = [fotografiar(m, SEIS.fotos), ...m.miradas.map((v, i) => conEjes(v, it.plano.partes, MIRADAS[i][2])), ...M.fotos.slice(0, 1)];
   const r = await pedirJSON(it, [M.repaso, M.notas, GUIA_OCULTO, deDonde(it), PEGADAS, CAMBIOS_PLANO, "JSON actual:\n" + paraIA(it.plano)], caber(im, maxImagenes), cuentaPiezas); return aplicarCambios(it, r);
 }
@@ -298,7 +303,7 @@ async function revisarCodigo(it) {
   if (!/<<<<|```/.test(t)) return false; const nuevo = await ponerBloques(it, it.codigo, t, guia); if (nuevo.trim() === it.codigo.trim()) return false; await ponerCodigo(it, await probarCodigo(it, nuevo, guia)); return true;
 }
 async function cambiarCodigo(it, cambio) {
-  if (!it.modelo) { await prepararPlano(it); await rehacer(it, { rapido: true }); } const guia = guiaTexto(it), v = vistasTexto(it), tocadas = Object.entries(it.retoques || {}).map(([n, r]) => `«${n}»: ${r.quita ? "quitada" : [r.color && "color " + r.color, r.material && "material " + r.material].filter(Boolean).join(", ")}`), mov = Object.entries(it.valores || {}).map(([n, x]) => `${n} = ${x}`);
+  if (!it.modelo) { await prepararPlano(it); await rehacer(it, { rapido: true }); } const guia = guiaTexto(it), v = vistasTexto(it), tocadas = Object.entries(it.retoques || {}).map(([n, r]) => `«${n}»: ${r.quita ? "quitada" : [r.color && "color " + r.color, r.material && "material " + r.material].filter(Boolean).join(", ")}`), mov = Object.entries(it.valores || {}).filter(([n]) => n[0] !== "·").map(([n, x]) => `${n} = ${x}`);
   const t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_CAMBIO_TEXTO, "El cambio: «" + cambio + "»", tocadas.length && "La persona ya ha retocado a mano estas piezas; pásalo también al código: " + tocadas.join("; ") + ".", mov.length && "Y ha movido estos controles; déjalos como valores iniciales: " + mov.join(", ") + ".", "El modelo actual. " + v.nota].filter(Boolean).join("\n\n") }], puedeVer ? caber(v.L, maxImagenes) : null, cuentaCodigo);
   const nuevo = await ponerBloques(it, it.codigo, t, guia); if (nuevo.trim() === it.codigo.trim()) throw new Error("La IA no ha encontrado qué cambiar. Dilo con otras palabras, nombrando la parte."); await ponerCodigo(it, await probarCodigo(it, nuevo, guia));
 }
@@ -315,11 +320,14 @@ const PLANES = {
   texto: { rapido: ["escribir", "revisar1"], normal: ["escribir", "revisar1", "revisar2"], maximo: ["escribir", "revisar1", "revisar2", "revisar3"] }
 };
 /** Hace lo que falte de un modelo. Cada paso queda apuntado: si algo se corta, se sigue desde ahí. */
+const DE_COLOR = /\b(colou?r|pint|roj|azul|verd|amarill|naranj|morad|lila|rosa|negr|blanc|gris|marr[oó]n|dorad|platead|turquesa|violeta|oscur|clar[oa]s?\b)/i;
 async function procesar(it, cambio) {
   const texto = it.tipo === "texto", esfuerzo = $("esfuerzo").value, pasos = cambio ? ["cambio"] : PLANES[it.tipo][esfuerzo] || PLANES[it.tipo].normal; it.estado = "trabajando"; it.hecho ||= {}; marcha.de = pasos.length + 1; marcha.n = 0;
   await conexion;
   if (!texto && !it.modelo && !it.plano) { dice(it, "Sacando el volumen de la silueta"); await rehacer(it, { rapido: true }); }
   if (!sample || (!texto && !puedeVer)) { if (texto) throw new Error("La IA solo responde al abrir esta página en claude.ai."); await rehacer(it); it.estado = "listo"; dice(it, "Solo silueta, sin IA"); return; }
+  if (cambio && it.aspecto && DE_COLOR.test(cambio)) { it.aspecto = null; pintarColores(); }      // va de colores: se hace sobre los suyos, o no se vería
+  if (it.modelo?.original) { Object.assign(it.modelo, it.modelo.original, { original: null }); if (visor.malla?.g === it.modelo) { visor.repintar(it.modelo); pintar(); } }
   if (it.modelo?.estilo) { dice(it, "Preparando el modelo"); if (texto && !it.plano) await prepararPlano(it); await rehacer(it, { rapido: true }); }      // la IA mira el modelo normal, no el de cubos
   if (cambio) { marcha.n = 1; marcha.piezas = 0; dice(it, "La IA hace el cambio"); await (texto ? cambiarCodigo : cambiarDeFotos)(it, cambio); guardarCola(); }
   else for (const [i, p] of pasos.entries()) {

@@ -67,6 +67,7 @@ input[type=checkbox]{accent-color:var(--acento);width:18px;height:18px;margin:0}
 .fichas{display:flex;flex-wrap:wrap;gap:6px}
 .fichas button{min-height:36px;padding:0 12px;border-radius:18px;font-size:14px}
 .fichas button[aria-pressed=true]{background:var(--acento);border-color:var(--acento);color:var(--sobre-acento)}
+.fichas button i{width:16px;height:16px;border-radius:50%;margin:0 7px 0 -3px;flex:none;box-shadow:0 0 0 1px rgb(128 128 128/.45)}
 .fila:not(:has(>:not([hidden]))){display:none}
 #estado{font-size:14px;overflow-wrap:anywhere} #estado:empty{display:none}
 #estado.error{color:var(--mal);white-space:pre-wrap}
@@ -181,6 +182,12 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
         <label class="uno" id="cajaTalla" hidden>Detalle<input type="range" id="talla"></label>
         <div class="fila"><button id="estiloTodos" hidden>Poner este estilo en todos</button></div>
       </div>
+      <div class="grupo" id="cajaColores" hidden>
+        <h2 id="tituloColores">Colores</h2>
+        <div class="fichas" id="colores" role="group" aria-labelledby="tituloColores"></div>
+        <p class="nota">Cambian al momento y sin gastar IA. «Al azar» inventa una combinación nueva cada vez que lo tocas.</p>
+        <div class="fila"><button id="coloresTodos" hidden>Poner estos colores en todos</button></div>
+      </div>
       <div class="grupo" id="cajaCambiar" hidden>
         <label for="correccion"><h2>Cambia lo que quieras</h2></label>
         <textarea id="correccion" rows="2" placeholder="Ej.: ponle un casco azul y haz las ruedas más grandes"></textarea>
@@ -190,6 +197,12 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
       <div class="grupo" id="cajaMedidas" hidden>
         <h2>Medidas</h2>
         <div id="medidas" class="grupo"></div>
+        <div class="fila"><button id="formaAzar">Al azar</button><button id="formaNormal" hidden>Como al principio</button></div>
+      </div>
+      <div class="grupo" id="cajaMas" hidden>
+        <h2>Más como este</h2>
+        <div class="fila"><button id="otrasFormas">5 formas distintas</button><button id="otrosColores">5 colores distintos</button><button id="duplicar">Una copia</button></div>
+        <p class="nota">Se añaden a «Tus modelos», cada uno con su descarga. Tampoco gastan IA.</p>
       </div>
       <div class="grupo" id="cajaTomas" hidden>
         <h2>Fotos de este objeto</h2>
@@ -284,6 +297,7 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
 <script src="motor-acabado.js"></script>
 <script src="esqueleto.js"></script>
 <script src="estilos.js"></script>
+<script src="aspectos.js"></script>
 <script src="motor-imagen.js"></script>
 <script src="taller.js"></script>
 <script src="visor.js"></script>

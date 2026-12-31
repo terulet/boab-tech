@@ -52,7 +52,7 @@ function crearTaller(F) {
    * Devuelve { plano, medidas, avisos }; el plano ya va en los ejes del motor.
    */
   function ejecutar(correr, valores = {}) {
-    const partes = [], medidas = [], avisos = [], moviles = {}, pila = [{ L: [{ A: I, t: [0, 0, 0] }], k: 1, movil: "" }]; let esqueletoDe = null, datos = {}, semilla = 20260101;
+    const partes = [], medidas = [], avisos = [], moviles = {}, pila = [{ L: [{ A: I, t: [0, 0, 0] }], k: 1, movil: "" }]; let esqueletoDe = null, datos = {}, semilla = num(valores["·semilla"], 20260101) | 0;
     const taller = {
       /** Un control deslizante para la persona. Devuelve su valor. */
       medida(nombre, inicial, min, max, paso) {

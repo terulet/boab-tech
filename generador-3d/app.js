@@ -5,7 +5,7 @@
  *   { id, tipo: "imagen" | "texto", nombre, estado, detalle, hecho: { paso: true }, ia, alto (cm), plano, modelo, versiones, mini,
  *     fotos: { frente }, tomas: [{ lienzo, url, vista, tolerancia, contorno }], tolerancia, metodo      (desde fotos)
  *     pedido, codigo, valores, medidas, retoques: { pieza: { color, material, quita } },                 (desde palabras)
- *     estilo: null | "lowpoly" | "voxel" | "ladrillos", tallas: { estilo: cuánto detalle } }
+ *     estilo: null | "lowpoly" | "voxel" | "ladrillos", tallas: { estilo: cuánto detalle }, aspecto: null | { nombre, semilla, familias } }
  *   estado: espera · trabajando · listo · pausa · error · ejemplo
  */
 "use strict";
@@ -96,10 +96,10 @@ const retratar = m => { try { return visor.ok ? fotografiar(m, [[.6, .22]], {}, 
 /* ───── Motor y taller, cada uno en su Worker ───── */
 
 let urlMotor = null;
-const FUENTE_MOTOR = () => `const F = (${crearFormas})(), A = (${crearAcabado})(F), E = (${crearEsqueleto})(), motor = (${crearMotor})(F, A, E, (${crearEstilos})(F, A));
+const FUENTE_MOTOR = () => `const F = (${crearFormas})(), A = (${crearAcabado})(F), E = (${crearEsqueleto})(), motor = (${crearMotor})(F, A, E, (${crearEstilos})(F, A), (${crearAspectos})());
 onmessage = e => { try {
   const r = motor.construir(e.data), B = new Set(), mete = (o, L) => { for (const k of L) if (o && o[k] && o[k].buffer) B.add(o[k].buffer); };
-  for (const m of [r, ...(r.niveles || [])]) mete(m, ["pos", "nor", "uv", "tan", "idx", "tex", "nrm", "mr", "pz", "hj", "hw"]); for (const m of [...(r.mapas || []), ...(r.miradas || [])]) mete(m, ["px", "de"]); mete(r.entera, ["pos", "tri"]);
+  for (const m of [r, ...(r.niveles || [])]) mete(m, ["pos", "nor", "uv", "tan", "idx", "tex", "nrm", "mr", "pz", "hj", "hw"]); for (const m of [...(r.mapas || []), ...(r.miradas || [])]) mete(m, ["px", "de"]); mete(r.entera, ["pos", "tri"]); mete(r.original, ["tex", "mr"]);
   postMessage(r, [...B]);
 } catch (x) { postMessage({ fallo: String(x && x.message || x) }); } };`;
 const ANULADO = { anulado: true }, altoDe = p => { let a = 0; for (let i = 1; i < p.length; i += 3) a = Math.max(a, p[i]); return a; };
@@ -111,7 +111,8 @@ async function esculpir(it, plano, { rapido = 0, miradas, archivos, aparte, sinF
   if (!aparte) it.anular?.(); const orden = {}, foto = it.tipo !== "texto" && !sinFoto, tx = rapido > 1 ? 512 : rapido ? 1024 : +$("textura").value; if (!aparte) it.anular = () => { orden.no = true; it.anular = null; };
   const tope = foto && Math.max(1280, Math.round(MAX_FOTO / Math.sqrt(Math.max(1, (it.tomas.length + 1) / 2))));      // con muchas fotos, más pequeñas: el móvil tiene poca memoria
   const entrada = async f => { const p = { ...pixeles(f.lienzo), tolerancia: f.tolerancia }; if (tx > 1024 && f.url) try { const g = reducir(await lienzoDe(f.url), tope); if (g.width > p.w * 1.1) p.hd = pixeles(g); } catch {} return p; };      // si no se puede, vale la normal
-  const datos = { plano, miradas, tolerancia: it.tolerancia, calidad: rapido > 1 ? .32 : rapido ? .45 : +$("detalle").value, triangulos: rapido > 1 ? 14000 : rapido ? 24000 : +$("triangulos").value, avance: rapido === 1, textura: plano ? tx : tx / 2, detalle: rapido ? 110 : 160, luces: $("luces").value, grosor: foto ? +$("grosor").value : 1, niveles: archivos ? [[5000, 1024]] : null, ...(!rapido && plano && it.estilo && { estilo: it.estilo, talla: it.tallas?.[it.estilo] }) };      // la IA siempre mira el modelo normal
+  const datos = { plano, miradas, tolerancia: it.tolerancia, calidad: rapido > 1 ? .32 : rapido ? .45 : +$("detalle").value, triangulos: rapido > 1 ? 14000 : rapido ? 24000 : +$("triangulos").value, avance: rapido === 1, textura: plano ? tx : tx / 2, detalle: rapido ? 110 : 160, tope: rapido ? 5 - rapido : 0, luces: $("luces").value, grosor: foto ? +$("grosor").value : 1, niveles: archivos ? [[5000, 1024]] : null, impresion: +$("impresion").value || 100, ...(!rapido && plano && it.estilo && { estilo: it.estilo, talla: it.tallas?.[it.estilo] }) };      // la IA siempre mira el modelo normal
+  if (rapido !== 1 && plano && it.aspecto) datos.aspecto = it.aspecto;
   if (foto) { datos.frente = await entrada(it.fotos.frente); datos.otras = []; for (const t of it.tomas) datos.otras.push(await entrada(t)); } if (orden.no) throw ANULADO;
   urlMotor ||= URL.createObjectURL(new Blob([FUENTE_MOTOR()], { type: "text/javascript" }));
   return new Promise((bien, mal) => {
@@ -122,7 +123,7 @@ async function esculpir(it, plano, { rapido = 0, miradas, archivos, aparte, sinF
   });
 }
 /** Construye el modelo y lo deja puesto. El motor devuelve el plano ya encajado con las fotos. */
-async function rehacer(it, { plano = it.plano, rapido = false, miradas } = {}) { const r = await esculpir(it, plano, { rapido: +rapido, miradas }); it.modelo = r; if (r.plano) it.plano = r.plano; if (it === actual) mostrar(); return r; }
+async function rehacer(it, { plano = it.plano, rapido = false, miradas } = {}) { const r = await esculpir(it, plano, { rapido: +rapido, miradas }); it.modelo = r; if (r.plano) it.plano = r.plano; if (r.aspecto && mismoAspecto(it.aspecto, r.aspecto)) it.aspecto = r.aspecto; if (it === actual) mostrar(); return r; }
 
 /** Ejecuta el código de un modelo, aislado y con límite de tiempo. Devuelve { plano, medidas, avisos }. */
 function ejecutarCodigo(codigo, valores = {}) {
@@ -157,7 +158,7 @@ function mostrar() {
   const mueve = m.grupos?.some(g => g.nombre && g.giro) && !m.huesos; $("cajaMover").hidden = !mueve; if (!mueve) $("moverPiezas").checked = false;
   movimientos = m.huesos ? esqueleto.animaciones(m.huesos) : []; const s = $("animacion"), nombres = ["", ...movimientos.map(a => a.nombre)]; s.hidden = !movimientos.length; if (s.dataset.hay !== nombres.join()) { const v = s.value; s.dataset.hay = nombres.join(); s.replaceChildren(...nombres.map(n => new Option(n ? ANIMA[n] || mayus(n) : "Sin animación", n))); s.value = nombres.includes(v) ? v : ""; }
   if (it.fotos) $("referencia").firstElementChild.src = it.fotos.frente.mini ||= reducir(it.fotos.frente.lienzo, 200).toDataURL();
-  pintarDatos(); pintarEstilo(); pintar();
+  pintarDatos(); pintarEstilo(); pintarColores(); pintar();
 }
 function pintarDatos() {
   const it = actual, m = it?.modelo, c = m?.cuenta || {}, n = v => v.toLocaleString("es"); if (!m || modo === "pieza") return; const k = it.alto / m.alto, t = visor.malla?.tam.map(v => v * k) || [], metros = Math.max(...t) >= 300, piezas = (m.grupos || []).filter(g => g.nombre && g.giro).length;
@@ -174,7 +175,7 @@ function elegir(i) {
   const m = claveDe(p.material), h = String(p.color || ""), s = $("materialPieza"); s.value = m in MATERIALES ? m : ""; $("colorPieza").value = /^#[\da-f]{6}$/i.test(h) ? h : /^#[\da-f]{3}$/i.test(h) ? "#" + [...h.slice(1)].map(x => x + x).join("") : "#999999"; for (const x of ["materialPieza", "colorPieza", "quitarPieza", "pedirPieza"]) $(x).disabled = !libre(actual) || (x === "pedirPieza" && !sample);
 }
 async function retocar(cambio) {
-  const it = actual, e = elegida; if (!libre(it) || !e) return; guardarVersion(it); e.vista = true; const p = it.plano.partes[e.i]; if (cambio.quita) elegir(-1);
+  const it = actual, e = elegida; if (!libre(it) || !e) return; guardarVersion(it); if (cambio.color && it.aspecto) cambio.aMano = true; e.vista = true; const p = it.plano.partes[e.i]; if (cambio.quita) elegir(-1);
   if (it.tipo === "texto") { const n = p.nombre || p.tipo; it.retoques = { ...it.retoques, [n]: cambio.quita ? cambio : { ...it.retoques?.[n], ...cambio } }; await prepararPlano(it); }
   else it.plano = { ...it.plano, partes: it.plano.partes.map((q, i) => i !== e.i ? q : cambio.quita ? null : { ...q, ...cambio, ...(cambio.color && { pintar: true }) }) };
   pintarCola(); guardarCola(); await rehacerAviso();
@@ -203,6 +204,43 @@ for (const b of $("estilos").children) b.onclick = () => { const it = actual, e 
 $("talla").onchange = () => { const it = actual; if (!libre(it) || !it.estilo) return; it.tallas = { ...it.tallas, [it.estilo]: +$("talla").value }; guardarCola(); pronto(); };
 $("estiloTodos").onclick = () => { for (const x of cola) if (x !== actual && x !== enMarcha) { x.estilo = actual.estilo; if (actual.estilo) x.tallas = { ...x.tallas, [actual.estilo]: actual.tallas?.[actual.estilo] }; } guardarCola(); pintarEstilo(); decir("Hecho. Los demás se rehacen así al abrirlos o al descargarlos."); };
 
+/* Colores: el mismo modelo con otro aspecto, al momento */
+const aspectos = crearAspectos(), mismoAspecto = (a, b) => (a?.nombre || "") === (b?.nombre || "") && (a?.semilla || 0) === (b?.semilla || 0), unAzar = () => ({ nombre: "azar", semilla: 1 + Math.floor(Math.random() * 1e9) });
+$("colores").replaceChildren(...["", ...Object.keys(aspectos.ASPECTOS), "azar"].map(n => {
+  const b = document.createElement("button"), i = document.createElement("i"); b.dataset.a = n; b.append(...(n ? [i] : []), n ? n === "azar" ? "Al azar" : aspectos.ASPECTOS[n].nombre : "Originales"); b.onclick = () => ponerAspecto(n === "azar" ? unAzar() : n ? { nombre: n } : null); return b;
+}));
+function pintarColores() {
+  const it = actual, a = it?.aspecto, suelto = libre(it); $("cajaColores").hidden = $("cajaMas").hidden = !it || !(it.plano || it.codigo); $("coloresTodos").hidden = !suelto || it.estado === "ejemplo" || !cola.some(x => x !== it && x !== enMarcha && x.estado !== "ejemplo" && !mismoAspecto(x.aspecto, a));
+  for (const b of $("colores").children) { const n = b.dataset.a, [x, y, z] = !n ? [] : aspectos.muestra(n === "azar" ? a?.nombre === "azar" ? a : { nombre: "azar", semilla: 7 } : { nombre: n }); b.setAttribute("aria-pressed", (a?.nombre || "") === n); b.disabled = !suelto; if (n) b.firstElementChild.style.background = `conic-gradient(${x} 0 50%, ${y} 50% 80%, ${z} 80%)`; }
+  $("otrasFormas").hidden = it?.tipo !== "texto"; for (const b of ["otrasFormas", "otrosColores", "duplicar", "formaAzar", "formaNormal"]) $(b).disabled = !suelto; $("formaNormal").hidden = !it?.valores || !Object.keys(it.valores).length;
+}
+/** Pone el aspecto en el modelo ya hecho, sin esculpir. */
+function vestirModelo(m, partes, a) { const o = m.original || { tex: m.tex, mr: m.mr }; return a ? { ...aspectos.aplicar({ ...m, ...o }, partes, a), original: o } : { ...o, original: null }; }
+function ponerAspecto(a) {
+  const it = actual, m = it?.modelo; if (!libre(it) || (!a && !it.aspecto)) return; if (a) a.familias = it.aspecto?.familias || null; it.aspecto = a; pintarColores(); if (!m || it.anular || m.estilo || m.previo) { guardarCola(); return void rehacerAviso(); }
+  decir("Pintando…"); setTimeout(() => { if (it.modelo !== m || it.aspecto !== a) return; Object.assign(m, vestirModelo(m, it.plano.partes, a)); if (visor.malla?.g === m) visor.repintar(m); pintar(); if (it.estado !== "ejemplo") { it.mini = retratar(m) || it.mini; pintarCola(); } guardarCola(); decir(""); }, 30);
+}
+$("coloresTodos").onclick = () => { for (const x of cola) if (x !== actual && x !== enMarcha) x.aspecto = actual.aspecto ? { nombre: actual.aspecto.nombre, semilla: actual.aspecto.semilla } : null; guardarCola(); pintarColores(); decir("Hecho. Los demás salen así al abrirlos o al descargarlos."); };
+
+/* Más como este: otras formas y otros colores del mismo modelo, sin IA */
+/** Valores nuevos para los controles, más cerca de lo normal que de los extremos, y otra suerte para lo que el código deja al azar. */
+const formaAlAzar = medidas => Object.fromEntries([...(medidas || []).map(m => { const r = Math.random() * 2 - 1, v = m.inicial + r * Math.abs(r) ** .3 * .9 * (r > 0 ? m.max - m.inicial : m.inicial - m.min); return [m.nombre, Math.round(Math.min(m.max, Math.max(m.min, v)) / m.paso) * m.paso]; }), ["·semilla", 1 + Math.floor(Math.random() * 1e9)]]);
+$("formaAzar").onclick = () => ponerForma(formaAlAzar(actual.medidas)); $("formaNormal").onclick = () => ponerForma({});
+async function ponerForma(valores) { const it = actual; if (!libre(it)) return; it.valores = valores; try { await prepararPlano(it); if (it !== actual) return; guardarCola(); await rehacerAviso(); } catch (e) { if (!e.anulado) decir(e.message, true); } }
+function copiaDe(it, nombre, cambios) { return { ...base(), ...Object.fromEntries(SE_GUARDA.map(k => [k, it[k]])), ...(it.fotos && { fotos: it.fotos, tomas: [...it.tomas], plano: it.plano }), id: Date.now() + Math.random(), nombre, estado: "listo", detalle: "Terminado", versiones: [], correccion: null, ...cambios }; }
+function nombreLibre(raiz) { const hay = new Set(cola.map(x => x.nombre)); raiz = raiz.replace(/ \d+$/, ""); for (let n = 2; ; n++) if (!hay.has(`${raiz} ${n}`)) return `${raiz} ${n}`; }
+function anadir(cambios) { const it = actual, fallos = []; let n = 0; if (!libre(it)) return; for (const c of cambios) { if (!cabe(fallos)) break; cola.push(copiaDe(it, nombreLibre(it.nombre), c)); n++; } pintarCola(); guardarCola(); retratarNuevos(); decir(fallos.length ? fallos[0] : n === 1 ? "Copia añadida a «Tus modelos»." : `Añadidos ${n} modelos a «Tus modelos».`, !!fallos.length); }
+$("duplicar").onclick = () => anadir([{}]);
+$("otrasFormas").onclick = () => anadir(Array.from({ length: 5 }, () => ({ valores: formaAlAzar(actual.medidas), mini: null, sinRetrato: true })));
+$("otrosColores").onclick = () => { const hay = Object.keys(aspectos.ASPECTOS).filter(n => n !== actual.aspecto?.nombre).sort(() => Math.random() - .5); anadir([0, 1, 2, 3, 4].map(i => ({ aspecto: i < 3 ? { nombre: hay[i] } : unAzar(), mini: null, sinRetrato: true }))); };
+/** Hace la foto pequeña de los modelos recién añadidos, de uno en uno, mientras la persona sigue a lo suyo. */
+let retratando = false;
+async function retratarNuevos() {
+  if (retratando) return; retratando = true;
+  for (let it; (it = cola.find(x => x.sinRetrato && x !== actual && x !== enMarcha));) { it.sinRetrato = false; try { if (it.tipo === "texto" && !it.plano) await prepararPlano(it); const r = await esculpir(it, it.plano, { rapido: 2, aparte: true }); await graficaLista(); it.mini = retratar(r) || it.mini; pintarCola(); guardarCola(); } catch {} }
+  retratando = false;
+}
+
 let esperaM = 0, esperaR = 0;
 function cambiarMedida(n, v) { const it = actual; if (!libre(it)) return; it.valores = { ...it.valores, [n]: v }; clearTimeout(esperaM); clearTimeout(esperaR); esperaM = setTimeout(async () => { try { await prepararPlano(it); if (it !== actual) return; await rehacer(it, { rapido: 2 }); guardarCola(); esperaR = setTimeout(() => { if (it === actual && libre(it)) rehacerAviso(); }, 900); } catch (e) { if (!e.anulado) decir(e.message, true); } }, 120); }
 
@@ -217,7 +255,7 @@ function pintarMarcha() {
 }
 setInterval(() => { if (enMarcha) pintarMarcha(); }, 1000);
 const versionDe = it => ({ plano: it.tipo === "texto" ? null : it.plano, codigo: it.codigo, valores: { ...it.valores }, retoques: { ...it.retoques }, nombre: it.nombre });
-function guardarVersion(it, v) { it.versiones = [...(it.versiones || []).slice(-9), { ...versionDe(it), ...v }]; }
+function guardarVersion(it, v) { if (it.aspecto) it.aspecto = { ...it.aspecto, familias: null }; it.versiones = [...(it.versiones || []).slice(-9), { ...versionDe(it), ...v }]; }
 
 /** Va sacando trabajo de la cola, de uno en uno, hasta vaciarla. */
 async function trabajar() {
@@ -252,7 +290,7 @@ function pintarCola() {
 function pintarPanel() {
   const it = actual, suelto = libre(it), texto = it?.tipo === "texto", ejemplo = it?.estado === "ejemplo"; $("cajaCambiar").hidden = !it; $("corregir").disabled = !suelto || !sample || !(texto ? it.codigo : puedeVer && it.plano); $("anterior3d").disabled = !suelto || !it.versiones?.length; $("crear3d").hidden = ejemplo; $("crear3d").disabled = !suelto || !sample || (texto ? !it.pedido : !puedeVer);
   $("cajaMedidas").hidden = !texto || !it.medidas?.length; if (texto && it.medidas?.length) pintarMedidas($("medidas"), it.medidas, cambiarMedida); $("cajaCodigo").hidden = !texto; const p = $("programa"); if (texto && it.codigo && it !== enMarcha && document.activeElement !== p) p.value = it.codigo; p.disabled = $("ejecutarPrograma").disabled = !suelto; for (const i of $("medidas").querySelectorAll("input")) i.disabled = !suelto;
-  for (const c of ["cajaLuces", "cajaTolerancia", "cajaGrosor"]) $(c).hidden = texto; $("tolerancia").disabled = !suelto; if (it && !texto) $("tolerancia").value = it.tolerancia; if (it && document.activeElement !== $("altura")) $("altura").value = Math.round(it.alto * 10) / 10; if (elegida && !suelto) elegir(-1); if (modo !== "pieza") $("descargar").disabled = !it?.modelo || !suelto; pintarTomas(suelto); pintarEstilo();
+  for (const c of ["cajaLuces", "cajaTolerancia", "cajaGrosor"]) $(c).hidden = texto; $("tolerancia").disabled = !suelto; if (it && !texto) $("tolerancia").value = it.tolerancia; if (it && document.activeElement !== $("altura")) $("altura").value = Math.round(it.alto * 10) / 10; if (elegida && !suelto) elegir(-1); if (modo !== "pieza") $("descargar").disabled = !it?.modelo || !suelto; pintarTomas(suelto); pintarEstilo(); pintarColores();
 }
 function pintarTomas(suelto) {
   const it = actual?.estado === "ejemplo" || actual?.tipo === "texto" ? null : actual; $("cajaTomas").hidden = !it; if (!it) return; $("fotoMas").disabled = !suelto; const situadas = it.modelo?.camaras?.map(c => c.foto);
@@ -268,7 +306,9 @@ let turnoAviso = 0;
 /** Rehace el modelo en pantalla con los ajustes de ahora, contando cómo va. */
 async function rehacerAviso() {
   const it = actual; if (!it || it === enMarcha) return; const turno = ++turnoAviso; clearTimeout(esperaR);
-  try { decir("Esculpiendo…"); if (it.tipo === "texto" && !it.plano) await prepararPlano(it); if (it !== actual) { if (turno === turnoAviso) decir(""); return; } await rehacer(it); if (it.estado !== "ejemplo") { it.mini = retratar(it.modelo) || it.mini; pintarCola(); guardarCola(); } if (turno === turnoAviso) decir(visor.ok ? "" : "Este navegador no puede mostrar 3D, pero la descarga funciona.", !visor.ok); }
+  try { decir("Esculpiendo…"); if (it.tipo === "texto" && !it.plano) await prepararPlano(it); if (it !== actual) { if (turno === turnoAviso) decir(""); return; }
+    if (!it.modelo && it.plano?.partes?.length > 60 && !it.estilo) { await rehacer(it, { rapido: 2 }); if (it !== actual || turno !== turnoAviso) return; decir("Esculpiendo el detalle…"); }      // lo grande tarda: mientras, se ve un avance
+    await rehacer(it); if (it.estado !== "ejemplo") { it.mini = retratar(it.modelo) || it.mini; pintarCola(); guardarCola(); } if (turno === turnoAviso) decir(visor.ok ? "" : "Este navegador no puede mostrar 3D, pero la descarga funciona.", !visor.ok); }
   catch (e) { if (turno !== turnoAviso) return; decir(e.anulado ? "" : e.message, !e.anulado); if (!e.anulado) $("datos").textContent = "Sin modelo"; }
 }
 
@@ -314,7 +354,7 @@ $("crear3d").onclick = () => desdeCero(actual);
 $("corregir").onclick = () => { const t = $("correccion").value.trim(); if (!t) { decir("Escribe qué quieres cambiar.", true); $("correccion").focus(); return; } encolar(actual, t); };
 $("parar3d").onclick = () => { corte3d?.abort(); enMarcha?.anular?.(); };
 $("continuar").onclick = () => { for (const x of cola) if (x.estado === "pausa" || x.estado === "error") { x.estado = "espera"; x.detalle = "En cola"; } decir(""); pintarCola(); trabajar(); };
-$("anterior3d").onclick = async () => { const it = actual, v = it.versiones?.pop(); if (!v) return; elegir(-1); Object.assign(it, { nombre: v.nombre || it.nombre }, it.tipo === "texto" ? { codigo: v.codigo, valores: v.valores || {}, retoques: v.retoques || {}, plano: null } : { plano: v.plano }); $("medidas").dataset.firma = ""; pintarCola(); await rehacerAviso(); guardarCola(); };
+$("anterior3d").onclick = async () => { const it = actual, v = it.versiones?.pop(); if (!v) return; elegir(-1); if (it.aspecto) it.aspecto = { ...it.aspecto, familias: null }; Object.assign(it, { nombre: v.nombre || it.nombre }, it.tipo === "texto" ? { codigo: v.codigo, valores: v.valores || {}, retoques: v.retoques || {}, plano: null } : { plano: v.plano }); $("medidas").dataset.firma = ""; pintarCola(); await rehacerAviso(); guardarCola(); };
 $("ejecutarPrograma").onclick = async () => { const it = actual, c = $("programa").value; if (!libre(it) || !c.trim()) return; try { const r = await ejecutarCodigo(c, it.valores); guardarVersion(it); it.codigo = c; it.retoques = {}; await prepararPlano(it, r); pintarCola(); await rehacerAviso(); } catch (e) { decir(e.message, true); } };
 $("copiarPrograma").onclick = () => copiar($("programa"));
 async function copiar(caja) { try { await navigator.clipboard.writeText(caja.value); decir("Código copiado."); } catch { caja.focus(); caja.select(); decir("Selecciona el texto y cópialo a mano."); } }
@@ -330,18 +370,20 @@ function cambiarModo(m) {
 
 const LEEME = {
   "modelo.glb": "Para juegos y programas (Blender, Unity, Godot, Roblox, Three.js). Lleva color, relieve, materiales, piezas móviles y animaciones.",
-  "modelo-movil.glb": "El mismo, ligero: 5.000 triángulos y texturas de 1024.",
+  "modelo-movil.glb": "El mismo, ligero: menos triángulos y texturas de 1024.",
   "modelo.usdz": "Para el iPhone: ábrelo en Archivos y míralo en tu habitación con realidad aumentada.",
   "modelo-impresion.stl": "Para imprimir en 3D, en milímetros y de una sola pieza.",
   "cubos.vox": "Los cubos, para cambiarlos uno a uno en MagicaVoxel (gratis).",
   "ladrillos.ldr": "Para montarlo de verdad paso a paso: ábrelo en un programa de ladrillos como LeoCAD (gratis). Lo que quede volando puede necesitar un apoyo.",
   "ladrillos-lista.txt": "Cuántos ladrillos hacen falta de cada medida y color.",
   "imagen.png": "Una foto del modelo.",
-  "otros": "OBJ con sus texturas sueltas, para otros programas."
+  "otros": "OBJ y las texturas sueltas (color, relieve, rugosidad y metal), para otros programas o para un SurfaceAppearance de Roblox."
 };
 const leeme = hay => new TextEncoder().encode("Tu modelo 3D\n\n" + Object.entries(LEEME).filter(([n]) => n === "otros" || hay[n]).map(([n, t]) => n.padEnd(24) + t + "\n").join(""));
 const enBytes = async (px, w, h, t) => ({ d: new Uint8Array(await (await aBlob(dePixeles(px, w, h), t)).arrayBuffer()), t });
 const imagenesDe = async m => ({ color: await enBytes(m.tex, m.tw, m.th, "image/jpeg"), relieve: await enBytes(m.nrm, m.nw || m.tw, m.nh || m.th, "image/png"), material: await enBytes(m.mr, m.nw || m.tw, m.nh || m.th, "image/png") });
+/** Un canal del material (1 rugosidad, 2 metal) como imagen en gris: es como lo piden el OBJ y Roblox. */
+const enGris = (m, canal) => { const w = m.nw || m.tw, h = m.nh || m.th, p = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < p.length; i += 4) { p[i] = p[i + 1] = p[i + 2] = m.mr[i + canal]; p[i + 3] = 255; } return enBytes(p, w, h, "image/jpeg"); };
 /** Todos los archivos de un modelo: juego, móvil, iPhone, impresión y otros programas. */
 async function paquete(it) {
   if (it.tipo === "texto" && !it.plano) await prepararPlano(it); let m; try { m = await esculpir(it, it.plano, { archivos: true, aparte: true }); } catch (e) { if (!it.modelo || it.modelo.previo) throw e; m = it.modelo; }      // sin memoria para lo demás, salen al menos los archivos principales
@@ -350,7 +392,7 @@ async function paquete(it) {
   const e = m.entera, mm = +$("impresion").value || 100; sal["modelo-impresion.stl"] = e ? archivos.stl(e.pos, e.tri, mm / altoDe(e.pos)) : archivos.stl(m.pos, m.idx, mm / m.alto);
   if (b?.tipo === "cubos") sal["cubos.vox"] = archivos.vox(b); else if (b) { sal["ladrillos.ldr"] = archivos.ldr(b, nombre); sal["ladrillos-lista.txt"] = archivos.listaDeLadrillos(b, nombre); }
   if (visor.ok) { await graficaLista(); sal["imagen.png"] = new Uint8Array(await (await aBlob(fotografiar(m, [[vista.giro, vista.alza]], {}, 1200), "image/png")).arrayBuffer()); }
-  Object.assign(sal, { "otros/modelo.obj": archivos.obj(m, k), "otros/modelo.mtl": archivos.mtl(), "otros/textura.jpg": im.color.d, "otros/relieve.png": im.relieve.d, "otros/material.png": im.material.d }, it.codigo && { "otros/codigo.js": new TextEncoder().encode(it.codigo) }); return { "LEEME.txt": leeme(sal), ...sal };
+  Object.assign(sal, { "otros/modelo.obj": archivos.obj(m, k), "otros/modelo.mtl": archivos.mtl(), "otros/textura.jpg": im.color.d, "otros/relieve.png": im.relieve.d, "otros/rugosidad.jpg": (await enGris(m, 1)).d, "otros/metal.jpg": (await enGris(m, 2)).d }, it.codigo && { "otros/codigo.js": new TextEncoder().encode(it.codigo) }); return { "LEEME.txt": leeme(sal), ...sal };
 }
 async function guardarArchivo(filename, data) { if (descargas) return descargas.save({ filename, data }); const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 const enZip = todo => new Blob(archivos.zip(todo, 0, true), { type: "application/zip" }), falloDescarga = e => e.code === "host_unavailable" ? "Esta aplicación no puede guardar archivos. Abre la página en un navegador para descargarlo." : e.code === "rate_limited" ? "Ya hay una descarga pendiente. Espera un momento y vuelve a intentarlo." : e.code ? "No se ha podido descargar. Inténtalo de nuevo." : "No se han podido preparar los archivos: " + e.message;
@@ -367,7 +409,7 @@ $("descargarTodo").onclick = async () => {
 /* ───── La cola se guarda en este navegador ───── */
 
 const almacen = (modoTx, f) => new Promise((bien, mal) => { const a = indexedDB.open("generador3d", 1); a.onupgradeneeded = () => a.result.createObjectStore("datos"); a.onerror = () => mal(a.error); a.onsuccess = () => { const q = f(a.result.transaction("datos", modoTx).objectStore("datos")); q.onsuccess = () => { a.result.close(); bien(q.result); }; q.onerror = () => { a.result.close(); mal(q.error); }; }; });
-const SE_GUARDA = ["id", "tipo", "nombre", "estado", "detalle", "hecho", "ia", "alto", "altoFijo", "versiones", "mini", "motor", "correccion", "tolerancia", "metodo", "pedido", "codigo", "valores", "retoques", "estilo", "tallas"];
+const SE_GUARDA = ["id", "tipo", "nombre", "estado", "detalle", "hecho", "ia", "alto", "altoFijo", "versiones", "mini", "motor", "correccion", "tolerancia", "metodo", "pedido", "codigo", "valores", "retoques", "estilo", "tallas", "aspecto"];
 function guardarCola() {
   const datos = cola.filter(x => x.estado !== "ejemplo").map(it => ({ ...Object.fromEntries(SE_GUARDA.map(k => [k, it[k]])), ...(it.fotos ? { plano: it.plano, tomas: it.tomas.map(({ url, vista, contorno, tolerancia }) => ({ url, vista, contorno, tolerancia })), fotos: { frente: it.fotos.frente.url }, principal: { vista: it.fotos.frente.vista, contorno: it.fotos.frente.contorno } } : {}) }));
   try { almacen("readwrite", s => s.put(datos, "cola")).catch(() => {}); } catch {}
