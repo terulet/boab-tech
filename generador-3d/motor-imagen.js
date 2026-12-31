@@ -179,7 +179,7 @@ function crearMotor() {
     for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) color[i * 3 + c] = px[cual[i] * 4 + c];
     // con fondo irregular el recorte no es de fiar: las coordenadas se refieren a la imagen entera
     const [x0, y0, x1, y1] = r.liso ? r.caja : [0, 0, w, h], esc = 1000 / Math.max(x1 - x0, y1 - y0);
-    return { m, sd, color, w, h, x0, y0, esc, W: (x1 - x0) * esc, H: (y1 - y0) * esc, caja: r.caja, cubre: r.cubre, liso: r.liso };
+    return { m, sd, color, w, h, x0, y0, esc, W: (x1 - x0) * esc, H: (y1 - y0) * esc, caja: r.caja, cubre: r.cubre, liso: r.liso, hd: img.hd };
   }
 
   function suavizar(a, w, h) {
@@ -210,7 +210,11 @@ function crearMotor() {
     const cx = lim(X, 0, v.w), cy = lim(Y, 0, v.h);
     return (bilineal(v.sd, v.w, v.h, X, Y, 1) + Math.hypot(X - cx, Y - cy)) * v.esc;
   }
-  const colorVista = (v, x, y, sal) => bilineal(v.color, v.w, v.h, x / v.esc + v.x0, y / v.esc + v.y0, 3, sal);
+  const colorVista = (v, x, y, sal) => {
+    const X = x / v.esc + v.x0, Y = y / v.esc + v.y0;
+    // lejos del borde, la foto a toda resolución
+    return v.hd && X > 0 && Y > 0 && X < v.w && Y < v.h && bilineal(v.sd, v.w, v.h, X, Y, 1) < -4 ? bilineal(v.hd.px, v.hd.w, v.hd.h, X * v.hd.w / v.w, Y * v.hd.h / v.h, 4, sal) : bilineal(v.color, v.w, v.h, X, Y, 3, sal);
+  };
 
   /* ───── 2. Formas: distancia con signo de cada parte ───── */
 
@@ -223,6 +227,18 @@ function crearMotor() {
       if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) dentro = !dentro;
     }
     return (dentro ? -1 : 1) * Math.sqrt(d);
+  }
+
+  /** Lo mismo, recordando lo ya medido en una rejilla de 2 unidades: se pregunta millones de veces. */
+  function contornoRapido(pts) {
+    const P = 2, M = 60, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs) - M, y0 = Math.min(...ys) - M, w = Math.ceil((Math.max(...xs) + M - x0) / P) + 2, h = Math.ceil((Math.max(...ys) + M - y0) / P) + 2;
+    if (!(w * h < 4e6)) return (x, y) => distPoligono(pts, x, y);
+    const g = new Float32Array(w * h).fill(NaN), en = (i, j) => { const q = j * w + i; let v = g[q]; if (v !== v) v = g[q] = distPoligono(pts, x0 + i * P, y0 + j * P); return v; };
+    return (x, y) => {
+      // más allá de la rejilla basta con saber que está lejos
+      const X = lim((x - x0) / P, 0, w - 1.001), Y = lim((y - y0) / P, 0, h - 1.001), i = X | 0, j = Y | 0, u = X - i, v = Y - j;
+      return Math.hypot(x - x0 - X * P, y - y0 - Y * P) + (en(i, j) * (1 - u) + en(i + 1, j) * u) * (1 - v) + (en(i, j + 1) * (1 - u) + en(i + 1, j + 1) * u) * v;
+    };
   }
 
   function girador(rot) {
@@ -339,10 +355,10 @@ function crearMotor() {
         if (perfil.length < 2) return null;
         const c = v3(p.c, 0), aplasta = lim(num(p.aplasta, 1), .1, 3);
         const y0 = perfil[0][0], y1 = perfil[perfil.length - 1][0], R = Math.max(...perfil.map(k => k[1]), 4);
-        const poli = [[-1, y0], ...perfil.map(k => [k[1], k[0]]), [-1, y1]], ym = (y0 + y1) / 2;
-        if (girador(p.rot)) return centrada([c[0], ym, c[2]], [R, (y1 - y0) / 2, R * aplasta], (x, y, z) => distPoligono(poli, Math.hypot(x, z / aplasta), y + ym));
+        const poli = [[-1, y0], ...perfil.map(k => [k[1], k[0]]), [-1, y1]], ym = (y0 + y1) / 2, medida = contornoRapido(poli);
+        if (girador(p.rot)) return centrada([c[0], ym, c[2]], [R, (y1 - y0) / 2, R * aplasta], (x, y, z) => medida(Math.hypot(x, z / aplasta), y + ym));
         return {
-          d: (x, y, z) => distPoligono(poli, Math.hypot(x - c[0], (z - c[2]) / aplasta), y),
+          d: (x, y, z) => medida(Math.hypot(x - c[0], (z - c[2]) / aplasta), y),
           caja: [c[0] - R, y0, c[2] - R * aplasta, c[0] + R, y1, c[2] + R * aplasta]
         };
       }
@@ -351,10 +367,11 @@ function crearMotor() {
         if (pts.length < 3) return null;
         const z0 = num(p.z, 0), g = Math.max(5, num(p.grosor, 40) / 2), ab = lim(num(p.abombado, .5), 0, 1), inc = num(p.inclina, 0) / 100;
         const xs = pts.map(k => k[0]), ys = pts.map(k => k[1]), ym = (Math.min(...ys) + Math.max(...ys)) / 2, al = Math.abs(inc) * (Math.max(...ys) - ym);
+        const medida = contornoRapido(pts);
         let cx = NaN, cy = NaN, cd = 0;
         return {
           d: (x, y, z) => {
-            if (x !== cx || y !== cy) { cd = distPoligono(pts, x, y); cx = x; cy = y; }
+            if (x !== cx || y !== cy) { cd = medida(x, y); cx = x; cy = y; }
             const t = lim(-cd / g, 0, 1), gz = g * (1 - ab + ab * Math.sqrt(t * (2 - t)));
             const a = cd, b = Math.abs(z - z0 - (y - ym) * inc) - gz;
             return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b);
@@ -377,7 +394,7 @@ function crearMotor() {
       if (!p || typeof p !== "object") continue;
       const una = forma(p);
       if (!una || !una.caja.every(Number.isFinite)) continue;
-      const base = { nombre: String(p.nombre || p.tipo).slice(0, 40), de: sal.length, unico: p.unico === true, fusion: lim(num(p.fusion, 12), 0, 80), resta: p.resta === true, color: leerColor(p.color), detras: p.detras === "igual" ? "igual" : leerColor(p.detras) };
+      const base = { nombre: String(p.nombre || p.tipo).slice(0, 40), material: p.material, movil: typeof p.movil === "string" ? p.movil.trim().slice(0, 40) : "", de: sal.length, unico: p.unico === true, fusion: lim(num(p.fusion, 12), 0, 80), resta: p.resta === true, color: leerColor(p.color), detras: p.detras === "igual" ? "igual" : leerColor(p.detras) };
       // copias: en fila (repite: {n, paso}) o alrededor de un eje paralelo a z (radial: {n, c:[x, y]}) y luego los espejos
       let L = [{ ...una, caja: una.caja }];
       const nr = p.repite ? lim(num(p.repite.n, 1) | 0, 1, 24) : 1, na = p.radial ? lim(num(p.radial.n, 1) | 0, 1, 24) : 1;
@@ -710,18 +727,16 @@ function crearMotor() {
 
   function texturizar(m, vista, partes, L, cfg) {
     const { pos, tri, due } = m, nor = normales(pos, tri), nv = pos.length / 3, nt = tri.length / 3;
-    const { ancho, S, PAL, altoT, zonas, min, max, cen, radio, PAD, proy, quien, b0, b1, tapado } = rasterCaras(pos, nor, tri, L, 32);
+    const { ancho, S, zonas, min, max, cen, radio, PAD, proy, quien, b0, b1, tapado } = rasterCaras(pos, nor, tri, L, 0);
     // color de trasera y lateral de cada vértice, según la parte a la que pertenece
     const H = vista.H, W = vista.W, medio = medioColor(vista), cand = cfg.cand;
     const paleta = [null, ...partes].map(p => ({ liso: (p && p.color) || medio, tras: p && Array.isArray(p.detras) ? p.detras : null }));
     const ids = [], pesos = [];
-    const tex = new Uint8ClampedArray(ancho * altoT * 4), im = [0, 0, 0], otro = [0, 0, 0];
+    const im = [0, 0, 0], otro = [0, 0, 0];
     const tolZ = cfg.celda * 2.5, suave = (a, b, x) => { x = lim((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
     const [f0x, f0y, fT] = zonas[0], fe = (fT / 2 - PAD) / radio;
-    for (let y = 0; y < L + S; y++) for (let x = 0; x < ancho; x++) {
-      const q = y * ancho + x, t = quien[q];
-      if (t < 0) continue;
-      const w0 = b0[q], w1 = b1[q], w2 = 1 - w0 - w1, A = tri[t * 3], B = tri[t * 3 + 1], C = tri[t * 3 + 2];
+    const pinta = (t, w0, w1, tex, o) => {
+      const w2 = 1 - w0 - w1, A = tri[t * 3], B = tri[t * 3 + 1], C = tri[t * 3 + 2];
       const mez = (a, n, i) => a[A * n + i] * w0 + a[B * n + i] * w1 + a[C * n + i] * w2;
       const X = mez(pos, 3, 0), Y = mez(pos, 3, 1), Z = mez(pos, 3, 2), nzv = mez(nor, 3, 2), nxv = mez(nor, 3, 0);
       const xi = X + W / 2, yi = H - Y;
@@ -746,46 +761,48 @@ function crearMotor() {
         otro[c] = 0;
         for (let j = 0; j < ids.length; j++) { const e = paleta[ids[j]]; otro[c] += pesos[j] * (oculto ? e.liso[c] : e.tras ? e.tras[c] : im[c]); }
       }
-      for (let c = 0; c < 3; c++) tex[q * 4 + c] = im[c] * aFrente + otro[c] * (1 - aFrente);
-      tex[q * 4 + 3] = 255;
-    }
-    sangrar(tex, ancho, L + S, PAD);
-    // paleta: un cuadrito por parte
-    const nPal = partes.length + 1, cel = Math.max(4, Math.floor(ancho / nPal));
-    const cuadro = id => [Math.min(ancho - 3, (id % Math.floor(ancho / cel)) * cel + cel / 2), L + S + PAL / 2];
-    for (let id = 0; id < nPal; id++) {
-      const c = (id && partes[id - 1].color) || medio, x0 = Math.floor(cuadro(id)[0] - cel / 2);
-      for (let y = L + S; y < altoT; y++) for (let x = Math.max(0, x0); x < Math.min(ancho, x0 + cel); x++) { const q = (y * ancho + x) * 4; tex[q] = c[0]; tex[q + 1] = c[1]; tex[q + 2] = c[2]; tex[q + 3] = 255; }
-    }
-    for (let i = 3; i < tex.length; i += 4) { if (!tex[i]) { tex[i - 3] = medio[0]; tex[i - 2] = medio[1]; tex[i - 1] = medio[2]; } tex[i] = 255; }
+      for (let c = 0; c < 3; c++) tex[o + c] = im[c] * aFrente + otro[c] * (1 - aFrente);
+      tex[o + 3] = 255;
+    };
+    return atlas({ pos, nor, tri }, { ancho, zonas, proy, quien, b0, b1, tapado, PAD }, L, cfg.celda, medio, pinta);
+  }
 
-    // a cada triángulo, la cara que mejor lo ve; los vértices se duplican en las costuras
-    const nuevo = new Map(), oP = [], oN = [], oU = [], oI = new Uint32Array(tri.length);
-    for (let t = 0; t < nt; t++) {
-      const v = [tri[t * 3], tri[t * 3 + 1], tri[t * 3 + 2]];
-      let mejor = -1, nota = .12;
-      const g = [0, 1, 2].map(e => (nor[v[0] * 3 + e] + nor[v[1] * 3 + e] + nor[v[2] * 3 + e]) / 3);
+  /** Atlas: seis caras, y los triángulos que ninguna ve bien, cada uno en su media celda. pinta(triángulo, w0, w1, textura, sitio) da el color. */
+  function atlas({ pos, nor, tri }, { ancho, proy, quien, b0, b1, tapado, PAD }, L, h, medio, pinta) {
+    const nt = tri.length / 3, S = L / 2, cara = new Int8Array(nt).fill(-1);
+    let sueltos = 0;
+    for (let T = 0; T < nt; T++) {
+      const v = [tri[T * 3], tri[T * 3 + 1], tri[T * 3 + 2]], g = [0, 1, 2].map(e => (nor[v[0] * 3 + e] + nor[v[1] * 3 + e] + nor[v[2] * 3 + e]) / 3); let nota = .3;
       for (let k = 0; k < 6; k++) {
-        const s = pe(CARAS[k].n, g, 0);
-        if (s <= .12 || s + CARAS[k].extra <= nota) continue;
-        const P = proy[k], x = (P[v[0] * 3] + P[v[1] * 3] + P[v[2] * 3]) / 3, y = (P[v[0] * 3 + 1] + P[v[1] * 3 + 1] + P[v[2] * 3 + 1]) / 3, z = (P[v[0] * 3 + 2] + P[v[1] * 3 + 2] + P[v[2] * 3 + 2]) / 3;
-        if (tapado(k, x, y, z, tolZ)) continue;
-        mejor = k; nota = s + CARAS[k].extra;
+        const s = pe(CARAS[k].n, g, 0); if (s <= .3 || s + CARAS[k].extra * .5 <= nota) continue;
+        const P = proy[k], me = e => (P[v[0] * 3 + e] + P[v[1] * 3 + e] + P[v[2] * 3 + e]) / 3;
+        if (tapado(k, me(0), me(1), me(2), h * .8) || v.some(i => tapado(k, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], h * 1.5))) continue;
+        cara[T] = k; nota = s + CARAS[k].extra * .5;
       }
-      const pal = mejor < 0 ? cuadro(due[v[0]]) : null;
-      for (let e = 0; e < 3; e++) {
-        const i = v[e], clave = i * 512 + (mejor < 0 ? 8 + due[v[0]] : mejor);
-        let j = nuevo.get(clave);
-        if (j === undefined) {
-          j = oP.length / 3; nuevo.set(clave, j);
-          oP.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); oN.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]);
-          const [x, y] = pal || [proy[mejor][i * 3], proy[mejor][i * 3 + 1]];
-          oU.push(x / ancho, y / altoT);
+      if (cara[T] < 0) sueltos++;
+    }
+    const CEL = 10, cols = Math.floor(ancho / CEL), y0 = L + S, alto = y0 + Math.ceil(sueltos / 2 / cols) * CEL + 2, tex = new Uint8ClampedArray(ancho * alto * 4);
+    for (let q = 0; q < ancho * y0; q++) if (quien[q] >= 0) pinta(quien[q], b0[q], b1[q], tex, q * 4);
+    sangrar(tex, ancho, y0, PAD);
+    const nuevo = new Map(), oP = [], oN = [], oU = [], oI = new Uint32Array(tri.length);
+    const mete = (i, x, y) => { oP.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); oN.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); oU.push(x / ancho, y / alto); return oP.length / 3 - 1; };
+    for (let T = 0, n = 0; T < nt; T++) {
+      if (cara[T] < 0) {
+        const c = n >> 1, dos = n & 1, X = (c % cols) * CEL, Y = y0 + Math.floor(c / cols) * CEL, E = dos ? [[9, 9], [3, 9], [9, 3]] : [[1, 1], [7, 1], [1, 7]]; n++;
+        for (let y = 0; y < CEL; y++) for (let x = 0; x < CEL; x++) {
+          if ((x + y >= CEL - 1) !== !!dos) continue;
+          let u = dos ? (9 - x - .5) / 6 : (x - .5) / 6, w = dos ? (9 - y - .5) / 6 : (y - .5) / 6; u = Math.max(0, u); w = Math.max(0, w); if (u + w > 1) { const s = u + w; u /= s; w /= s; }
+          pinta(T, 1 - u - w, u, tex, ((Y + y) * ancho + X + x) * 4);
         }
-        oI[t * 3 + e] = j;
+        for (let e = 0; e < 3; e++) oI[T * 3 + e] = mete(tri[T * 3 + e], X + E[e][0], Y + E[e][1]);
+      } else for (let e = 0; e < 3; e++) {
+        const i = tri[T * 3 + e], k = cara[T], clave = i * 8 + k; let j = nuevo.get(clave);
+        if (j === undefined) nuevo.set(clave, j = mete(i, proy[k][i * 3], proy[k][i * 3 + 1]));
+        oI[T * 3 + e] = j;
       }
     }
-    return { pos: Float32Array.from(oP), nor: Float32Array.from(oN), uv: Float32Array.from(oU), idx: oI, tex, tw: ancho, th: altoT };
+    for (let i = 3; i < tex.length; i += 4) { if (!tex[i]) for (let c = 0; c < 3; c++) tex[i - 3 + c] = medio[c]; tex[i] = 255; }
+    return { pos: Float32Array.from(oP), nor: Float32Array.from(oN), uv: Float32Array.from(oU), idx: oI, tex, tw: ancho, th: alto };
   }
 
   function medioColor(v) {
@@ -803,6 +820,122 @@ function crearMotor() {
     }
     for (const n of m.values()) if (n !== 1001) return false;
     return true;
+  }
+
+  /* ───── Malla ligera y mapas para juegos ───── */
+
+  /** Reduce triángulos (error cuadrático) sin abrir la malla ni mezclar piezas de distinto material. */
+  function simplificar(m, objetivo) {
+    const nv = m.pos.length / 3, nt = m.tri.length / 3; if (!(objetivo > 0) || nt <= objetivo) return m;
+    const P = Float64Array.from(m.pos), T = Int32Array.from(m.tri), vivo = new Uint8Array(nt).fill(1), Q = new Float64Array(nv * 10), ver = new Int32Array(nv), de = Array.from({ length: nv }, () => []);
+    const suma = (v, a, b, c, d, w) => { const q = v * 10; Q[q] += a * a * w; Q[q + 1] += a * b * w; Q[q + 2] += a * c * w; Q[q + 3] += a * d * w; Q[q + 4] += b * b * w; Q[q + 5] += b * c * w; Q[q + 6] += b * d * w; Q[q + 7] += c * c * w; Q[q + 8] += c * d * w; Q[q + 9] += d * d * w; };
+    const N = [0, 0, 0], norma = (a, b, c) => {
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      N[0] = uy * vz - uz * vy; N[1] = uz * vx - ux * vz; N[2] = ux * vy - uy * vx; return Math.hypot(N[0], N[1], N[2]);
+    };
+    for (let t = 0; t < nt; t++) {
+      const v = [T[t * 3], T[t * 3 + 1], T[t * 3 + 2]], l = norma(v[0] * 3, v[1] * 3, v[2] * 3);
+      for (const i of v) de[i].push(t);
+      if (l < 1e-12) continue;
+      const a = N[0] / l, b = N[1] / l, c = N[2] / l, d = -(a * P[v[0] * 3] + b * P[v[0] * 3 + 1] + c * P[v[0] * 3 + 2]);
+      for (const i of v) suma(i, a, b, c, d, l);
+      // borde entre dos piezas: un plano perpendicular que lo sujeta en su sitio
+      for (let e = 0; e < 3; e++) { const i = v[e], j = v[(e + 1) % 3]; if (m.due[i] === m.due[j]) continue; const k = m.due[i] === m.due[v[(e + 2) % 3]] ? j : i; Q[k * 10 + 0] += l * .02; Q[k * 10 + 4] += l * .02; Q[k * 10 + 7] += l * .02; Q[k * 10 + 3] -= l * .02 * P[k * 3]; Q[k * 10 + 6] -= l * .02 * P[k * 3 + 1]; Q[k * 10 + 8] -= l * .02 * P[k * 3 + 2]; Q[k * 10 + 9] += l * .02 * (P[k * 3] ** 2 + P[k * 3 + 1] ** 2 + P[k * 3 + 2] ** 2); }
+    }
+    // montículo de aristas
+    let H = [];
+    const sube = i => { const x = H[i]; while (i) { const p = (i - 1) >> 1; if (H[p][0] <= x[0]) break; H[i] = H[p]; i = p; } H[i] = x; };
+    const baja = i => { const x = H[i], n = H.length; for (;;) { let c = i * 2 + 1; if (c >= n) break; if (c + 1 < n && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= x[0]) break; H[i] = H[c]; i = c; } H[i] = x; };
+    const q = new Float64Array(10), sitio = [0, 0, 0];
+    const err = (x, y, z) => q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9];
+    const optimo = (a, b) => {
+      for (let i = 0; i < 10; i++) q[i] = Q[a * 10 + i] + Q[b * 10 + i];
+      const A = a * 3, B = b * 3, mx = (P[A] + P[B]) / 2, my = (P[A + 1] + P[B + 1]) / 2, mz = (P[A + 2] + P[B + 2]) / 2, L = Math.hypot(P[A] - P[B], P[A + 1] - P[B + 1], P[A + 2] - P[B + 2]);
+      const c0 = q[4] * q[7] - q[5] * q[5], c1 = q[2] * q[5] - q[1] * q[7], c2 = q[1] * q[5] - q[2] * q[4], D = q[0] * c0 + q[1] * c1 + q[2] * c2, S = q[0] + q[4] + q[7];
+      if (Math.abs(D) > 1e-4 * S * S * S) {
+        const x = -(c0 * q[3] + c1 * q[6] + c2 * q[8]) / D, y = -(c1 * q[3] + (q[0] * q[7] - q[2] * q[2]) * q[6] + (q[1] * q[2] - q[0] * q[5]) * q[8]) / D, z = -(c2 * q[3] + (q[1] * q[2] - q[0] * q[5]) * q[6] + (q[0] * q[4] - q[1] * q[1]) * q[8]) / D;
+        if (Math.hypot(x - mx, y - my, z - mz) < L * 1.5) { sitio[0] = x; sitio[1] = y; sitio[2] = z; return Math.max(0, err(x, y, z)) + L * L * 1e-3; }
+      }
+      let mejor = INF;
+      for (const [x, y, z] of [[mx, my, mz], [P[A], P[A + 1], P[A + 2]], [P[B], P[B + 1], P[B + 2]]]) { const e = err(x, y, z); if (e < mejor) { mejor = e; sitio[0] = x; sitio[1] = y; sitio[2] = z; } }
+      return Math.max(0, mejor) + L * L * 1e-3;
+    };
+    const mete = (a, b) => { H.push([optimo(a, b), a, b, ver[a], ver[b]]); sube(H.length - 1); };
+    for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const a = T[t * 3 + e], b = T[t * 3 + (e + 1) % 3]; if (a < b) mete(a, b); }
+    const vecinosDe = v => { const s = new Set(); for (const t of de[v]) if (vivo[t]) for (let e = 0; e < 3; e++) if (T[t * 3 + e] !== v) s.add(T[t * 3 + e]); return s; };
+    let quedan = nt;
+    while (quedan > objetivo && H.length) {
+      const [, a, b, va, vb] = H[0], fin = H.pop(); if (H.length) { H[0] = fin; baja(0); }
+      if (ver[a] !== va || ver[b] !== vb) continue;
+      const na = vecinosDe(a), nb = vecinosDe(b); let comunes = 0; for (const x of na) if (nb.has(x)) comunes++;
+      if (comunes !== 2 || na.size + nb.size > 40) continue;      // así la malla sigue cerrada
+      optimo(a, b); const [x, y, z] = sitio, viejoA = [P[a * 3], P[a * 3 + 1], P[a * 3 + 2]], viejoB = [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]];
+      // ningún triángulo puede darse la vuelta
+      let mal = false; const antes = [], T2 = [];
+      for (const v of [a, b]) for (const t of de[v]) { if (!vivo[t]) continue; const k = [T[t * 3], T[t * 3 + 1], T[t * 3 + 2]]; if (k.includes(a) && k.includes(b)) continue; const l = norma(k[0] * 3, k[1] * 3, k[2] * 3); antes.push([N[0] / (l || 1), N[1] / (l || 1), N[2] / (l || 1), l]); T2.push(k); }
+      for (const v of [a, b]) { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; }
+      for (let i = 0; i < T2.length && !mal; i++) { const k = T2[i], l = norma(k[0] * 3, k[1] * 3, k[2] * 3), o = antes[i]; if (l < 1e-9 || (o[3] > 1e-9 && (N[0] * o[0] + N[1] * o[1] + N[2] * o[2]) / l < .25)) mal = true; }
+      if (mal) { for (let e = 0; e < 3; e++) { P[a * 3 + e] = viejoA[e]; P[b * 3 + e] = viejoB[e]; } continue; }
+      for (const t of de[b]) { if (!vivo[t]) continue; if (T[t * 3] === a || T[t * 3 + 1] === a || T[t * 3 + 2] === a) { vivo[t] = 0; quedan--; continue; } for (let e = 0; e < 3; e++) if (T[t * 3 + e] === b) T[t * 3 + e] = a; de[a].push(t); }
+      de[a] = de[a].filter(t => vivo[t]); de[b] = [];
+      for (let i = 0; i < 10; i++) Q[a * 10 + i] += Q[b * 10 + i];
+      ver[a]++; ver[b]++;
+      for (const n of vecinosDe(a)) mete(a, n);
+    }
+    const nuevo = new Int32Array(nv).fill(-1), pos = [], due = [], tri = [];
+    for (let t = 0; t < nt; t++) if (vivo[t]) for (let e = 0; e < 3; e++) { const v = T[t * 3 + e]; if (nuevo[v] < 0) { nuevo[v] = due.length; due.push(m.due[v]); pos.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); } tri.push(nuevo[v]); }
+    return { pos: Float32Array.from(pos), due: Uint8Array.from(due), tri: Uint32Array.from(tri) };
+  }
+
+  // material → [metal, rugosidad]
+  const MATERIALES = { pintura: [0, .28], metal: [1, .32], cromo: [1, .12], goma: [0, .9], plastico: [0, .5], cristal: [0, .06], cuero: [0, .6], tela: [0, .95], madera: [0, .7], piedra: [0, .92], piel: [0, .6], ceramica: [0, .2], pelo: [0, .8] };
+  const materialDe = p => MATERIALES[String(p && p.material || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase()] || [0, .65];
+
+  /** Pasa a texturas lo que la malla ligera ya no tiene (relieve) y el material de cada pieza. */
+  function hornear(s, alta, partes, h) {
+    const { tw, th } = s, nn = normales(alta.pos, alta.tri), min = [INF, INF, INF], max = [-INF, -INF, -INF];
+    for (let i = 0; i < alta.pos.length; i++) { min[i % 3] = Math.min(min[i % 3], alta.pos[i]); max[i % 3] = Math.max(max[i % 3], alta.pos[i]); }
+    const g = [0, 1, 2].map(e => Math.ceil((max[e] - min[e]) / h) + 3), donde = new Int32Array(g[0] * g[1] * g[2]).fill(-1), nx = [], quien = [];
+    for (let i = 0; i < alta.pos.length; i += 3) {
+      const c = [0, 1, 2].map(e => Math.floor((alta.pos[i + e] - min[e]) / h) + 1), q = (c[2] * g[1] + c[1]) * g[0] + c[0]; let k = donde[q];
+      if (k < 0) { k = donde[q] = quien.length; quien.push(alta.due[i / 3]); nx.push(0, 0, 0); }
+      nx[k * 3] += nn[i]; nx[k * 3 + 1] += nn[i + 1]; nx[k * 3 + 2] += nn[i + 2];
+    }
+    const nrm = new Uint8ClampedArray(tw * th * 4), mr = new Uint8ClampedArray(tw * th * 4), n = s.pos.length / 3, tan = new Float32Array(n * 4), bit = new Float32Array(n * 3), mat = [[0, .65], ...partes.map(materialDe)];
+    const cu = i => [s.uv[i * 2] * tw, s.uv[i * 2 + 1] * th], pp = (i, e) => s.pos[i * 3 + e];
+    for (let t = 0; t < s.idx.length; t += 3) {
+      const [a, b, c] = [s.idx[t], s.idx[t + 1], s.idx[t + 2]], A = cu(a), B = cu(b), C = cu(c), x1 = B[0] - A[0], y1 = B[1] - A[1], x2 = C[0] - A[0], y2 = C[1] - A[1], D = x1 * y2 - x2 * y1; if (Math.abs(D) < 1e-6) continue;
+      for (let e = 0; e < 3; e++) { const u = pp(b, e) - pp(a, e), v = pp(c, e) - pp(a, e), T = (u * y2 - v * y1) / D, W = -(v * x1 - u * x2) / D; for (const i of [a, b, c]) { tan[i * 4 + e] += T; bit[i * 3 + e] += W; } }
+    }
+    for (let i = 0; i < n; i++) {
+      const N = [s.nor[i * 3], s.nor[i * 3 + 1], s.nor[i * 3 + 2]]; let T = [tan[i * 4], tan[i * 4 + 1], tan[i * 4 + 2]]; const d = N[0] * T[0] + N[1] * T[1] + N[2] * T[2]; T = T.map((x, e) => x - N[e] * d);
+      let l = Math.hypot(...T); if (l < 1e-6) { T = Math.abs(N[0]) < .8 ? [1 - N[0] * N[0], -N[0] * N[1], -N[0] * N[2]] : [-N[1] * N[0], 1 - N[1] * N[1], -N[1] * N[2]]; l = Math.hypot(...T) || 1; }
+      T = T.map(x => x / l); const X = [N[1] * T[2] - N[2] * T[1], N[2] * T[0] - N[0] * T[2], N[0] * T[1] - N[1] * T[0]];
+      tan.set(T, i * 4); tan[i * 4 + 3] = X[0] * bit[i * 3] + X[1] * bit[i * 3 + 1] + X[2] * bit[i * 3 + 2] < 0 ? -1 : 1;
+    }
+    for (let t = 0; t < s.idx.length; t += 3) {
+      const v = [s.idx[t], s.idx[t + 1], s.idx[t + 2]], [A, B, C] = v.map(cu), D = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (Math.abs(D) < 1e-6) continue;
+      const suelto = Math.abs(D) < 40.01 && Math.abs(Math.abs(D) - 36) < .01, E = suelto ? .34 : .02;      // las celdas sueltas llevan su propio margen
+      for (let y = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1])) - 1); y <= Math.min(th - 1, Math.ceil(Math.max(A[1], B[1], C[1]))); y++) for (let x = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0])) - 1); x <= Math.min(tw - 1, Math.ceil(Math.max(A[0], B[0], C[0]))); x++) {
+        const X = x + .5 - A[0], Y = y + .5 - A[1]; let w1 = (X * (C[1] - A[1]) - (C[0] - A[0]) * Y) / D, w2 = ((B[0] - A[0]) * Y - X * (B[1] - A[1])) / D, w0 = 1 - w1 - w2; if (w0 < -E || w1 < -E || w2 < -E) continue;
+        const o = (y * tw + x) * 4; if (suelto && nrm[o + 3] && Math.min(w0, w1, w2) < 0) continue;
+        const me = (a, k, e) => a[v[0] * k + e] * w0 + a[v[1] * k + e] * w1 + a[v[2] * k + e] * w2, N = [me(s.nor, 3, 0), me(s.nor, 3, 1), me(s.nor, 3, 2)], l = Math.hypot(...N) || 1; N[0] /= l; N[1] /= l; N[2] /= l;
+        // media de las normales finas de alrededor
+        const f = [0, 1, 2].map(e => (me(s.pos, 3, e) - min[e]) / h + .5), k = f.map(Math.floor), u = f.map((q, e) => q - k[e]); let sx = 0, sy = 0, sz = 0, mw = 0, id = 0;
+        for (let q = 0; q < 8; q++) {
+          const i = k[0] + (q & 1), j = k[1] + (q >> 1 & 1), z = k[2] + (q >> 2); if (i < 0 || j < 0 || z < 0 || i >= g[0] || j >= g[1] || z >= g[2]) continue;
+          const c = donde[(z * g[1] + j) * g[0] + i]; if (c < 0) continue; const p = (q & 1 ? u[0] : 1 - u[0]) * (q & 2 ? u[1] : 1 - u[1]) * (q & 4 ? u[2] : 1 - u[2]);
+          const cx = nx[c * 3], cy = nx[c * 3 + 1], cz = nx[c * 3 + 2]; if (cx * N[0] + cy * N[1] + cz * N[2] <= 0) continue; sx += cx * p; sy += cy * p; sz += cz * p; if (p > mw) { mw = p; id = quien[c]; }
+        }
+        let L = Math.hypot(sx, sy, sz); if (L < 1e-6) { sx = N[0]; sy = N[1]; sz = N[2]; L = 1; }
+        const T = [me(tan, 4, 0), me(tan, 4, 1), me(tan, 4, 2)], w = tan[v[0] * 4 + 3], Bx = (N[1] * T[2] - N[2] * T[1]) * w, By = (N[2] * T[0] - N[0] * T[2]) * w, Bz = (N[0] * T[1] - N[1] * T[0]) * w, tl = Math.hypot(...T) || 1;
+        nrm[o] = 127.5 + 127.5 * (sx * T[0] + sy * T[1] + sz * T[2]) / L / tl; nrm[o + 1] = 127.5 + 127.5 * (sx * Bx + sy * By + sz * Bz) / L / tl; nrm[o + 2] = 127.5 + 127.5 * Math.max(.1, (sx * N[0] + sy * N[1] + sz * N[2]) / L); nrm[o + 3] = 255;
+        const M = mat[id] || mat[0]; mr[o] = 255; mr[o + 1] = M[1] * 255; mr[o + 2] = M[0] * 255; mr[o + 3] = 255;
+      }
+    }
+    sangrar(nrm, tw, th, 4); sangrar(mr, tw, th, 4);
+    for (let i = 0; i < nrm.length; i += 4) { if (!nrm[i + 3]) { nrm[i] = nrm[i + 1] = 128; nrm[i + 2] = nrm[i + 3] = 255; } if (!mr[i + 3]) { mr[i] = mr[i + 3] = 255; mr[i + 1] = 166; mr[i + 2] = 0; } }
+    return Object.assign(s, { nrm, mr, tan });
   }
 
   /* ───── 6. Varias fotos desde cualquier sitio: el objeto en sus propios ejes y una cámara por foto ───── */
@@ -893,7 +1026,7 @@ function crearMotor() {
     return { cam, P, D, nombres };
   }
 
-  function volumenEspacio(partes, vistas, sit, eje, plano0, N) {
+  function volumenEspacio(partes, vistas, sit, eje, plano0, N, grupos = [""], cada = null) {
     const caja = [INF, INF, INF, -INF, -INF, -INF];
     for (const p of partes) if (!p.resta) for (let e = 0; e < 3; e++) { caja[e] = Math.min(caja[e], p.caja[e]); caja[e + 3] = Math.max(caja[e + 3], p.caja[e + 3]); }
     if (!(caja[3] > caja[0])) throw new Error("El modelo ha salido vacío.");
@@ -931,8 +1064,11 @@ function crearMotor() {
       if (sd > S[q]) S[q] = sd;
     }
     const tmp = new Float32Array(capa * nz), tmp2 = new Float32Array(capa * nz);
-    const avisos = [];
+    const avisos = [], vol = { d, duenyo, nx, ny, nz, h, ox, oy, oz, mover, avisos };
+    for (const grupo of grupos) {
+    d.fill(1e3); duenyo.fill(0);
     partes.forEach((p, id) => {
+      if (cada && (grupos.includes(p.movil) ? p.movil : "") !== grupo) return;
       const k = Math.max(p.fusion, .01), m = k + 3 * h + extra, c = p.caja, n = [nx, ny, nz], o = [ox, oy, oz];
       const a = [0, 1, 2].map(e => lim(Math.floor((c[e] - m - o[e]) / h), 0, n[e])), b = [0, 1, 2].map(e => lim(Math.ceil((c[e + 3] + m - o[e]) / h) + 1, 0, n[e]));
       let dentro = 0, fuera = 0;
@@ -965,7 +1101,9 @@ function crearMotor() {
         d[q] = u * (1 - e) + v * e - k * e * (1 - e);
       }
     });
-    return { d, duenyo, nx, ny, nz, h, ox, oy, oz, mover, avisos };
+    if (cada) cada(vol, grupo);
+    }
+    return vol;
   }
 
   /** Qué parte se ve en cada píxel desde cada cámara, y a qué profundidad. */
@@ -1043,6 +1181,7 @@ function crearMotor() {
       }
       return suave(1.5, 5, dm / (peor + 100)) * (1 - suave(3500, 9000, peor));
     };
+    let fino = false;
     const mirar = (x, y, z, a, b, c, base, id) => {
       sal[0] = sal[1] = sal[2] = sal[3] = sal[4] = 0;
       for (const v of vistas) {
@@ -1051,13 +1190,14 @@ function crearMotor() {
         const D = v.cam.k > 1e-6 ? 1 / v.cam.k - t[2] : 1e6, l = Math.hypot(t[3], t[4], D), g = ((R[0] * a - R[1] * b + R[2] * c) * -t[3] + (R[3] * a - R[4] * b + R[5] * c) * -t[4] + (R[6] * a - R[7] * b + R[8] * c) * D) / l;
         if (g < .08 || t[0] < 0 || t[1] < 0 || t[0] >= v.zw || t[1] >= v.zh - 1) continue;
         if (v.z[(t[1] | 0) * v.zw + (t[0] | 0)] > t[2] + tol) continue;
-        const X = t[0] * v.L, Y = t[1] * v.L; if (bilineal(v.sd, v.w, v.h, X, Y, 1) / v.L > 9) continue;
+        const X = t[0] * v.L, Y = t[1] * v.L, borde = bilineal(v.sd, v.w, v.h, X, Y, 1); if (borde / v.L > 9) continue;
         bilineal(v.color, v.w, v.h, X, Y, 3, col);
         // fondo que se ve a través de un hueco: no es del objeto
         const alFondo = Math.hypot(col[0] - v.fondo[0], col[1] - v.fondo[1], col[2] - v.fondo[2]);
         if (alFondo < 110 && Math.hypot(base[0] - v.fondo[0], base[1] - v.fondo[1], base[2] - v.fondo[2]) > alFondo + 110) continue;
         const w = suave(.08, .45, g) * (id ? 1 - ajeno(v, id, base) : 1); if (w < .01) continue;
         const p = w * g * g * g * g;
+        if (fino && v.hd && borde < -4) bilineal(v.hd.px, v.hd.w, v.hd.h, X * v.hd.w / v.w, Y * v.hd.h / v.h, 4, col);      // lejos del borde, la foto a toda resolución
         sal[0] += col[0] * p; sal[1] += col[1] * p; sal[2] += col[2] * p; sal[3] += p; sal[4] = Math.max(sal[4], w);
       }
       if (sal[3]) { sal[0] /= sal[3]; sal[1] /= sal[3]; sal[2] /= sal[3]; }
@@ -1077,6 +1217,7 @@ function crearMotor() {
       }
       tono = base.map((b, i) => { const g = i && grupo.get(partes[i - 1].de); if (!g || g[3] < 25) return b; const f = Math.min(.75, g[3] / 200); return b.map((v, c) => v * (1 - f) + g[c] / g[3] * f); });
     }
+    fino = true;
     const ids = [], pesos = [], bc = [0, 0, 0], N3 = [0, 0, 0], P3 = [0, 0, 0];
     const pinta = (T, w0, w1, tex, o) => {
       const A = tri[T * 3], B = tri[T * 3 + 1], C = tri[T * 3 + 2], w2 = 1 - w0 - w1;
@@ -1104,43 +1245,9 @@ function crearMotor() {
       tex[o] = r * a + bc[0] * (1 - a); tex[o + 1] = g * a + bc[1] * (1 - a); tex[o + 2] = b * a + bc[2] * (1 - a); tex[o + 3] = 255;
     };
 
-    // Atlas: seis caras, y los triángulos que ninguna ve bien, cada uno en su media celda
     const arriba = new Float32Array(pos.length), nArr = new Float32Array(pos.length);
     for (let i = 0; i < pos.length; i += 3) { arriba[i] = pos[i]; arriba[i + 1] = -pos[i + 1]; arriba[i + 2] = pos[i + 2]; nArr[i] = nor[i]; nArr[i + 1] = -nor[i + 1]; nArr[i + 2] = nor[i + 2]; }
-    const A6 = rasterCaras(arriba, nArr, tri, L, 0), { ancho, zonas, proy, quien, b0, b1, tapado, PAD } = A6, S = L / 2, cara = new Int8Array(nt).fill(-1);
-    let sueltos = 0;
-    for (let T = 0; T < nt; T++) {
-      const v = [tri[T * 3], tri[T * 3 + 1], tri[T * 3 + 2]], g = [0, 1, 2].map(e => (nArr[v[0] * 3 + e] + nArr[v[1] * 3 + e] + nArr[v[2] * 3 + e]) / 3); let nota = .3;
-      for (let k = 0; k < 6; k++) {
-        const s = pe(CARAS[k].n, g, 0); if (s <= .3 || s + CARAS[k].extra * .5 <= nota) continue;
-        const P = proy[k], me = e => (P[v[0] * 3 + e] + P[v[1] * 3 + e] + P[v[2] * 3 + e]) / 3;
-        if (tapado(k, me(0), me(1), me(2), h * .8) || v.some(i => tapado(k, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], h * 1.5))) continue;
-        cara[T] = k; nota = s + CARAS[k].extra * .5;
-      }
-      if (cara[T] < 0) sueltos++;
-    }
-    const CEL = 10, cols = Math.floor(ancho / CEL), y0 = L + S, alto = y0 + Math.ceil(sueltos / 2 / cols) * CEL + 2, tex = new Uint8ClampedArray(ancho * alto * 4);
-    for (let q = 0; q < ancho * y0; q++) if (quien[q] >= 0) pinta(quien[q], b0[q], b1[q], tex, q * 4);
-    sangrar(tex, ancho, y0, PAD);
-    const nuevo = new Map(), oP = [], oN = [], oU = [], oI = new Uint32Array(tri.length);
-    const mete = (i, x, y) => { oP.push(arriba[i * 3], arriba[i * 3 + 1], arriba[i * 3 + 2]); oN.push(nArr[i * 3], nArr[i * 3 + 1], nArr[i * 3 + 2]); oU.push(x / ancho, y / alto); return oP.length / 3 - 1; };
-    for (let T = 0, n = 0; T < nt; T++) {
-      if (cara[T] < 0) {
-        const c = n >> 1, dos = n & 1, X = (c % cols) * CEL, Y = y0 + Math.floor(c / cols) * CEL, E = dos ? [[9, 9], [3, 9], [9, 3]] : [[1, 1], [7, 1], [1, 7]]; n++;
-        for (let y = 0; y < CEL; y++) for (let x = 0; x < CEL; x++) {
-          if ((x + y >= CEL - 1) !== !!dos) continue;
-          let u = dos ? (9 - x - .5) / 6 : (x - .5) / 6, w = dos ? (9 - y - .5) / 6 : (y - .5) / 6; u = Math.max(0, u); w = Math.max(0, w); if (u + w > 1) { const s = u + w; u /= s; w /= s; }
-          pinta(T, 1 - u - w, u, tex, ((Y + y) * ancho + X + x) * 4);
-        }
-        for (let e = 0; e < 3; e++) oI[T * 3 + e] = mete(tri[T * 3 + e], X + E[e][0], Y + E[e][1]);
-      } else for (let e = 0; e < 3; e++) {
-        const i = tri[T * 3 + e], k = cara[T], clave = i * 8 + k; let j = nuevo.get(clave);
-        if (j === undefined) nuevo.set(clave, j = mete(i, proy[k][i * 3], proy[k][i * 3 + 1]));
-        oI[T * 3 + e] = j;
-      }
-    }
-    for (let i = 3; i < tex.length; i += 4) { if (!tex[i]) for (let c = 0; c < 3; c++) tex[i - 3 + c] = medio[c]; tex[i] = 255; }
-    return { pos: Float32Array.from(oP), nor: Float32Array.from(oN), uv: Float32Array.from(oU), idx: oI, tex, tw: ancho, th: alto };
+    return atlas({ pos: arriba, nor: nArr, tri }, rasterCaras(arriba, nArr, tri, L, 0), L, h, medio, pinta);
   }
 
   /** Cuánto coincide lo construido con la silueta de cada foto (0 a 1). */
@@ -1170,23 +1277,46 @@ function crearMotor() {
         verDesde(vistas, mallar(volumenEspacio(partes, buenas, sit, eje, plano0, 90)));
         partes = alinear(partes, vistas, eje);
       }
-      const vol = volumenEspacio(partes, buenas, sit, eje, plano0, o.detalle);
-      soldarContactos(vol);
-      const m = limpiar(mallar(vol), .0012);
-      if (!m.tri.length) throw new Error("El volumen ha salido vacío.");
-      alisar(m, 2);
-      const p = m.pos; let vo = 0;
-      for (let t = 0; t < m.tri.length; t += 3) { const a = m.tri[t] * 3, b = m.tri[t + 1] * 3, c = m.tri[t + 2] * 3; vo += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]); }
-      // en los ejes del plano (y hacia abajo) las normales deben apuntar hacia fuera; al final se da la vuelta
-      if (vo < 0) for (let t = 0; t < m.tri.length; t += 3) { const a = m.tri[t]; m.tri[t] = m.tri[t + 1]; m.tri[t + 1] = a; }
-      const s = texturizarEspacio(m, partes, vistas, vol, eje, plano0, o.textura || 1024);
-      for (let t = 0; t < s.idx.length; t += 3) { const a = s.idx[t]; s.idx[t] = s.idx[t + 1]; s.idx[t + 1] = a; }
+      // las piezas móviles (ruedas, puertas…) se esculpen aparte para poder girarlas
+      const cuenta = new Map(); for (const p of partes) if (p.movil && !p.resta) cuenta.set(p.movil, (cuenta.get(p.movil) || 0) + 1);
+      const grupos = ["", ...[...cuenta.keys()].slice(0, 8)], trozos = [];
+      const vol = volumenEspacio(partes, buenas, sit, eje, plano0, o.detalle, grupos, (v, grupo) => {
+        soldarContactos(v);
+        const m = limpiar(mallar(v), .0012); if (!m.tri.length) return;
+        alisar(m, 2);
+        const p = m.pos; let vo = 0;
+        for (let t = 0; t < m.tri.length; t += 3) { const a = m.tri[t] * 3, b = m.tri[t + 1] * 3, c = m.tri[t + 2] * 3; vo += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]); }
+        // en los ejes del plano (y hacia abajo) las normales deben apuntar hacia fuera; al final se da la vuelta
+        if (vo < 0) for (let t = 0; t < m.tri.length; t += 3) { const a = m.tri[t]; m.tri[t] = m.tri[t + 1]; m.tri[t + 1] = a; }
+        trozos.push({ grupo, m });
+      });
+      if (!trozos.length) throw new Error("El volumen ha salido vacío.");
+      const junta = L => { let nv = 0; const pos = [], due = [], tri = [], rangos = []; for (const { grupo, m } of L) { rangos.push({ nombre: grupo, desde: tri.reduce((a, x) => a + x.length, 0), n: m.tri.length }); pos.push(m.pos); due.push(m.due); tri.push(m.tri.map(i => i + nv)); nv += m.pos.length / 3; } const une = (A, L) => { const r = new A(L.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of L) { r.set(x, o); o += x.length; } return r; }; return { pos: une(Float32Array, pos), due: une(Uint8Array, due), tri: une(Uint32Array, tri), rangos }; };
+      const alta = junta(trozos), arriba = m => ({ pos: m.pos.map((v, i) => i % 3 === 1 ? -v : v), due: m.due, tri: m.tri.map((_, i) => m.tri[i % 3 === 0 ? i + 1 : i % 3 === 1 ? i - 1 : i]) });
+      const total = alta.tri.length / 3, nivel = (quiero, L) => {
+        const m = quiero && quiero < total ? junta(trozos.map(({ grupo, m }) => ({ grupo, m: simplificar(m, Math.max(300, Math.round(quiero * m.tri.length / 3 / total))) }))) : alta;
+        const s = texturizarEspacio(m, partes, vistas, vol, eje, plano0, L);
+        for (let t = 0; t < s.idx.length; t += 3) { const a = s.idx[t]; s.idx[t] = s.idx[t + 1]; s.idx[t + 1] = a; }
+        hornear(s, arriba(alta), partes, vol.h);
+        return Object.assign(s, { grupos: m.rangos, cerrado: cerrada(m.tri) });
+      };
+      const m = alta, s = nivel(o.triangulos, o.textura || 1024), extra = (o.niveles || []).map(([t, L]) => nivel(t, L));
       const min = [INF, INF, INF], max = [-INF, -INF, -INF], g = num(o.grosor, 1);
-      for (let i = 0; i < s.pos.length; i++) { min[i % 3] = Math.min(min[i % 3], s.pos[i]); max[i % 3] = Math.max(max[i % 3], s.pos[i]); }
-      for (let i = 0; i < s.pos.length; i += 3) { s.pos[i] -= (min[0] + max[0]) / 2; s.pos[i + 1] -= min[1]; s.pos[i + 2] = (s.pos[i + 2] - (min[2] + max[2]) / 2) * g; }
+      for (let i = 0; i < alta.pos.length; i++) { const v = i % 3 === 1 ? -alta.pos[i] : alta.pos[i]; min[i % 3] = Math.min(min[i % 3], v); max[i % 3] = Math.max(max[i % 3], v); }
+      const mete = p => { for (let i = 0; i < p.length; i += 3) { p[i] -= (min[0] + max[0]) / 2; p[i + 1] -= min[1]; p[i + 2] = (p[i + 2] - (min[2] + max[2]) / 2) * g; } return p; };
+      for (const x of [s, ...extra]) {
+        mete(x.pos);
+        for (const k of x.grupos) {      // eje de giro: el que diga la IA o el centro de la pieza
+          const mv = plano.moviles && plano.moviles[k.nombre] || {}, q = mv.pivote, a = [INF, INF, INF], b = [-INF, -INF, -INF];
+          for (let i = k.desde; i < k.desde + k.n; i++) for (let e = 0; e < 3; e++) { const v = x.pos[x.idx[i] * 3 + e]; a[e] = Math.min(a[e], v); b[e] = Math.max(b[e], v); }
+          k.eje = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[mv.eje] || [0, 0, 1]; k.giro = lim(num(mv.giro, 360), 5, 360);
+          k.pivote = !k.nombre ? [0, 0, 0] : Array.isArray(q) && q.length === 3 && q.every(Number.isFinite) ? [...mete([q[0], -q[1], q[2]])] : a.map((v, e) => (v + b[e]) / 2);
+        }
+      }
+      s.entera = o.niveles ? { ...arriba(alta), cerrado: cerrada(alta.tri) } : null; if (s.entera) { mete(s.entera.pos); s.niveles = extra; }
       const origen = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2];      // del modelo final a los ejes del plano
       const camaras = vistas.map(v => ({ foto: v.foto, giro: Math.atan2(v.cam.R[6], v.cam.R[8]), alza: Math.asin(lim(v.cam.R[7], -1, 1)), error: v.cam.error, parecido: parecido(v) }));
-      return { ...s, cerrado: cerrada(m.tri), vertices: m.pos.length / 3, partes: partes.length, camaras, origen, errores, avisos: [...new Map(vol.avisos.map(a => [a.split(":")[0], a])).values()].slice(0, 25), corregidos: sit.nombres.map((n, i) => [n, Math.round(Math.hypot(...sit.D[i]))]).filter(k => k[1] > 25), cobertura: camaras.reduce((a, c) => a + c.parecido, 0) / camaras.length, tomas: vistas.map(v => v.foto), liso: vistas[0].liso, cubre: vistas[0].cubre };
+      return { ...s, triAlta: total, vertices: m.pos.length / 3, partes: partes.length, camaras, origen, errores, avisos: [...new Map(vol.avisos.map(a => [a.split(":")[0], a])).values()].slice(0, 25), corregidos: sit.nombres.map((n, i) => [n, Math.round(Math.hypot(...sit.D[i]))]).filter(k => k[1] > 25), cobertura: camaras.reduce((a, c) => a + c.parecido, 0) / camaras.length, tomas: vistas.map(v => v.foto), liso: vistas[0].liso, cubre: vistas[0].cubre };
     } finally { MINIMO = 4; }
   }
 
@@ -1206,27 +1336,33 @@ function crearMotor() {
     const m = limpiar(mallar(vol));
     if (!m.tri.length) throw new Error("El volumen ha salido vacío. Prueba con otro recorte.");
     alisar(m, 3);
+    const fina = o.triangulos && o.triangulos < m.tri.length / 3 ? { pos: m.pos.slice(), tri: m.tri.slice(), due: m.due.slice() } : null, cuantos = m.tri.length / 3;
+    if (fina) Object.assign(m, simplificar(m, o.triangulos));
     const cand = vecinos(m, partes.length);
     const p = m.pos, gz = num(o.grosor, 1);
     for (let i = 0; i < p.length; i += 3) { p[i] -= vista.W / 2; p[i + 1] = vista.H - p[i + 1]; p[i + 2] = (p[i + 2] - vol.zm) * gz; }
     // al dar la vuelta a la y cambia el sentido de los triángulos: se comprueba con el volumen
+    if (fina) for (let i = 0; i < fina.pos.length; i += 3) { fina.pos[i] -= vista.W / 2; fina.pos[i + 1] = vista.H - fina.pos[i + 1]; fina.pos[i + 2] = (fina.pos[i + 2] - vol.zm) * gz; }
     let vo = 0;
     for (let t = 0; t < m.tri.length; t += 3) {
       const a = m.tri[t] * 3, b = m.tri[t + 1] * 3, c = m.tri[t + 2] * 3;
       vo += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]);
     }
-    if (vo < 0) for (let t = 0; t < m.tri.length; t += 3) { const a = m.tri[t]; m.tri[t] = m.tri[t + 1]; m.tri[t + 1] = a; }
+    if (vo < 0) for (const x of fina ? [m, fina] : [m]) for (let t = 0; t < x.tri.length; t += 3) { const a = x.tri[t]; x.tri[t] = x.tri[t + 1]; x.tri[t + 1] = a; }
     const s = texturizar(m, vista, partes, o.textura || 1024, { celda: vol.h, cand, gz, zm: vol.zm, mx: vol.mx, my: vol.my, nx: vol.nx, ny: vol.ny, ox: vol.ox, oy: vol.oy });
+    hornear(s, fina || m, partes, vol.h);
+    if (o.niveles) { s.niveles = o.niveles.map(([t, l]) => construir({ ...o, detalle: Math.min(o.detalle, 130), triangulos: t, textura: l, niveles: null })); s.entera = { pos: (fina || m).pos.slice(), tri: (fina || m).tri }; s.entera.cerrado = cerrada(s.entera.tri); }
+    const todos = s.entera ? [s.entera.pos] : [], giranJuntos = [s.pos, s.nor, s.tan, ...todos], salto = a => a === s.tan ? 4 : 3;
     // endereza si la imagen está vista de lado o desde arriba
     const inc = lim(num(plano && plano.inclinacion, 0), -85, 85) * Math.PI / 180, ci = Math.cos(inc), si = Math.sin(inc);
-    if (inc) for (const a of [s.pos, s.nor]) for (let i = 0; i < a.length; i += 3) { const y = a[i + 1], z = a[i + 2]; a[i + 1] = y * ci + z * si; a[i + 2] = -y * si + z * ci; }
+    if (inc) for (const a of giranJuntos) for (let i = 0; i < a.length; i += salto(a)) { const y = a[i + 1], z = a[i + 2]; a[i + 1] = y * ci + z * si; a[i + 2] = -y * si + z * ci; }
     const giro = lim(num(plano && plano.giro, 0), -80, 80) * Math.PI / 180, cg = Math.cos(-giro), sg = Math.sin(-giro);
-    if (giro) for (const a of [s.pos, s.nor]) for (let i = 0; i < a.length; i += 3) { const x = a[i], z = a[i + 2]; a[i] = x * cg + z * sg; a[i + 2] = -x * sg + z * cg; }
+    if (giro) for (const a of giranJuntos) for (let i = 0; i < a.length; i += salto(a)) { const x = a[i], z = a[i + 2]; a[i] = x * cg + z * sg; a[i + 2] = -x * sg + z * cg; }
     let xa = INF, xb = -INF; for (let i = 0; i < s.pos.length; i += 3) { xa = Math.min(xa, s.pos[i]); xb = Math.max(xb, s.pos[i]); }
-    for (let i = 0; i < s.pos.length; i += 3) s.pos[i] -= (xa + xb) / 2;
+    for (const a of [s.pos, ...todos]) for (let i = 0; i < a.length; i += 3) a[i] -= (xa + xb) / 2;
     let y0 = INF; for (let i = 1; i < s.pos.length; i += 3) y0 = Math.min(y0, s.pos[i]);
-    for (let i = 1; i < s.pos.length; i += 3) s.pos[i] -= y0;
-    return { ...s, cerrado: cerrada(m.tri), vertices: m.pos.length / 3, partes: partes.length, cobertura: vol.cobertura, liso: vista.liso, cubre: vista.cubre };
+    for (const a of [s.pos, ...todos]) for (let i = 1; i < a.length; i += 3) a[i] -= y0;
+    return { ...s, triAlta: cuantos, cerrado: cerrada(m.tri), vertices: m.pos.length / 3, partes: partes.length, cobertura: vol.cobertura, liso: vista.liso, cubre: vista.cubre };
   }
 
   return { construir, prepararVista, recortar, autoTolerancia, situar };

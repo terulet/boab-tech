@@ -143,8 +143,10 @@ button:disabled{opacity:.45;cursor:default}
         <summary><h2 style="display:inline">Ajustes</h2></summary>
         <div class="grupo" style="margin-top:10px">
           <div class="dos">
-            <label>Detalle de la malla<select id="detalle"><option value="90">Ligera (juegos, móvil)</option><option value="140" selected>Media</option><option value="210">Alta (impresión)</option></select></label>
+            <label>Detalle al esculpir<select id="detalle"><option value="90">Bajo (rápido)</option><option value="140">Medio</option><option value="170" selected>Alto</option><option value="210">Máximo (lento)</option></select></label>
             <label>Altura final (mm)<input type="number" id="altura" min="5" max="5000" value="100"></label>
+            <label>Triángulos del modelo<select id="triangulos"><option value="5000">5.000 (móvil)</option><option value="10000">10.000</option><option value="20000" selected>20.000 (juego)</option><option value="60000">60.000 (primer plano)</option><option value="0">Todos</option></select></label>
+            <label>Textura<select id="textura"><option value="1024">2048 (móvil)</option><option value="1536" selected>3072 (nítida)</option><option value="2048">4096 (máxima)</option></select></label>
           </div>
           <div class="barra"><label for="grosor">Grosor</label><input type="range" id="grosor" min="0.4" max="1.8" step="0.05" value="1"></div>
           <div class="barra"><label for="tolerancia">Recorte del fondo (se elige solo): súbelo si queda fondo, bájalo si se come el objeto</label>
@@ -200,7 +202,8 @@ button:disabled{opacity:.45;cursor:default}
     <canvas id="lienzo" tabindex="0" aria-label="Objeto 3D. Arrastra o usa las flechas para girar; rueda, pellizco o + y − para acercar."></canvas>
     <div id="vistas">
       <button data-v="0,0.08">Frente</button><button data-v="0.7,0.25">Tres cuartos</button><button data-v="1.5708,0.05">Lado</button><button data-v="3.1416,0.08">Detrás</button>
-      <label><input type="checkbox" id="soloMalla"> Sin textura</label>
+      <label>Ver <select id="verComo"><option value="final">Acabado</option><option value="color">Solo color</option><option value="volumen">Sin textura</option><option value="alambre">Malla</option></select></label>
+      <label hidden><input type="checkbox" id="moverPiezas"> Mover piezas</label>
     </div>
     <div id="ficha">
       <span id="datos">Construyendo…</span>
@@ -409,27 +412,43 @@ function construir(codigo, valores) {
 
 const lienzo = $("lienzo");
 const gl = lienzo.getContext("webgl", { antialias: true });
-let vista = { giro: 0.5, alza: 0.25, zoom: 1 }, malla = null, programa, bufPieza, bufRejilla, texPieza, U = {};
+let vista = { giro: 0.5, alza: 0.25, zoom: 1 }, malla = null, programa, bufPieza, bufRejilla, bufAlambre, texPieza, U = {};
 if (gl) {
   const sombreador = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   programa = gl.createProgram();
   gl.attachShader(programa, sombreador(gl.VERTEX_SHADER, `
-    attribute vec3 p, n; attribute vec2 t; uniform mat3 r; uniform vec3 c; uniform vec2 e; uniform float d; varying vec3 vn; varying vec2 vt;
-    void main(){ vec3 q = r * (p - c); vn = r * n; vt = t; float w = (d - q.z) / d;
+    attribute vec3 p, n; attribute vec2 t; attribute vec4 g; uniform mat3 r; uniform vec3 c, pv; uniform vec4 gira; uniform vec2 e; uniform float d; varying vec3 vn, vg, vb; varying vec2 vt;
+    vec3 rota(vec3 v){ float s = sin(gira.w), k = cos(gira.w); return v * k + cross(gira.xyz, v) * s + gira.xyz * dot(gira.xyz, v) * (1.0 - k); }
+    void main(){ vec3 q = r * (rota(p - pv) + pv - c); vn = r * rota(n); vg = r * rota(g.xyz); vb = cross(vn, vg) * g.w; vt = t; float w = (d - q.z) / d;
       gl_Position = vec4(q.x * e.x, q.y * e.y, -q.z / (d * .9) * w, w); }`));
   gl.attachShader(programa, sombreador(gl.FRAGMENT_SHADER, `
-    precision mediump float; uniform vec3 color; uniform float plano, conTex; uniform sampler2D tex; varying vec3 vn; varying vec2 vt;
+    precision highp float; uniform vec3 color; uniform float plano, conTex, acabado; uniform sampler2D tex, nrm, mr; varying vec3 vn, vg, vb; varying vec2 vt;
+    // un estudio de fotos: cielo suave, suelo oscuro y dos focos grandes; cuanto más rugoso, más borroso
+    vec3 estudio(vec3 d, float r){ float a = .25 + r;
+      vec3 c = mix(vec3(.2, .19, .18), vec3(.6, .64, .7), smoothstep(-a, a, d.y));
+      float f = dot(d, normalize(vec3(-.5, .62, .6))), h = dot(d, normalize(vec3(.85, .15, .35))), b = .05 + r * .75;
+      return c + vec3(1.0, .97, .92) * smoothstep(.86 - b, .9 + b * .1, f) * mix(3.2, .45, sqrt(r)) + vec3(.75, .85, 1.0) * smoothstep(.9 - b, .94 + b * .06, h) * mix(1.6, .2, sqrt(r)); }
     void main(){ vec3 n = normalize(vn + vec3(0.0, 0.0, 1e-5));
       float k = max(dot(n, normalize(vec3(-.4, .6, .7))), 0.0), l = .55 + .42 * k + .16 * max(dot(n, vec3(.8, -.1, .5)), 0.0);
       vec3 b = mix(color, texture2D(tex, vt).rgb, conTex);
-      gl_FragColor = vec4(b * mix(mix(l, .74 + .3 * k, conTex), 1.0, plano), 1.0); }`));
+      if (acabado < .5) { gl_FragColor = vec4(b * mix(mix(l, .74 + .3 * k, conTex), 1.0, plano), 1.0); return; }
+      vec3 m = texture2D(nrm, vt).xyz * 2.0 - 1.0, q = texture2D(mr, vt).rgb;
+      n = normalize(vg * m.x + vb * m.y + n * m.z);
+      float r = clamp(q.g, .05, 1.0), met = q.b * .85, nv = max(n.z, .02);
+      vec3 alb = pow(b, vec3(2.2)), f0 = mix(vec3(.014), alb, met), R = reflect(vec3(0.0, 0.0, -1.0), n);
+      vec3 F = f0 + (max(vec3(1.0 - r) * mix(.35, 1.0, met), f0) - f0) * pow(1.0 - nv, 5.0);      // la foto ya trae parte del brillo: los negros no deben velarse
+      k = max(dot(n, normalize(vec3(-.4, .6, .7))), 0.0);
+      vec3 luz = alb * (1.0 - met) * (.62 + .22 * n.y + .55 * k) + estudio(R, r) * F * mix(1.0, 1.35, met);
+      gl_FragColor = vec4(pow(luz / (1.0 + luz * .12), vec3(1.0 / 2.2)), 1.0); }`));
   gl.linkProgram(programa);
   gl.useProgram(programa);
-  for (const u of ["r", "c", "e", "d", "color", "plano", "conTex", "tex"]) U[u] = gl.getUniformLocation(programa, u);
-  bufPieza = gl.createBuffer(); bufRejilla = gl.createBuffer();
-  texPieza = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texPieza);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+  for (const u of ["r", "c", "e", "d", "color", "plano", "conTex", "tex", "nrm", "mr", "acabado", "pv", "gira"]) U[u] = gl.getUniformLocation(programa, u);
+  bufPieza = gl.createBuffer(); bufRejilla = gl.createBuffer(); bufAlambre = gl.createBuffer();
+  texPieza = [0, 1, 2].map(i => {
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    gl.uniform1i(U[["tex", "nrm", "mr"][i]], i); return t;
+  });
   gl.enable(gl.DEPTH_TEST);
 }
 
@@ -438,33 +457,35 @@ const rgb = nombre => {
   return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) / 255);
 };
 
-/** datos: triángulos sueltos (x,y,z). extra: { nor, uv, tex, tw, th } si lleva textura. */
+/** datos: triángulos sueltos (x,y,z). extra: { nor, uv, tan, tex, nrm, mr, tw, th, grupos } si lleva textura. */
 function cargarMalla(datos, extra) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < datos.length; i++) { const e = i % 3; min[e] = Math.min(min[e], datos[i]); max[e] = Math.max(max[e], datos[i]); }
   const tam = max.map((v, e) => v - min[e]);
-  malla = { datos, min, tam, centro: min.map((v, e) => v + tam[e] / 2), radio: Math.hypot(...tam) / 2 || 1, conTex: !!extra };
+  malla = { datos, min, tam, centro: min.map((v, e) => v + tam[e] / 2), radio: Math.hypot(...tam) / 2 || 1, conTex: !!extra, grupos: extra?.grupos || [{ desde: 0, n: datos.length / 3, pivote: [0, 0, 0], eje: [0, 0, 1], giro: 0 }], alambre: 0 };
   if (!gl) return;
-  const n = datos.length / 3, v = new Float32Array(n * 8);
+  const n = datos.length / 3, v = new Float32Array(n * 12);
   for (let i = 0; i < n; i++) {
     const nn = extra ? extra.nor.subarray(i * 3, i * 3 + 3) : i % 3 ? null : normal(datos, i * 3);
-    v.set(datos.subarray(i * 3, i * 3 + 3), i * 8);
-    if (nn) v.set(nn, i * 8 + 3); else v.copyWithin(i * 8 + 3, i * 8 - 5, i * 8 - 2);
-    if (extra) { v[i * 8 + 6] = extra.uv[i * 2]; v[i * 8 + 7] = extra.uv[i * 2 + 1]; }
+    v.set(datos.subarray(i * 3, i * 3 + 3), i * 12);
+    if (nn) v.set(nn, i * 12 + 3); else v.copyWithin(i * 12 + 3, i * 12 - 9, i * 12 - 6);
+    if (extra) { v[i * 12 + 6] = extra.uv[i * 2]; v[i * 12 + 7] = extra.uv[i * 2 + 1]; v.set(extra.tan.subarray(i * 4, i * 4 + 4), i * 12 + 8); }
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, bufPieza);
   gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
   if (extra) {
-    gl.bindTexture(gl.TEXTURE_2D, texPieza);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, extra.tw, extra.th, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(extra.tex.buffer));
-    for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+    [extra.tex, extra.nrm, extra.mr].forEach((t, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texPieza[i]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, extra.tw, extra.th, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(t.buffer));
+      for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+    });
   }
   const mayor = Math.max(...tam), paso = mayor > 1500 ? 100 : 10, ext = Math.max(5, Math.ceil(Math.max(tam[0], tam[1]) * 0.8 / paso)) * paso, l = [];
   const [cx, cy] = malla.centro, z = min[2] - mayor * 0.0005;
-  for (let i = -ext; i <= ext; i += paso) for (const a of [[i, -ext], [i, ext], [-ext, i], [ext, i]]) l.push(cx + a[0], cy + a[1], z, 0, 0, 1, 0, 0);
+  for (let i = -ext; i <= ext; i += paso) for (const a of [[i, -ext], [i, ext], [-ext, i], [ext, i]]) l.push(cx + a[0], cy + a[1], z, 0, 0, 1, 0, 0, 0, 0, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, bufRejilla);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(l), gl.STATIC_DRAW);
-  malla.lineas = l.length / 8;
+  malla.lineas = l.length / 12;
   pintar();
 }
 
@@ -486,16 +507,37 @@ function escena(an, al, v, sinSuelo) {
   const k = v.zoom / (malla.radio * 1.25), lado = Math.min(an, al);
   gl.uniform2f(U.e, k * lado / an, k * lado / al);
   gl.uniform1f(U.d, malla.radio * 8);
-  const lugares = [["p", 3, 0], ["n", 3, 12], ["t", 2, 24]].map(([a, n, o]) => [gl.getAttribLocation(programa, a), n, o]);
-  const dibuja = (buf, modo, num, color, plano, conTex) => {
+  const lugares = [["p", 3, 0], ["n", 3, 12], ["t", 2, 24], ["g", 4, 32]].map(([a, n, o]) => [gl.getAttribLocation(programa, a), n, o]);
+  const dibuja = (buf, modo, num, color, plano, conTex, acabado = 0) => {
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    for (const [l, n, o] of lugares) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, o); }
-    gl.uniform3fv(U.color, color); gl.uniform1f(U.plano, plano); gl.uniform1f(U.conTex, conTex);
-    gl.drawArrays(modo, 0, num);
+    for (const [l, n, o] of lugares) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 48, o); }
+    gl.uniform3fv(U.color, color); gl.uniform1f(U.plano, plano); gl.uniform1f(U.conTex, conTex); gl.uniform1f(U.acabado, acabado);
+    if (typeof num === "number") { gl.uniform3f(U.pv, 0, 0, 0); gl.uniform4f(U.gira, 0, 0, 1, 0); gl.drawArrays(modo, 0, num); return; }
+    for (const k of num) { gl.uniform3fv(U.pv, k.pivote); gl.uniform4f(U.gira, ...k.eje, sinSuelo ? 0 : anguloDe(k)); gl.drawArrays(modo, k.desde * (modo === gl.LINES ? 2 : 1), k.n * (modo === gl.LINES ? 2 : 1)); }
   };
   if (!sinSuelo) dibuja(bufRejilla, gl.LINES, malla.lineas, rgb("--rejilla"), 1, 0);
-  dibuja(bufPieza, gl.TRIANGLES, malla.datos.length / 3, rgb("--pieza"), 0, malla.conTex && (sinSuelo || !$("soloMalla").checked) ? 1 : 0);
+  const ver = sinSuelo ? "color" : $("verComo").value, conTex = malla.conTex && (ver === "final" || ver === "color") ? 1 : 0;
+  if (ver === "alambre") { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); }
+  dibuja(bufPieza, gl.TRIANGLES, malla.grupos, rgb("--pieza"), 0, conTex, conTex && ver === "final" ? 1 : 0);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  if (ver === "alambre") {
+    if (!malla.alambre) {
+      const n = malla.datos.length / 3, v = new Float32Array(n * 24); malla.alambre = 1;
+      for (let i = 0; i < n; i++) for (let e = 0; e < 2; e++) { const j = e ? i - i % 3 + (i + 1) % 3 : i; v.set(malla.datos.subarray(j * 3, j * 3 + 3), (i * 2 + e) * 12); v[(i * 2 + e) * 12 + 5] = 1; }
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufAlambre); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+    }
+    dibuja(bufAlambre, gl.LINES, malla.grupos, [.13, .1, .08], 1, 0);
+  }
 }
+
+/* Piezas móviles: vueltas enteras o abrir y cerrar */
+let reloj = 0;
+const anguloDe = k => !k.giro || !$("moverPiezas").checked ? 0 : k.giro >= 360 ? reloj * 2.4 : (.5 - .5 * Math.cos(reloj * 1.6)) * k.giro * Math.PI / 180;
+$("moverPiezas").onchange = () => {
+  let antes = performance.now();
+  const paso = t => { if (!$("moverPiezas").checked) { reloj = 0; pintar(); return; } reloj += Math.min(.1, Math.max(0, t - antes) / 1000); antes = t; pintar(); requestAnimationFrame(paso); };
+  requestAnimationFrame(paso);
+};
 
 function pintar() {
   if (!gl || !malla) return;
@@ -517,7 +559,7 @@ function cuatroVistas() {
   pintar();
   return new Promise(r => c.toBlob(r, "image/jpeg", .9));
 }
-$("soloMalla").onchange = pintar;
+$("verComo").onchange = pintar;
 $("vistas").onclick = e => { if (e.target.dataset.v) { const [g, a] = e.target.dataset.v.split(","); vista.giro = +g; vista.alza = +a; pintar(); } };
 
 function mover(dg, da, z) {
@@ -737,41 +779,45 @@ function stl(d) {
 }
 
 /* Archivos del modelo con textura */
-const pngDe = m => new Promise(r => {
+const imagenDe = (px, m, tipo = "image/png") => new Promise(r => {
   const c = document.createElement("canvas"); c.width = m.tw; c.height = m.th;
-  c.getContext("2d").putImageData(new ImageData(m.tex, m.tw, m.th), 0, 0);
-  c.toBlob(async b => r(new Uint8Array(await b.arrayBuffer())), "image/png");
+  c.getContext("2d").putImageData(new ImageData(px, m.tw, m.th), 0, 0);
+  c.toBlob(async b => r(new Uint8Array(await b.arrayBuffer())), tipo, .93);
 });
-function glb(m, png, escala) {
-  const pos = m.pos.map(x => x * escala), min = [1/0, 1/0, 1/0], max = [-1/0, -1/0, -1/0];
-  for (let i = 0; i < pos.length; i++) { min[i % 3] = Math.min(min[i % 3], pos[i]); max[i % 3] = Math.max(max[i % 3], pos[i]); }
-  const trozos = [pos, m.nor, m.uv, m.idx, png].map(a => new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
-  let o = 0;
-  const vistas = trozos.map((t, i) => { const v = { buffer: 0, byteOffset: o, byteLength: t.length }; if (i < 4) v.target = i === 3 ? 34963 : 34962; o += (t.length + 3) & ~3; return v; });
-  const n = pos.length / 3;
+/** Color, relieve y material en un solo archivo; cada pieza móvil es un nodo con su centro de giro. */
+function glb(m, im, escala, nombre) {
+  const trozos = [], vistas = [], accessors = []; let o = 0;
+  const mete = (a, target) => { const t = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); trozos.push(t); vistas.push({ buffer: 0, byteOffset: o, byteLength: t.length, ...(target && { target }) }); o += (t.length + 3) & ~3; return vistas.length - 1; };
+  const da = (a, n, target, tipo = 5126, mas = {}) => { accessors.push({ bufferView: mete(a, target), componentType: tipo, count: a.length / n, type: ["SCALAR", "", "VEC2", "VEC3", "VEC4"][n === 1 ? 0 : n], ...mas }); return accessors.length - 1; };
+  const nodes = [{ name: nombre, children: [] }], meshes = [];
+  for (const g of gruposDe(m)) {
+    const idx = m.idx.subarray(g.desde, g.desde + g.n); let a = 1/0, b = 0; for (const i of idx) { if (i < a) a = i; if (i > b) b = i; }
+    const pos = m.pos.slice(a * 3, (b + 1) * 3), min = [1/0, 1/0, 1/0], max = [-1/0, -1/0, -1/0];
+    for (let i = 0; i < pos.length; i++) { const e = i % 3; pos[i] = (pos[i] - g.pivote[e]) * escala; min[e] = Math.min(min[e], pos[i]); max[e] = Math.max(max[e], pos[i]); }
+    meshes.push({ name: g.nombre || nombre, primitives: [{ material: 0, attributes: { POSITION: da(pos, 3, 34962, 5126, { min, max }), NORMAL: da(m.nor.subarray(a * 3, (b + 1) * 3), 3, 34962), TANGENT: da(m.tan.subarray(a * 4, (b + 1) * 4), 4, 34962), TEXCOORD_0: da(m.uv.subarray(a * 2, (b + 1) * 2), 2, 34962) }, indices: da(idx.map(i => i - a), 1, 34963, 5125) }] });
+    nodes[0].children.push(nodes.length);
+    nodes.push({ name: g.nombre || "cuerpo", mesh: meshes.length - 1, translation: g.pivote.map(x => x * escala) });
+  }
+  const fuentes = im.map(({ d, t }) => ({ bufferView: mete(d), mimeType: t }));
   let json = JSON.stringify({
-    asset: { version: "2.0", generator: "Generador de objetos 3D" }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name: "modelo" }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3, material: 0 }] }],
-    materials: [{ name: "textura", pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: .8 } }],
-    textures: [{ source: 0, sampler: 0 }], samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }], images: [{ bufferView: 4, mimeType: "image/png" }],
-    accessors: [{ bufferView: 0, componentType: 5126, count: n, type: "VEC3", min, max }, { bufferView: 1, componentType: 5126, count: n, type: "VEC3" },
-      { bufferView: 2, componentType: 5126, count: n, type: "VEC2" }, { bufferView: 3, componentType: 5125, count: m.idx.length, type: "SCALAR" }],
-    bufferViews: vistas, buffers: [{ byteLength: o }]
+    asset: { version: "2.0", generator: "Generador de objetos 3D" }, scene: 0, scenes: [{ nodes: [0] }], nodes, meshes,
+    materials: [{ name: "material", pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicRoughnessTexture: { index: 2 }, metallicFactor: .85, roughnessFactor: 1 }, normalTexture: { index: 1 }, extensions: { KHR_materials_specular: { specularFactor: .35 } } }], extensionsUsed: ["KHR_materials_specular"],
+    textures: fuentes.map((_, i) => ({ source: i, sampler: 0 })), samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }], images: fuentes,
+    accessors, bufferViews: vistas, buffers: [{ byteLength: o }]
   });
-  json += " ".repeat((4 - json.length % 4) % 4);
-  const sal = new Uint8Array(28 + json.length + o), v = new DataView(sal.buffer);
-  [0x46546C67, 2, sal.length, json.length, 0x4E4F534A].forEach((x, i) => v.setUint32(i * 4, x, true));
-  sal.set(new TextEncoder().encode(json), 20);
-  v.setUint32(20 + json.length, o, true); v.setUint32(24 + json.length, 0x004E4942, true);
-  trozos.forEach((t, i) => sal.set(t, 28 + json.length + vistas[i].byteOffset));
+  const cab = new TextEncoder().encode(json), largo = (cab.length + 3) & ~3, sal = new Uint8Array(28 + largo + o), v = new DataView(sal.buffer);
+  [0x46546C67, 2, sal.length, largo, 0x4E4F534A].forEach((x, i) => v.setUint32(i * 4, x, true));
+  sal.fill(32, 20, 20 + largo); sal.set(cab, 20);
+  v.setUint32(20 + largo, o, true); v.setUint32(24 + largo, 0x004E4942, true);
+  trozos.forEach((t, i) => sal.set(t, 28 + largo + vistas[i].byteOffset));
   return sal;
 }
 function obj(m, escala) {
-  const l = ["mtllib modelo.mtl", "usemtl textura"], f = x => x.toFixed(4);
+  const l = ["mtllib modelo.mtl"], f = x => x.toFixed(4);
   for (let i = 0; i < m.pos.length; i += 3) l.push(`v ${f(m.pos[i] * escala)} ${f(m.pos[i + 1] * escala)} ${f(m.pos[i + 2] * escala)}`);
   for (let i = 0; i < m.uv.length; i += 2) l.push(`vt ${m.uv[i].toFixed(5)} ${(1 - m.uv[i + 1]).toFixed(5)}`);
   for (let i = 0; i < m.nor.length; i += 3) l.push(`vn ${f(m.nor[i])} ${f(m.nor[i + 1])} ${f(m.nor[i + 2])}`);
-  for (let t = 0; t < m.idx.length; t += 3) l.push("f " + [0, 1, 2].map(e => { const k = m.idx[t + e] + 1; return `${k}/${k}/${k}`; }).join(" "));
+  for (const g of gruposDe(m)) { l.push("o " + nombreArchivo(g.nombre || "cuerpo"), "usemtl textura"); for (let t = g.desde; t < g.desde + g.n; t += 3) l.push("f " + [0, 1, 2].map(e => { const k = m.idx[t + e] + 1; return `${k}/${k}/${k}`; }).join(" ")); }
   return new TextEncoder().encode(l.join("\n"));
 }
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
@@ -796,12 +842,20 @@ function escribe(n) {
   const b = new Uint8Array(n), v = new DataView(b.buffer); let p = 0;
   return { b, u16(x) { v.setUint16(p, x, true); p += 2; }, u32(x) { v.setUint32(p, x, true); p += 4; } };
 }
-async function paquete(m) {
-  const png = await pngDe(m), mm = escalaMM(m);
-  return {
-    "modelo.glb": glb(m, png, mm / 1000), "modelo.obj": obj(m, mm), "modelo.mtl": new TextEncoder().encode("newmtl textura\nKd 1 1 1\nmap_Kd textura.png\n"),
-    "textura.png": png, "modelo.stl": new Uint8Array(await stl(triangulos(m).pos).arrayBuffer())
+/** Todos los archivos de un modelo: juego, móvil, otros programas e impresión. */
+async function paquete(it, m) {
+  let todo = m; try { todo = await esculpir(it, m ? m.plano : it.plano, true); todo.alto = altoDe(todo); } catch (e) { if (!m) todo = await rehacer(it); }      // sin memoria para lo demás, salen al menos los archivos principales
+  const k = escalaMM(todo), im = async x => [{ d: await imagenDe(x.tex, x, "image/jpeg"), t: "image/jpeg" }, { d: await imagenDe(x.nrm, x), t: "image/png" }, { d: await imagenDe(x.mr, x), t: "image/png" }];
+  const I = await im(todo), nombre = it.nombre || "modelo", sal = {
+    "modelo.glb": glb(todo, I, k / 1000, nombre), "otros/modelo.obj": obj(todo, k),
+    "otros/modelo.mtl": new TextEncoder().encode("newmtl textura\nKd 1 1 1\nmap_Kd textura.jpg\nnorm relieve.png\nmap_Bump relieve.png\n"),
+    "otros/textura.jpg": I[0].d, "otros/relieve.png": I[1].d, "otros/material.png": I[2].d
   };
+  for (const n of todo.niveles || []) sal["modelo-movil.glb"] = glb(n, await im(n), k / 1000, nombre);
+  let p; const e = todo.entera;
+  if (e) { p = new Float32Array(e.tri.length * 3); e.tri.forEach((j, i) => { p[i * 3] = e.pos[j * 3] * k; p[i * 3 + 1] = -e.pos[j * 3 + 2] * k; p[i * 3 + 2] = e.pos[j * 3 + 1] * k; }); }
+  sal["modelo-impresion.stl"] = new Uint8Array(await stl(p || triangulos(todo).pos).arrayBuffer());
+  return sal;
 }
 async function guardarArchivo(filename, data) {
   if (descargas) return descargas.save({ filename, data });
@@ -814,11 +868,11 @@ const nombreArchivo = t => t.normalize("NFD").replace(/[^\w -]/g, "").trim().rep
 let descargas = null;
 $("descargar").onclick = async () => {
   try {
-    if (modo === "imagen") await guardarArchivo(nombreArchivo(actual.nombre) + ".zip", zip(await paquete(actual.modelo)));
+    if (modo === "imagen") { const it = actual; $("descargar").disabled = true; $("descargar").textContent = "Preparando…"; await guardarArchivo(nombreArchivo(it.nombre) + ".zip", zip(await paquete(it, it.modelo))); }
     else await guardarArchivo("objeto.stl", stl(malla.datos));
   } catch (e) {
     if (e.code !== "declined") decir("No se ha podido descargar. Inténtalo de nuevo.", true);
-  }
+  } finally { $("descargar").textContent = "Descargar"; $("descargar").disabled = modo === "imagen" ? !actual?.modelo : !malla; }
 };
 
 /* ───── De imagen a 3D, automático ─────
@@ -826,7 +880,8 @@ $("descargar").onclick = async () => {
    { id, nombre, fotos: {frente}, tomas: [{lienzo, url, vista, tolerancia, contorno}], metodo, tolerancia, plano, planos, modelo, estado, detalle }
    estado: espera · trabajando · listo · pausa · error · ejemplo */
 
-const AJUSTES = ["detalle", "altura", "grosor"], REVISIONES = 2, MAX_COLA = 30;
+const AJUSTES = ["detalle", "altura", "grosor", "triangulos", "textura"], REVISIONES = 2, MAX_COLA = 30;
+const MODELO_IA = "claude-opus-5-6", NOMBRES_IA = { "claude-opus-5-6": "Claude Opus 5.6" };   // el que pidió la persona; si no está, responde el nivel más alto
 let maxImagenes = 1;
 const motor = crearMotor();
 let cola = [], actual = null, puedeVer = false, corte3d = null, enMarcha = null, conexion;
@@ -842,6 +897,14 @@ async function abrirImagen(url) {
   try { await img.decode(); } catch { throw new Error("Este archivo no se puede abrir como imagen. Prueba con JPG o PNG."); }
   return img;
 }
+const MAX_FOTO = 2560;
+/** PNG si tiene transparencia; si no, JPEG casi sin pérdida, que ocupa mucho menos. */
+function comoURL(c) {
+  const { px } = pixeles(reducir(c, 200));
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 250) return c.toDataURL("image/png");
+  return c.toDataURL("image/jpeg", .96);
+}
+const lienzoDe = async url => { const i = await abrirImagen(url); return aLienzo(i, i.naturalWidth, i.naturalHeight); };
 /** Encuadra el objeto y elige el recorte. Devuelve { lienzo, url, tolerancia }. */
 async function prepararFoto(url) {
   const img = await abrirImagen(url), W = img.naturalWidth || 900, H = img.naturalHeight || 900, e = Math.min(1, 384 / Math.max(W, H));
@@ -852,9 +915,10 @@ async function prepararFoto(url) {
     const m = Math.max(r.caja[2] - r.caja[0], r.caja[3] - r.caja[1]) * .06 + 3;
     c = [Math.max(0, (r.caja[0] - m) / e), Math.max(0, (r.caja[1] - m) / e), Math.min(W, (r.caja[2] + m) / e), Math.min(H, (r.caja[3] + m) / e)];
   }
-  const w = c[2] - c[0], h = c[3] - c[1], k = Math.min(1, 1280 / Math.max(w, h));
-  const lienzo = aLienzo(img, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), c[0], c[1], w, h);
-  return { lienzo, url: lienzo.toDataURL("image/png"), tolerancia };
+  // se guarda grande para la textura; para medir y esculpir basta con 1280
+  const w = c[2] - c[0], h = c[3] - c[1], k = Math.min(1, MAX_FOTO / Math.max(w, h));
+  const grande = aLienzo(img, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), c[0], c[1], w, h);
+  return { lienzo: reducir(grande, 1280), url: comoURL(grande), tolerancia };
 }
 
 function recortado(it, L) {
@@ -878,39 +942,54 @@ function girado(o, g) {
   return c;
 }
 /* Motor */
-function esculpir(it, plano) {
-  it.anular?.();
+/** Lanza el motor en segundo plano. rapido: para los pasos intermedios, que solo mira la IA. Con archivos: true prepara además la versión de móvil y la malla entera. */
+async function esculpir(it, plano, archivos, rapido) {
+  if (!archivos) it.anular?.();
+  const tx = rapido ? 1024 : +$("textura").value, orden = {}, ANULADO = { anulado: true };
+  if (!archivos) it.anular = () => { orden.no = true; it.anular = null; };
+  const entrada = async f => {
+    const p = { ...pixeles(f.lienzo), tolerancia: f.tolerancia };
+    if (tx > 1024 && f.url) try { const g = await lienzoDe(f.url); if (g.width > p.w * 1.1) p.hd = pixeles(g); } catch {}      // si no se puede, vale la normal
+    return p;
+  };
+  const datos = { frente: await entrada(it.fotos.frente), otras: [], plano, tolerancia: it.tolerancia, detalle: Math.min(rapido ? 120 : 1e3, +$("detalle").value), textura: tx, grosor: +$("grosor").value,
+    triangulos: +$("triangulos").value || 0, niveles: archivos ? [[5000, 1024]] : null };
+  for (const t of it.tomas) datos.otras.push(await entrada(t));
+  if (orden.no) throw ANULADO;
   const url = URL.createObjectURL(new Blob([`const motor = (${crearMotor})();
-    onmessage = e => { try { const r = motor.construir(e.data); postMessage(r, [r.pos.buffer, r.nor.buffer, r.uv.buffer, r.idx.buffer, r.tex.buffer]); } catch (x) { postMessage({ error: String(x && x.message || x) }); } };`], { type: "text/javascript" }));
+    onmessage = e => { try { const r = motor.construir(e.data); postMessage(r, [r, ...(r.niveles || [])].flatMap(m => [m.pos, m.nor, m.uv, m.idx, m.tex, m.nrm, m.mr, m.tan].map(a => a.buffer))); } catch (x) { postMessage({ error: String(x && x.message || x) }); } };`], { type: "text/javascript" }));
   return new Promise((bien, mal) => {
-    const w = new Worker(url), fin = () => { w.terminate(); URL.revokeObjectURL(url); it.anular = null; };
-    it.anular = () => { fin(); mal({ anulado: true }); };
+    const w = new Worker(url), fin = () => { w.terminate(); URL.revokeObjectURL(url); if (!archivos) it.anular = null; };
+    if (!archivos) it.anular = () => { fin(); mal(ANULADO); };
     w.onmessage = ({ data }) => { fin(); data.error ? mal(new Error(data.error)) : bien(data); };
     w.onerror = e => { e.preventDefault(); fin(); mal(new Error(e.message || "El motor 3D no ha arrancado.")); };
-    const det = +$("detalle").value, f = it.fotos;
-    w.postMessage({ frente: pixeles(f.frente.lienzo), otras: it.tomas.map(t => ({ ...pixeles(t.lienzo), tolerancia: t.tolerancia })),
-      plano, tolerancia: it.tolerancia, detalle: det, textura: det > 200 ? 1536 : 1024, grosor: +$("grosor").value });
+    w.postMessage(datos, [datos.frente, ...datos.otras].flatMap(f => [f.px.buffer, ...(f.hd ? [f.hd.px.buffer] : [])]));
   });
 }
-async function rehacer(it, plano = it.plano) {
-  const r = await esculpir(it, plano);
-  r.alto = 0; for (let i = 1; i < r.pos.length; i += 3) r.alto = Math.max(r.alto, r.pos[i]);
+const altoDe = m => { let a = 0; for (let i = 1; i < m.pos.length; i += 3) a = Math.max(a, m.pos[i]); return a; };
+async function rehacer(it, plano = it.plano, rapido = false) {
+  const r = await esculpir(it, plano, false, rapido);
+  r.alto = altoDe(r);
+  r.plano = plano; r.rapido = rapido;
   it.modelo = r;
   if (it === actual) mostrar3d();
   return r;
 }
 /** Triángulos sueltos en milímetros, de Y arriba a Z arriba. */
 function triangulos(m) {
-  const n = m.idx.length, k = escalaMM(m), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  const n = m.idx.length, k = escalaMM(m), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), tan = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
     const j = m.idx[i];
     pos[i * 3] = m.pos[j * 3] * k; pos[i * 3 + 1] = -m.pos[j * 3 + 2] * k; pos[i * 3 + 2] = m.pos[j * 3 + 1] * k;
     nor[i * 3] = m.nor[j * 3]; nor[i * 3 + 1] = -m.nor[j * 3 + 2]; nor[i * 3 + 2] = m.nor[j * 3 + 1];
     uv[i * 2] = m.uv[j * 2]; uv[i * 2 + 1] = m.uv[j * 2 + 1];
+    tan[i * 4] = m.tan[j * 4]; tan[i * 4 + 1] = -m.tan[j * 4 + 2]; tan[i * 4 + 2] = m.tan[j * 4 + 1]; tan[i * 4 + 3] = m.tan[j * 4 + 3];
   }
-  return { pos, nor, uv };
+  const grupos = gruposDe(m).map(g => ({ ...g, pivote: [g.pivote[0] * k, -g.pivote[2] * k, g.pivote[1] * k], eje: [g.eje[0], -g.eje[2], g.eje[1]] }));
+  return { pos, nor, uv, tan, grupos };
 }
-function cargarModelo(m) { const t = triangulos(m); cargarMalla(t.pos, { nor: t.nor, uv: t.uv, tex: m.tex, tw: m.tw, th: m.th }); }
+const gruposDe = m => m.grupos || [{ nombre: "", desde: 0, n: m.idx.length, pivote: [0, 0, 0], eje: [0, 0, 1], giro: 0 }];
+function cargarModelo(m) { const t = triangulos(m); cargarMalla(t.pos, { ...t, tex: m.tex, nrm: m.nrm, mr: m.mr, tw: m.tw, th: m.th }); }
 function mostrar3d() {
   if (modo !== "imagen") return;
   const m = actual?.modelo;
@@ -918,7 +997,9 @@ function mostrar3d() {
   if (!m) return;
   cargarModelo(m);
   const [x, y, z] = malla.tam.map(v => v.toFixed(0));
-  $("datos").textContent = `${actual.estado === "ejemplo" ? "Ejemplo · " : ""}${x} × ${y} × ${z} mm · ${(m.idx.length / 3).toLocaleString("es")} triángulos · textura ${m.tw}×${m.th} · ${m.cerrado ? "malla cerrada" : "malla abierta"}`;
+  const moviles = gruposDe(m).filter(g => g.nombre).length;
+  $("moverPiezas").parentElement.hidden = !moviles; if (!moviles) $("moverPiezas").checked = false;
+  $("datos").textContent = `${actual.estado === "ejemplo" ? "Ejemplo · " : ""}${x} × ${y} × ${z} mm · ${(m.idx.length / 3).toLocaleString("es")} triángulos · textura ${m.tw}×${m.th} · ${m.cerrado ? "malla cerrada" : "malla abierta"}${moviles ? ` · ${moviles} ${moviles === 1 ? "pieza móvil" : "piezas móviles"}` : ""}${actual.ia?.length ? " · hecho con " + actual.ia.join(" y ") : ""}`;
 }
 /** Las cuatro vistas de un modelo, aunque en pantalla haya otro. */
 function vistasDe(it) {
@@ -944,33 +1025,41 @@ function cuadricula(it) {
   return { blob: aBlob(c), medidas: `El objeto ocupa x de 0 a ${Math.round(v.W)} e y de 0 a ${Math.round(v.H)}. ${v.liso ? "El fondo es liso." : "El fondo NO es liso: da el contorno."}` };
 }
 /** Una foto entera con cuadrícula, para que la IA la sitúe y dé su contorno. */
-function conCuadricula(o) {
-  const L = Math.max(o.width, o.height), M = 34, E = .9, w = o.width / L * 1000, h = o.height / L * 1000, c = document.createElement("canvas"), g = c.getContext("2d");
+/** La foto, o un trozo ampliado, con una regla por encima. Al trozo se le ponen los mismos números que a la foto entera. */
+function conCuadricula(o, trozo) {
+  const L = Math.max(o.width, o.height) / 1000, [x0, y0, x1, y1] = trozo || [0, 0, o.width / L, o.height / L], w = x1 - x0, h = y1 - y0, M = 34, c = document.createElement("canvas"), g = c.getContext("2d");
+  const E = Math.min(1500 / Math.max(w, h), Math.sqrt(1.15e6 / (w * h))), paso = trozo ? 25 : 50;      // lo más grande que la IA llega a ver
   c.width = w * E + M * 2; c.height = h * E + M * 2;
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(o, M, M, w * E, h * E);
-  g.font = "13px sans-serif"; g.strokeStyle = "rgba(255,0,200,.35)"; g.fillStyle = "#c0008a";
-  for (let i = 0; i <= 1000; i += 100) {
-    const p = M + i * E;
-    if (i <= w + 1) { g.beginPath(); g.moveTo(p, 20); g.lineTo(p, c.height - 20); g.stroke(); g.fillText(i, p - 10, 14); }
-    if (i <= h + 1) { g.beginPath(); g.moveTo(30, p); g.lineTo(c.width - 20, p); g.stroke(); g.fillText(i, 2, p + 4); }
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(o, x0 * L, y0 * L, w * L, h * L, M, M, w * E, h * E);
+  g.font = "13px sans-serif"; g.fillStyle = "#c0008a";
+  for (const [n, ini, fin] of [[0, x0, x1], [1, y0, y1]]) for (let i = Math.ceil(ini / paso) * paso; i <= fin + 1; i += paso) {
+    const p = M + (i - ini) * E, cien = i % (paso * 2) === 0; g.strokeStyle = `rgba(255,0,200,${cien ? .38 : .16})`; g.beginPath();
+    if (n) { g.moveTo(30, p); g.lineTo(c.width - 20, p); } else { g.moveTo(p, 20); g.lineTo(p, c.height - 20); } g.stroke();
+    if (cien) n ? g.fillText(i, 2, p + 4) : g.fillText(i, p - 10, 14);
   }
   return aBlob(c);
+}
+/** Cuatro ampliaciones que se pisan un poco, para leer bien los detalles pequeños. */
+function ampliaciones(o) {
+  const L = Math.max(o.width, o.height) / 1000, w = o.width / L, h = o.height / L;
+  return [[0, 0], [.42, 0], [0, .42], [.42, .42]].map(([a, b]) => conCuadricula(o, [a * w, b * h, (a + .58) * w, (b + .58) * h]));
 }
 /** Primera mirada: método, foto principal y contornos cuando el fondo no es liso. */
 async function mirarFotos(it) {
   const todas = [it.fotos.frente, ...it.tomas];
   const irregular = todas.map((f, i) => { const p = pixeles(reducir(f.lienzo, 384)); return motor.recortar(p.px, p.w, p.h, f.tolerancia).liso ? 0 : i + 1; }).filter(Boolean);
-  const r = await sample.json([GUIA_MIRAR, `${todas.length > 1 ? `Son ${todas.length} fotos` : "Es 1 foto"}. ${irregular.length ? "Con fondo irregular (dales contorno): " + irregular.join(", ") + "." : "Fondo liso en todas."}`].join("\n\n"),
-    { images: await Promise.all(todas.map(f => conCuadricula(f.lienzo))), modelTier: "complex", cache: false, signal: corte3d.signal });
-  if (corte3d.signal.aborted) throw { code: "cancelled" };
+  const r = await preguntarIA(it, [GUIA_MIRAR, `${todas.length > 1 ? `Son ${todas.length} fotos` : "Es 1 foto"}. ${irregular.length ? "Con fondo irregular (dales contorno): " + irregular.join(", ") + "." : "Fondo liso en todas."}`].join("\n\n"),
+    await Promise.all(todas.map(f => conCuadricula(f.lienzo))));
   if (!Array.isArray(r?.fotos)) throw { code: "invalid_json" };
+  const giros = [];
   todas.forEach((f, i) => {
     const d = r.fotos[i] || {}, L = Math.max(f.lienzo.width, f.lienzo.height) / 1000, w = f.lienzo.width / L, h = f.lienzo.height / L, g = [90, 180, 270].includes(d.rotar) ? d.rotar : 0;
     f.vista = typeof d.vista === "string" ? d.vista.slice(0, 40) : ""; f.fuera = d.mismo === false;
     const c = (Array.isArray(d.contorno) ? d.contorno : []).filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)).slice(0, 200);
     f.contorno = c.length < 6 ? [] : c.map(([x, y]) => g === 90 ? [h - y, x] : g === 180 ? [w - x, h - y] : g === 270 ? [y, w - x] : [x, y]);
-    if (g) { f.lienzo = girado(f.lienzo, g); f.url = f.lienzo.toDataURL("image/png"); f.mini = null; }
+    if (g) giros.push([f, g]);
   });
+  for (const [f, g] of giros) { f.lienzo = girado(f.lienzo, g); f.url = comoURL(girado(await lienzoDe(f.url), g)); f.mini = null; }
   const f = todas[Math.round(r.principal) - 1], p = f && !f.fuera ? f : todas[0];
   if (p !== it.fotos.frente) { it.tolerancia = p.tolerancia; it.mini = null; }
   it.fotos.frente = p; it.tomas = todas.filter(x => x !== p && !x.fuera);
@@ -1002,18 +1091,34 @@ function planoEspacio(it, p) {
 function conCambios(it, r) {
   const p = structuredClone(it.plano), clave = n => String(n).trim().toLowerCase(), quita = new Set((r.quita || []).map(clave)), cambia = new Map((r.cambia || []).filter(x => x?.nombre).map(x => [clave(x.nombre), x]));
   p.partes = p.partes.filter(x => !quita.has(clave(x.nombre))).map(x => { const n = cambia.get(clave(x.nombre)); cambia.delete(clave(x.nombre)); return n ? { ...x, ...n } : x; }).concat([...cambia.values()], (r.nuevas || []).filter(x => x?.tipo));
-  Object.assign(p.puntos, r.puntos || {});
+  Object.assign(p.puntos, r.puntos || {}); if (r.moviles) p.moviles = { ...p.moviles, ...r.moviles };
   (r.fotos || []).forEach((f, i) => { if (p.fotos[i] && f?.puntos) Object.assign(p.fotos[i].puntos, f.puntos); });
   return p;
 }
-async function preguntar(partes, images) {
-  const p = await sample.json(partes.filter(Boolean).join("\n\n"), { images, modelTier: "complex", cache: false, signal: corte3d.signal });
-  if (corte3d.signal.aborted) throw { code: "cancelled" };
+/** Pregunta y devuelve el JSON. Si la respuesta es tan larga que se corta, le pide que siga donde lo dejó. */
+async function preguntarIA(it, texto, images) {
+  const signal = corte3d.signal; let sal = "", turnos = texto;
+  for (let n = 0; n < 4; n++) {
+    const r = await sample(turnos, { images, model: MODELO_IA, modelTier: "complex", cache: false, signal });
+    if (signal.aborted) throw { code: "cancelled" };
+    const quien = r.modelApplied ? NOMBRES_IA[r.modelApplied] || r.modelApplied : `Claude (nivel ${{ complex: "máximo", default: "normal", quick: "rápido" }[r.modelTierApplied] || "automático"})`;
+    if (!it.ia?.includes(quien)) it.ia = [...(it.ia || []), quien];
+    let t = r.text; if (n) { t = t.replace(/^\s*```\w*\n?/, ""); for (let k = Math.min(200, sal.length, t.length); k > 5; k--) if (sal.endsWith(t.slice(0, k))) { t = t.slice(k); break; } }
+    sal += t;
+    if (!r.truncated) break;
+    sal = sal.trimEnd(); it.detalle = "La IA sigue escribiendo piezas"; pintarCola();
+    turnos = [{ role: "user", content: texto }, { role: "assistant", content: sal }, { role: "user", content: "Tu respuesta se ha cortado por ser larga. Sigue exactamente en el carácter siguiente al último que escribiste, sin repetir nada, sin explicar y sin bloque de código." }];
+  }
+  const a = sal.indexOf("{"), b = sal.lastIndexOf("}");
+  try { return JSON.parse(sal.slice(a, b + 1)); } catch { throw { code: "invalid_json" }; }
+}
+async function preguntar(it, partes, images) {
+  const p = await preguntarIA(it, partes.filter(Boolean).join("\n\n"), images);
   if (!p || typeof p !== "object" || Array.isArray(p)) throw { code: "invalid_json" };
   return p;
 }
 async function aplicar(it, nuevo) {
-  await rehacer(it, nuevo);
+  await rehacer(it, nuevo, true);
   if (it.plano) it.planos = [...(it.planos || []).slice(-9), it.plano];
   it.plano = nuevo;
 }
@@ -1022,10 +1127,10 @@ async function aplicar(it, nuevo) {
 async function procesar(it, correccion) {
   const dice = t => { it.detalle = t; pintarCola(); };
   it.estado = "trabajando";
-  if (!correccion) { dice("Sacando el volumen de la silueta"); await rehacer(it, it.plano); }
+  if (!correccion) { dice("Sacando el volumen de la silueta"); await rehacer(it, it.plano, true); }
   dice("Conectando con la IA");
   await conexion;
-  if (!puedeVer) { it.estado = "listo"; dice("Solo silueta, sin IA"); return; }
+  if (!puedeVer) { await rehacer(it); it.estado = "listo"; dice("Solo silueta, sin IA"); return; }
   if (!it.metodo) {
     dice(it.tomas.length ? `La IA mira las ${it.tomas.length + 1} fotos` : "La IA mira la foto");
     await mirarFotos(it);
@@ -1036,14 +1141,15 @@ async function procesar(it, correccion) {
   let guia, notas, imagenes;
   if (espacio) {
     const fotos = [it.fotos.frente, ...it.tomas];
-    guia = GUIA_ESPACIO; imagenes = await Promise.all(fotos.map(f => conCuadricula(f.lienzo)));
-    notas = fotos.length > 1 ? `Son ${fotos.length} fotos del mismo objeto. La 1 es la principal. ` + fotos.map((f, i) => `${i + 1}: ${f.vista || "sin descripción"}`).join("; ") + "." : "Es 1 foto: " + (f => f || "sin descripción")(fotos[0].vista) + ".";
+    const cerca = fotos.length === 1 && maxImagenes > 4 ? ampliaciones(await lienzoDe(fotos[0].url)) : [];
+    guia = GUIA_ESPACIO; imagenes = await Promise.all([...fotos.map(f => conCuadricula(f.lienzo)), ...cerca]);
+    notas = fotos.length > 1 ? `Son ${fotos.length} fotos del mismo objeto. La 1 es la principal. ` + fotos.map((f, i) => `${i + 1}: ${f.vista || "sin descripción"}`).join("; ") + "." : "Es 1 foto: " + (f => f || "sin descripción")(fotos[0].vista) + "." + (cerca.length ? " Después van 4 ampliaciones de esa MISMA foto con su misma numeración: úsalas para leer los puntos con precisión y ver las piezas pequeñas. En \"fotos\" va solo una." : "");
   } else { const c = cuadricula(it); guia = GUIA_IMAGEN; notas = c.medidas; imagenes = [await c.blob]; }
   const valida = p => { if (espacio) return planoEspacio(it, p); if (!Array.isArray(p.partes) || !p.partes.length) throw { code: "invalid_json" }; return p; };
   if (!correccion && !it.creado) {
     dice("La IA estudia el volumen (1 a 3 min)");
     const crea = async extra => {
-      const p = valida(await preguntar([guia, notas, extra], imagenes));
+      const p = valida(await preguntar(it, [guia, notas, extra], imagenes));
       dice("Esculpiendo"); await aplicar(it, p); return p;
     };
     let p;
@@ -1059,21 +1165,21 @@ async function procesar(it, correccion) {
     try {
       const m = it.modelo, actualJSON = "JSON actual:\n" + JSON.stringify(espacio ? { ...it.plano, fotos: it.plano.fotos.map(({ puntos }) => ({ puntos })) } : it.plano);
       const p = espacio
-        ? await preguntar([guia, notas, GUIA_REVISION_ESPACIO, pide, m.avisos.length && "Medido por el programa. Se salen de la silueta: " + m.avisos.join("; ") + ".", m.corregidos.length && "Puntos que no cuadraban y ha habido que mover (nombre, unidades): " + m.corregidos.map(c => c.join(" ")).join("; ") + ".", actualJSON],
+        ? await preguntar(it, [guia, notas, GUIA_REVISION_ESPACIO, pide, m.avisos.length && "Medido por el programa. Se salen de la silueta: " + m.avisos.join("; ") + ".", m.corregidos.length && "Puntos que no cuadraban y ha habido que mover (nombre, unidades): " + m.corregidos.map(c => c.join(" ")).join("; ") + ".", actualJSON],
           [await comparar(it), await vistasDe(it), ...imagenes].slice(0, maxImagenes))
-        : await preguntar([guia, notas, GUIA_REVISION, pide, actualJSON], [imagenes[0], await vistasDe(it)]);
+        : await preguntar(it, [guia, notas, GUIA_REVISION, pide, actualJSON], [imagenes[0], await vistasDe(it)]);
       if (p.listo) break;
       const antes = m.cobertura;
       await aplicar(it, espacio ? conCambios(it, p) : valida(p));
-      if (!correccion && it.modelo.cobertura < antes - (espacio ? .03 : .08)) { it.plano = it.planos.pop(); await rehacer(it); break; }   // ha empeorado
+      if (!correccion && it.modelo.cobertura < antes - (espacio ? .03 : .08)) { it.plano = it.planos.pop(); it.modelo = null; break; }   // ha empeorado
     } catch (e) {
       // ya hay un modelo: un fallo en la revisión no lo estropea, salvo que se haya parado o no quede uso
       if (correccion || e.anulado || ["cancelled", "rate_limited", "not_granted", "session_expired"].includes(e.code)) throw e;
-      if (!it.modelo) await rehacer(it);
       break;
     }
     guardarCola();
   }
+  dice("Dando el acabado final"); await rehacer(it);
   it.estado = "listo"; dice("Terminado");
 }
 
@@ -1104,6 +1210,7 @@ async function trabajar() {
       if (sinUso) decir(textoError(e), true);
     }
     enMarcha = null;
+    if (it === actual && it.modelo?.rapido) rehacerAviso();
     if (it !== actual) it.modelo = null;   // se rehace al abrirlo; así no llena la memoria
     guardarCola(); pintarCola();
   }
@@ -1226,7 +1333,7 @@ $("fotoMas").onchange = async e => {
   const f = [...e.target.files], it = actual, fallos = []; e.target.value = "";
   if (!f.length || !it) return;
   const nuevas = await abrirTodas(topeTomas(f, it.tomas.length + 1, fallos), fallos);
-  if (nuevas.length && cola.includes(it) && it !== enMarcha) { it.tomas.push(...nuevas); it.creado = false; it.metodo = null; encolar(it); guardarCola(); }   // con más información, se rehace solo
+  if (nuevas.length && cola.includes(it) && it !== enMarcha) { it.tomas.push(...nuevas); it.creado = false; it.metodo = null; it.ia = null; encolar(it); guardarCola(); }   // con más información, se rehace solo
   if (fallos.length) decir(fallos.join("\n"), true);
 };
 const zona = $("zona"), soloImagenes = l => [...(l || [])].filter(f => f.type.startsWith("image/"));
@@ -1238,9 +1345,9 @@ addEventListener("paste", e => { const f = soloImagenes(e.clipboardData?.files);
 let esperaR;
 const pronto = () => { clearTimeout(esperaR); esperaR = setTimeout(() => { if (actual !== enMarcha) rehacerAviso(); }, 350); };
 $("tolerancia").addEventListener("input", () => { if (!actual || actual === enMarcha) return; actual.tolerancia = +$("tolerancia").value; actual.mini = null; verRecorte(); pronto(); });
-for (const i of ["detalle", "grosor"]) $(i).addEventListener("input", pronto);
+for (const i of ["detalle", "grosor", "triangulos", "textura"]) $(i).addEventListener("input", pronto);
 $("altura").onchange = mostrar3d;
-$("crear3d").onclick = () => { actual.creado = false; actual.metodo = null; encolar(actual); };
+$("crear3d").onclick = () => { actual.creado = false; actual.metodo = null; actual.ia = null; encolar(actual); };
 $("corregir").onclick = () => { const t = $("correccion").value.trim(); if (t) encolar(actual, t); else decir("Escribe qué hay que corregir.", true); };
 $("parar3d").onclick = () => { corte3d?.abort(); enMarcha?.anular?.(); };
 $("continuar").onclick = () => { for (const x of cola) if (x.estado === "pausa" || x.estado === "error") { x.estado = "espera"; x.detalle = "En cola"; } decir(""); pintarCola(); trabajar(); };
@@ -1251,8 +1358,7 @@ $("descargarTodo").onclick = async () => {
   try {
     for (const [i, it] of listos.entries()) {
       decir(`Preparando ${i + 1} de ${listos.length}: ${it.nombre}`);
-      const m = it.modelo || await rehacer(it);
-      for (const [n, d] of Object.entries(await paquete(m))) todo[`${String(i + 1).padStart(2, "0")}-${nombreArchivo(it.nombre)}/${n}`] = d;
+      for (const [n, d] of Object.entries(await paquete(it, it.modelo))) todo[`${String(i + 1).padStart(2, "0")}-${nombreArchivo(it.nombre)}/${n}`] = d;
       if (it !== actual) it.modelo = null;
     }
     await guardarArchivo("modelos-3d.zip", zip(todo)); decir("");
@@ -1268,15 +1374,15 @@ const almacen = (modoTx, f) => new Promise((bien, mal) => {
   a.onsuccess = () => { const q = f(a.result.transaction("datos", modoTx).objectStore("datos")); q.onsuccess = () => { a.result.close(); bien(q.result); }; q.onerror = () => { a.result.close(); mal(q.error); }; };
 });
 function guardarCola() {
-  const datos = cola.filter(x => x.estado !== "ejemplo").map(({ id, nombre, tolerancia, plano, planos, estado, detalle, correccion, creado, metodo, tomas, fotos }) =>
-    ({ id, nombre, tolerancia, plano, planos, estado, detalle, correccion, creado, metodo,
+  const datos = cola.filter(x => x.estado !== "ejemplo").map(({ id, nombre, tolerancia, plano, planos, estado, detalle, correccion, creado, metodo, ia, tomas, fotos }) =>
+    ({ id, nombre, tolerancia, plano, planos, estado, detalle, correccion, creado, metodo, ia,
       tomas: tomas.map(({ url, vista, contorno, tolerancia }) => ({ url, vista, contorno, tolerancia })), fotos: { frente: fotos.frente.url }, principal: { vista: fotos.frente.vista, contorno: fotos.frente.contorno } }));
   try { almacen("readwrite", s => s.put(datos, "cola")).catch(() => {}); } catch {}
 }
 async function recuperarCola() {
   let datos; try { datos = await almacen("readonly", s => s.get("cola")); } catch {}
   for (const d of datos || []) try {
-    const abre = async (url, m) => { const i = await abrirImagen(url); return { ...m, url, lienzo: aLienzo(i, i.naturalWidth, i.naturalHeight) }; };
+    const abre = async (url, m) => ({ ...m, url, lienzo: reducir(await lienzoDe(url), 1280) });
     const fotos = { frente: await abre(d.fotos.frente, { ...d.principal, tolerancia: d.tolerancia }) }, tomas = [];
     for (const t of d.tomas || []) tomas.push(await abre(t.url, t));
     if (d.plano && !d.metodo) d.metodo = "recto";      // guardado con la versión anterior
@@ -1290,7 +1396,7 @@ async function recuperarCola() {
 function cambiarModo(m) {
   modo = m;
   for (const [tab, caja, v] of [["tabImagen", "modoImagen", "imagen"], ["tabTexto", "modoTexto", "texto"]]) { $(tab).setAttribute("aria-selected", v === m); $(caja).hidden = v !== m; }
-  $("soloMalla").parentElement.hidden = m !== "imagen";
+  $("verComo").parentElement.hidden = m !== "imagen"; $("moverPiezas").checked = false; $("moverPiezas").parentElement.hidden = true;
   $("descargar").disabled = true;
   decir("");
   if (m === "texto") actualizar(); else if (actual) verModelo(actual);
@@ -1306,7 +1412,7 @@ async function ponerEjemplo() {
 }
 async function arrancarImagen(previo) {
   try {
-    (previo?.ajustes || []).forEach((v, i) => { if (v) $(AJUSTES[i]).value = v; });
+    (previo?.ajustes || []).forEach((v, i) => { const c = $(AJUSTES[i]); if (v && (!c.options || [...c.options].some(o => o.value === v))) c.value = v; });
     $("correccion").value = previo?.correccion || "";
     const subidas = cola.length;
     await recuperarCola();

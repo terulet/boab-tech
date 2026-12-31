@@ -13,7 +13,7 @@ FORMAS (campo "tipo"):
 - "silueta": puntos:[[x,y],...] (8 a 40, siguiendo el contorno en la imagen), z (centro del grosor), grosor (total), abombado (0 plano, 1 redondo). Hojas de espada, capas, alas, orejas, pelo, telas, logotipos, asas
 rot:[rx,ry,rz] en grados, alrededor de c, en elipsoide, caja, cilindro, toro y torno (el torno gira alrededor del centro de su perfil) (rz gira en el sentido del reloj; ry lleva el frente hacia la derecha; rx lleva el frente hacia abajo; se aplican en ese orden rx, ry, rz). Un cilindro que apunta a quien mira (un foco, un botón) lleva rot:[90,0,0].
 Opcionales en todas: fusion (0 a 80, por defecto 12: cuánto se funde con todo lo ya colocado; 0-6 piezas duras separadas, 10-25 normal, 30+ carne o arcilla). espejo:true crea también la copia simétrica respecto a x=ejeX. resta:true vacía lo ya colocado antes que ella y su color pinta la pared del hueco (interior de una taza, ventanilla); lo que va dentro (el café) se pone después.
-En cada parte: "nombre"; "color" (#rrggbb, tono medio de esa parte); "detras": color que tendría vista por detrás y de lado, o "igual" si por detrás es como por delante (una espada, una tela). Una cabeza con cara lleva "detras" con el color del pelo o de la piel, para que la cara no salga repetida en la nuca.
+En cada parte: "nombre"; "material" (pintura, metal, cromo, goma, plastico, cristal, cuero, tela, madera, piedra, ceramica, piel o pelo: da el brillo); "color" (#rrggbb, tono medio de esa parte); "detras": color que tendría vista por detrás y de lado, o "igual" si por detrás es como por delante (una espada, una tela). Una cabeza con cara lleva "detras" con el color del pelo o de la piel, para que la cara no salga repetida en la nuca.
 
 CÓMO HACERLO BIEN
 1. Piensa en el objeto real y en sus proporciones de lado. Cabeza: fondo parecido al ancho. Torso humano: fondo 50-65 % del ancho. Una moto, un coche o un animal visto de lado: fondo pequeño comparado con el largo.
@@ -64,6 +64,8 @@ rot:[rx,ry,rz] en grados alrededor de c (rz en el sentido del reloj; ry lleva el
 En todas: "nombre", "color" (#rrggbb, tono medio), fusion (0-6 piezas duras, 10-25 blando, por defecto 12).
 Para no repetir: espejoZ:true copia al otro lado de z=0 (con "simetria":"z"); espejo:true copia al otro lado de ejeX (con "x"); repite:{"n":6,"paso":[dx,dy,dz]} en fila (aletas, muelles, lamas); radial:{"n":5,"c":[x,y]} alrededor de un eje en z (radios). El paso va en los ejes del objeto, aunque la pieza esté girada. repite y radial se pueden combinar con un espejo. resta:true vacía.
 unico:true en lo que SOLO está en un lado (un escape, la cadena): así no toma el color del lado contrario.
+"material" en cada pieza: pintura, metal, cromo, goma, plastico, cristal, cuero, tela, madera, piedra, ceramica, piel o pelo. De él depende el brillo.
+PIEZAS MÓVILES. Lo que en un juego debe moverse solo (ruedas, hélices, torretas, puertas, un cañón) lleva en TODAS sus piezas el mismo "movil":"rueda delantera" (nombre a tu gusto, uno por conjunto, 8 como mucho). Una rueda incluye cubierta, llanta, radios, buje y disco, pero no la horquilla. En "moviles" da de cada conjunto su "pivote" [x,y,z], su "eje" de giro (x, y o z) y "giro": 360 si da vueltas enteras, o los grados que se abre. Si nada se mueve, no pongas ninguno.
 
 CÓMO HACERLO BIEN
 1. Primero las medidas grandes, luego las piezas. Entre 25 y 90 entradas en "partes" (las copias no cuentan), todas las que den relieve. Lo dibujado en la superficie ya lo pone la foto.
@@ -73,9 +75,9 @@ CÓMO HACERLO BIEN
 5. No aplanes: una llanta tiene fondo, un depósito es ancho arriba y estrecho atrás, un asiento es curvo.
 
 Responde SOLO con JSON compacto, sin espacios de más:
-{"nombre":"","simetria":"z","ejeX":500,"ejeZ":0,"puntos":{"ejeT":[152,448,55]},"fotos":[{"puntos":{"ejeT":[168,462]},"huecos":[]}],"partes":[{"nombre":"","tipo":"","color":"#rrggbb"}]}`;
+{"nombre":"","simetria":"z","ejeX":500,"ejeZ":0,"puntos":{"ejeT":[152,448,55]},"fotos":[{"puntos":{"ejeT":[168,462]},"huecos":[]}],"moviles":{"rueda":{"pivote":[150,450,0],"eje":"z","giro":360}},"partes":[{"nombre":"","tipo":"","color":"#rrggbb","material":"pintura"}]}`;
 
 const GUIA_REVISION_ESPACIO = `Revisa el modelo. Imagen 1: a la izquierda las fotos reales y a la derecha el modelo visto desde el mismo sitio. Imagen 2: el modelo en cuatro vistas (costado de z positiva, tres cuartos, desde un extremo, costado contrario). Después van las fotos con cuadrícula.
 Compara pieza por pieza. Busca, por orden: piezas que faltan, piezas mal colocadas o con el tamaño equivocado (fíjate en si su color cae encima de otra pieza), zonas cortadas en recto o con escalones (la pieza se salía de la silueta: redúcela), volúmenes planos o demasiado anchos en las otras vistas, piezas sueltas en el aire, y puntos de referencia mal leídos. Si ya es fiel, responde solo {"listo":true}. Si no, devuelve SOLO los cambios en JSON compacto:
-{"cambia":[partes enteras con sus campos nuevos; se sustituye la que tenga el mismo nombre],"nuevas":[partes que faltan],"quita":["nombre",...],"puntos":{los que cambien},"fotos":[{"puntos":{los que cambien}}]}`;
+{"cambia":[partes enteras con sus campos nuevos; se sustituye la que tenga el mismo nombre],"nuevas":[partes que faltan],"quita":["nombre",...],"puntos":{los que cambien},"moviles":{los que cambien},"fotos":[{"puntos":{los que cambien}}]}`;
 if (typeof module !== "undefined") module.exports = { GUIA_IMAGEN, GUIA_REVISION, GUIA_MIRAR, GUIA_ESPACIO, GUIA_REVISION_ESPACIO };
