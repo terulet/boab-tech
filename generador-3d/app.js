@@ -165,8 +165,8 @@ function mostrar() {
   pintarDatos(); pintarEstilo(); pintarColores(); pintar();
 }
 function pintarDatos() {
-  const it = actual, m = it?.modelo, c = m?.cuenta || {}, n = v => v.toLocaleString("es"); if (!m || modo === "pieza") return; const k = it.alto / m.alto, t = visor.malla?.tam.map(v => v * k) || [], metros = Math.max(...t) >= 300, piezas = (m.grupos || []).filter(g => g.nombre && g.giro).length;
-  $("datos").textContent = [m.objetos ? it.nombre + " · " + m.objetos + " objetos" : it.estado === "ejemplo" && "Ejemplo", t.length && t.map(v => cifra(metros ? v / 100 : v)).join(" × ") + (metros ? " m" : " cm"), c.cubos && n(c.cubos) + " cubos", c.ladrillos && n(c.ladrillos) + " ladrillos", n(m.idx.length / 3) + " triángulos", piezas && !m.huesos && `${piezas} ${piezas === 1 ? "pieza móvil" : "piezas móviles"}`, m.huesos && "con esqueleto", it.ia?.length && "hecho con " + it.ia.join(" y ")].filter(Boolean).join(" · ");
+  const it = actual, m = it?.modelo, c = m?.cuenta || {}, n = v => v.toLocaleString("es"); if (!m || modo === "pieza") return; const k = it.alto / m.alto, t = visor.malla?.tam.map(v => v * k) || [], metros = Math.max(...t) >= 300, piezas = (m.grupos || []).filter(g => g.nombre && g.giro).length, avance = m.rapido && it !== enMarcha;      // un avance de pocas caras: que nadie lo tome por el modelo terminado
+  $("datos").textContent = [avance && "Vista rápida, afinando el acabado…", m.objetos ? it.nombre + " · " + m.objetos + " objetos" : it.estado === "ejemplo" && "Ejemplo", t.length && t.map(v => cifra(metros ? v / 100 : v)).join(" × ") + (metros ? " m" : " cm"), c.cubos && n(c.cubos) + " cubos", c.ladrillos && n(c.ladrillos) + " ladrillos", !avance && n(m.idx.length / 3) + " triángulos", piezas && !m.huesos && `${piezas} ${piezas === 1 ? "pieza móvil" : "piezas móviles"}`, m.huesos && "con esqueleto", it.ia?.length && "hecho con " + it.ia.join(" y ")].filter(Boolean).join(" · ");
 }
 
 /* Una pieza, tocándola */
@@ -329,7 +329,7 @@ async function rehacerAviso() {
   try { decir("Esculpiendo…"); if (it.tipo === "texto" && !it.plano) await prepararPlano(it); if (it !== actual) { if (turno === turnoAviso) decir(""); return; }
     if (!it.modelo && it.plano?.partes?.length > 60 && !it.estilo) { await rehacer(it, { rapido: 2 }); if (it !== actual || turno !== turnoAviso) return; decir("Esculpiendo el detalle…"); }      // lo grande tarda: mientras, se ve un avance
     await rehacer(it); if (it.estado !== "ejemplo") { it.mini = retratar(it.modelo) || it.mini; pintarCola(); guardarCola(); } if (turno === turnoAviso) decir(visor.ok ? "" : "Este navegador no puede mostrar 3D, pero la descarga funciona.", !visor.ok); }
-  catch (e) { if (turno !== turnoAviso) return; decir(e.anulado ? "" : e.message, !e.anulado); if (!e.anulado) $("datos").textContent = "Sin modelo"; }
+  catch (e) { if (turno !== turnoAviso) return; decir(e.anulado ? "" : e.message, !e.anulado); if (!e.anulado) $("datos").textContent = it.modelo ? "Vista rápida, sin afinar" : "Sin modelo"; }
 }
 
 /* ───── Entrada de fotos y de ideas ───── */
