@@ -158,6 +158,25 @@ logro: Logro conseguido|Assoliment aconseguit|Trophy unlocked|Trophée obtenu|Er
 estadio_nuevo: Estadio nuevo|Estadi nou|New arena|Nouveau stade|Neue Arena|Nuovo stadio|Novo estádio
 cargando: Cargando|Carregant|Loading|Chargement|Lädt|Carico|Carregando
 combo: Racha|Ratxa|Combo|Série|Serie|Serie|Sequência
+super: Súper|Súper|Super|Super|Super|Super|Super
+lleno: ¡Súper listo!|Súper a punt!|Super ready!|Super prêt !|Super bereit!|Super pronto!|Super pronto!
+ko: ¡Destrozado!|Destrossat!|Destroyed!|Détruit !|Zerstört!|Distrutto!|Destruído!
+ko_yo: ¡Te han reventado!|T'han rebentat!|You blew up!|Tu as explosé !|Du bist explodiert!|Sei esploso!|Você explodiu!
+t_super: ¡Botón encendido: suelta tu súper!|Botó encès: deixa anar el teu súper!|Button lit: unleash your super!|Bouton allumé : lâche ton super !|Knopf leuchtet: Super zünden!|Pulsante acceso: scatena il super!|Botão aceso: solte o seu super!
+s_martillo: Martillazo|Cop de martell|Hammer Drop|Coup de marteau|Hammerschlag|Martellata|Martelada
+s_tornado: Tornado|Tornado|Tornado|Tornade|Tornado|Tornado|Tornado
+s_torreta: Ametralladora|Metralladora|Machine gun|Mitrailleuse|Maschinen\u00adgewehr|Mitragliatrice|Metralhadora
+s_reactor: Reactor|Reactor|Afterburner|Réacteur|Nachbrenner|Reattore|Reator
+s_terremoto: Terremoto|Terratrèmol|Earthquake|Séisme|Erdbeben|Terremoto|Terremoto
+s_salva: Ocho misiles|Vuit míssils|Eight missiles|Huit missiles|Acht Raketen|Otto missili|Oito mísseis
+z_martillo: Salta y cae como una bomba|Salta i cau com una bomba|Leaps up and lands like a bomb|Saute et retombe comme une bombe|Springt und schlägt ein wie eine Bombe|Salta e cade come una bomba|Salta e cai como uma bomba
+z_tornado: Gira y lanza todo lo que toca|Gira i llança tot el que toca|Spins and flings all it touches|Tourne et projette tout|Dreht sich und schleudert alles weg|Gira e scaglia tutto|Gira e lança tudo o que toca
+z_torreta: Dispara solo a la bomba y al rival|Dispara sol a la bomba i al rival|Auto-fires at bomb and rival|Tire seule sur la bombe et le rival|Schießt von allein auf Bombe und Gegner|Spara da sola a bomba e rivale|Atira sozinho na bomba e no rival
+z_reactor: Vuela y deja un rastro de fuego|Vola i deixa un rastre de foc|Blasts off, leaving a fire trail|Fonce en laissant une traînée de feu|Rast los und zieht eine Feuerspur|Sfreccia e lascia una scia di fuoco|Dispara e deixa um rastro de fogo
+z_terremoto: Rompe el suelo en línea recta|Trenca el terra en línia recta|Splits the ground in a line|Fend le sol en ligne droite|Reißt den Boden in einer Linie auf|Spacca il suolo in linea retta|Racha o chão em linha reta
+z_salva: Misiles que persiguen al rival|Míssils que persegueixen el rival|Missiles that chase the rival|Des missiles qui traquent le rival|Raketen, die den Gegner jagen|Missili che inseguono il rivale|Mísseis que perseguem o rival
+l_ko: Revienta 25 coches|Rebenta 25 cotxes|Destroy 25 cars|Détruis 25 voitures|Zerstöre 25 Autos|Distruggi 25 auto|Destrua 25 carros
+l_super: Usa 30 súper|Fes servir 30 súpers|Use 30 supers|Utilise 30 supers|Zünde 30 Super|Usa 30 super|Use 30 supers
 `;
 export const textos = Object.fromEntries(LENG.map(l => [l, {}]));
 for (const f of T.trim().split('\n')) { const i = f.indexOf(': '), k = f.slice(0, i), v = f.slice(i + 2).split('|'); if (v.length !== LENG.length) throw new Error('faltan idiomas en ' + k + ' ' + v.length); LENG.forEach((l, j) => { textos[l][k] = v[j]; }); }

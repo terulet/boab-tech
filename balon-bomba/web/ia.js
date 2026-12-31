@@ -1,9 +1,9 @@
 // Rivales automáticos con errores humanos: tardan en reaccionar, fallan la puntería y no siempre usan bien el turbo.
 import { CAMPO as C } from './datos.js'; import { giro } from './sim.js';
 const H = Math.hypot, lim = (v, a, b) => Math.max(a, Math.min(b, v));
-export const cerebro = () => ({ t: 0, m: { x: 0, y: 0, turbo: 0, arma: 0 }, ex: 0, ez: 0, tu: 0, ar: 0 });
+export const cerebro = () => ({ t: 0, m: { x: 0, y: 0, turbo: 0, arma: 0, super: 0 }, ex: 0, ez: 0, tu: 0, ar: 0 });
 export function piensa(s, a, q, dt, rnd, n = a.nivel) {
-  const m = q.m; q.t -= dt; if (q.tu > 0) q.tu -= dt; m.turbo = q.tu > 0 ? 1 : 0; m.arma = 0; if (q.t > 0 || a.atur > 0) return m; q.t = (.34 - .27 * n) * (.7 + rnd() * .6);
+  const m = q.m; q.t -= dt; if (q.tu > 0) q.tu -= dt; m.turbo = q.tu > 0 ? 1 : 0; m.arma = 0; m.super = 0; if (q.t > 0 || a.atur > 0) return m; q.t = (.34 - .27 * n) * (.7 + rnd() * .6);
   const err = 5.2 * (1 - n) ** 1.3; q.ex += ((rnd() - .5) * 2 * err - q.ex) * .5; q.ez += ((rnd() - .5) * 2 * err - q.ez) * .5;
   const g = a.eq ? 1 : -1; let tx, tz, prisa = 0;                                   // g: sentido de ataque en z
   const ve = (x, z, k = 1) => { const d = H(x - a.x, z - a.z) || 1; m.x = (x - a.x) / d * k; m.y = -(z - a.z) / d * k; return d; };
@@ -11,6 +11,7 @@ export function piensa(s, a, q, dt, rnd, n = a.nivel) {
     const v = s.autos.filter(o => o.vivo && o !== a), p = v.find(o => o.porta);
     if (a.porta) { let o = null, bd = 1e9; for (const w of v) { const d = H(w.x - a.x, w.z - a.z) + (w.pasaT > 0 ? 12 : 0); if (d < bd) { bd = d; o = w; } } if (o) { const k = bd / 32; ve(o.x + o.vx * k + q.ex * .6, o.z + o.vz * k + q.ez * .6); if (bd < 14 && a.turbo > .35 && rnd() < .3 + n * .5) q.tu = .4; } }
     else if (p) { const d = H(p.x - a.x, p.z - a.z); let x = a.x + (a.x - p.x) / d * 12, z = a.z + (a.z - p.z) / d * 12; if (Math.abs(x) > 17 || Math.abs(z) > 29) { const s1 = Math.sign((a.x - p.x) * -a.z + (a.z - p.z) * a.x) || 1; x = a.x * .55 - a.z / 30 * 14 * s1; z = a.z * .75 + a.x / 18 * 16 * s1; } ve(x + q.ex, z + q.ez, d > 24 - n * 4 ? .5 : 1); if (d < 9 && a.turbo > .4 && rnd() < n * .7) q.tu = .35; }
+    if (a.fur >= 1 && rnd() < .1 + n * .3 && v.some(w => H(w.x - a.x, w.z - a.z) < 13)) m.super = 1;
     if (a.arma && rnd() < .25 + n * .3 && (a.porta || (p && H(p.x - a.x, p.z - a.z) < 14))) m.arma = 1; return m;
   }
   // bomba más urgente para mí
@@ -24,6 +25,7 @@ export function piensa(s, a, q, dt, rnd, n = a.nivel) {
   if (det > 1.5 && Math.abs(lat) < det * (.75 + .2 * n) + 1.5) { const c = lim(lat / (det + 1), -1, 1); ve(px - dx * .5 + -dz * c * 2.2 + q.ex * .45, pz - dz * .5 + dx * c * 2.2 + q.ez * .45); if (D < 13 && D > 4 && a.turbo > .3 && rnd() < .12 + n * .55 && Math.abs(giro(Math.atan2(px - a.x, pz - a.z) - a.a)) < .5) q.tu = .3 + n * .25; }
   else { const sd = Math.sign(lat) || 1, r = 6.4; tx = px - dx * r * 1.1 + dz * sd * (det < 1 ? r : 1.5); tz = pz - dz * r * 1.1 - dx * sd * (det < 1 ? r : 1.5); ve(lim(tx, -C.W + 2.2, C.W - 2.2) + q.ex * .5, lim(tz, -C.L + 2.4, C.L - 2.4) + q.ez * .5); prisa = b.z * g < -8 && D > 17 && Math.abs(lat) > 4; if (prisa && a.turbo > .45 && rnd() < n * .7) q.tu = .4;
     if (det < 1 && D < 8.5 && rnd() < .35 + n * .65) { const l = Math.abs(px) > C.W - 7 ? -Math.sign(px) || 1 : Math.sign(a.x - px) || 1; ve(px + l * 7.5, a.z - g * 5); if (Math.abs(a.x - px) < 3.4 && D < 5) { m.x *= .8; } q.tu = 0; } }   // del lado malo: abrirse y rodear, no empujarla a la puerta propia
+  if (a.fur >= 1 && !(a.sup > 0) && D < (a.c.hab === 'canon' ? 22 : a.c.hab === 'pala' ? 24 : a.c.hab === 'recarga' ? 8 : 17) && (det > -2 || a.c.hab === 'canon') && rnd() < .05 + n * .3) m.super = 1;
   if (a.arma) { const w = a.arma, mio = b.z * g; let u = 0; if (w === 'iman') u = D < 9 && det > 0; if (w === 'muro') u = mio < -14; if (w === 'mecha') u = mio > 13; if (w === 'cohete' || w === 'hielo' || w === 'titan') u = 1; if (u && rnd() < .15 + n * .45) m.arma = 1; }
   return m;
 }

@@ -85,7 +85,7 @@ export class Particulas {
       if(k>3.5&&k<4.5){float a=pow(1.-d,2.2)*(1.-l);gl_FragColor=vec4(co*a,0.);return;}
       float n=n3(vec3(u*2.4+sd*40.,sd*9.+l*1.8))*.65+n3(vec3(u*6.+sd*17.,l*3.))*.35;float a=smoothstep(1.,.25,d+n*.75-.25+l*.35);float li=.55+.45*u.y+.25*(n-.5);
       if(k<.5||k>4.5){a*=(1.-l)*smoothstep(0.,.06,l)*(k<.5?.62:.4);vec3 c=co*(uA*.8+uSc*.2*li);gl_FragColor=vec4(mix(c,uF,.12)*a,a);return;}
-      float t=(1.-l)*(1.35-d)*(.6+n*.9);vec3 f=vec3(3.6,.75,.09)*smoothstep(.2,.6,t)+vec3(3.4,2.5,1.1)*smoothstep(.62,1.15,t);vec3 sm=vec3(.09,.075,.07)*(uA+uSc*.15*li);float fu=smoothstep(.15,.5,t);a*=1.-smoothstep(.55,1.,l);gl_FragColor=vec4(mix(sm,f,fu)*a,a*mix(.75,.35,fu));}` });
+      float t=(1.-l)*(1.35-d)*(.6+n*.9);vec3 f=vec3(2.9,.55,.06)*smoothstep(.2,.62,t)+vec3(2.6,1.9,.6)*smoothstep(.72,1.25,t);vec3 sm=vec3(.09,.075,.07)*(uA+uSc*.15*li);float fu=smoothstep(.15,.5,t);a*=1.-smoothstep(.55,1.,l);gl_FragColor=vec4(mix(sm,f,fu)*a,a*mix(.8,.72,fu));}` });
     const q = this.malla = new T.Mesh(g, m); q.frustumCulled = false; q.renderOrder = 6; esc.add(q);
   }
   add(x, y, z, vx, vy, vz, vida, s0, s1, tipo, r = 1, g = 1, b = 1, grav = 0, freno = 2) { const i = this.i; this.i = (i + 1) % this.n; const [A, B, C, D] = this.D; A.setXYZW(i, x, y, z, U.t.value); B.setXYZW(i, vx, vy, vz, vida); C.setXYZW(i, s0, s1, tipo, freno); D.setXYZW(i, r, g, b, grav); this.sucio = 1; }
@@ -93,9 +93,11 @@ export class Particulas {
   limpia() { this.D[0].array.fill(-1e6); this.sucio = 1; }
   chispas(x, y, z, n, v, c = [6, 3, .8], nx = 0, nz = 0) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), q = rnd(.3, 1) * v; this.add(x, y, z, Math.sin(a) * q + nx * v * .7, rnd(.1, .9) * v, Math.cos(a) * q + nz * v * .7, rnd(.25, .6), rnd(.1, .2), 0, 2, c[0], c[1], c[2], 22, 1.6); } }
   bum(x, y, z, k = 1, c = [5, 1.6, .4]) {
-    this.add(x, y + 1, z, 0, 0, 0, .22, 9 * k, 14 * k, 4, 9, 6, 3.4, 0, 1); this.add(x, 0, z, 0, 0, 0, .55, 1, 17 * k, 3, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, 0, 1); this.add(x, 0, z, 0, 0, 0, .8, 1, 24 * k, 3, 1.2, 1, .8, 0, 1);
-    for (let i = 0; i < 22 * k; i++) { const a = rnd(0, 6.28), v = rnd(3, 17) * k; this.add(x + Math.sin(a), y + rnd(0, 1.5), z + Math.cos(a), Math.sin(a) * v, rnd(2, 13) * k, Math.cos(a) * v, rnd(.45, .95), 1.2 * k, rnd(2.4, 4.4) * k, 1, 1, 1, 1, -3, 3); }
-    for (let i = 0; i < 9 * k; i++) { const a = rnd(0, 6.28), v = rnd(4, 11) * k; this.add(x, y + 1, z, Math.sin(a) * v, rnd(3, 9), Math.cos(a) * v, rnd(.9, 1.7), 1.6 * k, rnd(3, 5) * k, 0, .16, .14, .13, -1.5, 2.6); }
+    this.add(x, y + 1, z, 0, 0, 0, .13, 7 * k, 11 * k, 4, 6, 4, 2.2, 0, 1); this.add(x, 0, z, 0, 0, 0, .5, 1, 19 * k, 3, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, 0, 1); this.add(x, 0, z, 0, 0, 0, .85, 1, 27 * k, 3, 1.1, .95, .8, 0, 1);
+    for (let i = 0; i < 14 * k; i++) { const a = rnd(0, 6.28), v = rnd(16, 30) * k; this.add(x + Math.sin(a) * 2, .5, z + Math.cos(a) * 2, Math.sin(a) * v, rnd(.5, 3), Math.cos(a) * v, rnd(.5, 1), 1.2 * k, rnd(3, 4.6) * k, 5, .62, .54, .45, 0, 3.4); }                       // anillo de polvo a ras de suelo
+    for (let i = 0; i < 13 * k; i++) { const a = rnd(0, 6.28), v = rnd(3, 9) * k; this.add(x + Math.sin(a), y + 1, z + Math.cos(a), Math.sin(a) * v, rnd(6, 13) * k, Math.cos(a) * v, rnd(1.2, 2.3), 1.8 * k, rnd(4, 6.5) * k, 0, .13, .115, .105, -2.5, 2.2); }   // columna de humo
+    for (let i = 0; i < 24 * k; i++) { const a = rnd(0, 6.28), v = rnd(3, 19) * k; this.add(x + Math.sin(a), y + rnd(0, 1.5), z + Math.cos(a), Math.sin(a) * v, rnd(3, 16) * k, Math.cos(a) * v, rnd(.4, 1.05), 1.2 * k, rnd(2.2, 4.2) * k, 1, 1, 1, 1, -3, 3.2); }
+    for (let i = 0; i < 7 * k; i++) { const a = rnd(0, 6.28), v = rnd(11, 21) * k, vy = rnd(12, 22) * k, sx = Math.sin(a) * v, sz = Math.cos(a) * v; for (let q = 0; q < 5; q++) this.add(x, y + 1, z, sx * (1 - q * .09), vy * (1 - q * .09), sz * (1 - q * .09), rnd(.7, 1.1) - q * .06, .9 * k - q * .1, 1.5 * k, 1, 1, 1, 1, 26, .5); }   // lenguas de fuego que salen volando
     this.chispas(x, y + 1, z, 26 * k, 26 * k, c);
   }
 }

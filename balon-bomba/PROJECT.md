@@ -8,10 +8,14 @@
 - 5 estadios con lugar, luz, mecánica y jefe propios: Desguace (rampas), Banquisa (resbala), Azotea Neón (portales), Volcán (lava y géiseres), Órbita (poca gravedad, dos bombas, vórtice).
 - 7 modos: duelo, 2 contra 2, demolición, patata caliente, resiste, jefe y dos en el mismo móvil. Liga de 30 misiones.
 - 6 coches con habilidad propia, 10 pinturas, 5 estelas. Las pinturas y estelas no dan ventaja.
-- 6 armas. Repetición de la mejor jugada. 14 logros. Monedas solo jugando: no hay compras.
+- 6 armas. Repetición de la mejor jugada. Monedas solo jugando: no hay compras.
 - Reto a un amigo sin servidor: código `BB1.` con semilla, daño y recorrido (sale su fantasma).
 - Segunda versión del arte, aspecto adulto: 6 coches, 5 jefes y la bomba rehechos de cero (coches 11.000 a 15.000 triángulos; jefes 15.000 a 18.000). Pintura a dos tonos con brillo metálico, dorsales, faros, remaches y desgaste.
 - Suelos, metales, hormigón, hielo y roca salen de fotos reales de materiales; cielos de fotos panorámicas.
+- **Súper de cada coche** (se carga golpeando): Bruto martillazo, Avispa tornado, Yunque ametralladora, Cometa reactor con rastro de fuego, Topadora terremoto, Tiburón ocho misiles. Botón encima del turbo; en teclado, Q y coma.
+- **Los coches se rompen**: 100 de chasis (arco en el aro del suelo), se queman, echan humo, revientan y vuelven cayendo del cielo. En patata caliente no.
+- Presentación de los dos coches antes de cada partida (se salta con un toque y no sale en la revancha), cámara más cerca y golpe de cámara a la puerta al marcar.
+- Explosiones por capas: fuego, lenguas, columna de humo, anillo de polvo y luz propia. Pintura con reflejos de estudio. 16 logros.
 - Fortalezas distintas en cada estadio, público esculpido, grúas, focos, chatarra y cajas nuevas. Los bloques caen, ruedan y se quedan.
 - Tu fortaleza se transparenta cuando tapa el coche o la bomba.
 - Todo se esculpe por código en `arte/` (taller) y se hornea en `web/mod/`. Música y efectos por código. Cero créditos gastados.
@@ -28,16 +32,16 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, 40 partidas por misión, piloto medio)
-- Gana entre 33 % y 98 %; las 30 misiones acaban siempre. Partida típica: 45 a 90 s.
-- Sin tocar nada: 0 a 8 % en solitario; hasta 25 % en 2 contra 2, porque el compañero también juega.
-- Con el arte nuevo: 40 a 91 dibujos y 235.000 a 441.000 triángulos por fotograma (lo más cargado: Desguace, y 2 contra 2 en apaisado). Se pasa del objetivo de 350.000 en parte: si un iPhone va justo, bajar primero el público y las grúas.
+- Gana entre 35 % y 98 %; dura entre 39 y 102 s. Sin tocar nada: 0 a 15 %. Las 30 misiones acaban siempre.
+- Los seis coches en duelo (60 partidas): ganan entre 43 % y 78 %; 1,5 súper por partida y entre 0,4 y 1,4 coches reventados. El Cometa es el más flojo.
+- Con el arte nuevo: hasta 91 dibujos y 235.000 a 476.000 triángulos por fotograma (lo más cargado: Desguace, y 2 contra 2 en apaisado). Se pasa del objetivo de 350.000 en parte: si un iPhone va justo, bajar primero el público y las grúas.
 - Las 30 misiones seguidas: sin errores y memoria estable (30 a 52 texturas).
 - Carpeta `web/`: unos 26 MB.
 
 ## Sin comprobar
 - Nada se ha probado en un iPhone real: fluidez, calor, tacto, vibración y volumen del sonido.
 - La app de iPhone no se ha compilado (hace falta un Mac con Xcode).
-- `dedo.mjs` dio un «MAL» una vez con otras pruebas a la vez (no se vio en qué paso); después, 6 de 6 bien, 3 de ellas con carga. Si vuelve, mirar primero las esperas fijas de la prueba.
+- (Antes de los súper) `dedo.mjs` dio un «MAL» una vez con otras pruebas a la vez (no se vio en qué paso); después, 6 de 6 bien, 3 de ellas con carga. Si vuelve, mirar primero las esperas fijas de la prueba.
 - La dificultad se ha medido con pilotos automáticos, no con personas.
 
 ## Siguiente paso
@@ -47,7 +51,7 @@
 3. En directo por internet: hace falta servidor (tiene coste). No empezado.
 
 ## Pruebas
-`bash pruebas/liga.sh 40 .5` equilibrio · `node pruebas/todo.mjs` 30 misiones en navegador · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs`
+`bash pruebas/liga.sh 40 .5` equilibrio · `node pruebas/todo.mjs` 30 misiones en navegador · `node pruebas/iphone.mjs web fotos` · `node pruebas/dedo.mjs fotos` · `node pruebas/idioma.mjs fotos` · `node pruebas/sonidos.mjs` · `node pruebas/sombras.mjs` · `node pruebas/coches.mjs 60` equilibrio entre coches · `node pruebas/super.mjs fotos 0` fotos de un súper
 
 ## Licencias
 - Three.js 0.170: MIT. Letra Barlow Condensed: OFL 1.1 (`web/letra/LICENSE-OFL.txt`).

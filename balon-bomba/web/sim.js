@@ -9,15 +9,15 @@ export function azar(s) { s = s >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) 
 export function crea(o) {
   let E = ESTADIOS[o.estadio || 0]; const g = o.regla; if (g === 'luna') E = { ...E, g: 12 }; if (g === 'patin') E = { ...E, agarre: .24 }; if (g === 'doble') E = { ...E, bombas: 2 };
   const s = {
-    o, E, modo: o.modo || 'duelo', rnd: azar(o.semilla || 7), t: 0, cuenta: o.cuenta ?? 2.6, reloj: o.tiempo ?? 90, autos: [], bombas: [], cajas: [], tiros: [], peligros: [], ev: [], fin: null, final: 0, fase: 1,
+    o, E, modo: o.modo || 'duelo', rnd: azar(o.semilla || 7), t: 0, cuenta: o.cuenta ?? 2.6, reloj: o.tiempo ?? 90, autos: [], bombas: [], cajas: [], tiros: [], peligros: [], rastro: [], ev: [], fin: null, final: 0, fase: 1,
     monti: E.monti.map(m => ({ ...m })), obst: E.obst.map(q => ({ ...q, x0: q.x, vx: 0 })), lava: (E.lava || []).map(q => ({ ...q })), geiser: (E.geiser || []).map((q, i) => ({ ...q, t: 3 + i * 1.6 })), pozoT: 0,
     bases: [0, 1].map(() => ({ vida: 100, max: 100, escudo: 0, cerrada: 0, roto: 0 })), espera: [], cajaT: 4, puntos: 0, combo: 0, comboT: 0,
-    est: { toques: 0, canon: 0, embes: 0, plenos: 0, armas: 0, pases: 0, vuelta: 0, espalda: 0, danoMin: 0, mejorCombo: 0, salvadas: 0 },
+    est: { ko: 0, sup: 0, toques: 0, canon: 0, embes: 0, plenos: 0, armas: 0, pases: 0, vuelta: 0, espalda: 0, danoMin: 0, mejorCombo: 0, salvadas: 0 },
   };
   MODOS[s.modo].crea(s, o); const y = s.autos[0]; if (o.mio) y.c = { ...y.c, ...o.mio }; if (o.vida && s.modo !== 'patata') s.bases[0].vida = s.bases[0].max = 100 + o.vida; if (o.arma) y.arma = o.arma; if (g === 'xxl') for (const b of s.bombas) { b.xxl = 1; b.R = 3.2; } return s;
 }
 const auto = (s, eq, x, z, o = {}) => {
-  const c = COCHES[o.coche || 0], a = { i: s.autos.length, eq, coche: o.coche || 0, c, R: c.R, masa: c.masa, x, y: 0, z, vx: 0, vy: 0, vz: 0, a: z > 0 ? PI : 0, va: 0, turbo: .6, on: 0, dash: 0, pT: 0, pA: 0, atur: 0, inm: 0, arma: null, iman: 0, hielo: 0, titan: 0, der: 0, vivo: 1, humano: o.humano || 0, nivel: o.nivel ?? .3, ...o.mas };
+  const c = COCHES[o.coche || 0], a = { i: s.autos.length, eq, coche: o.coche || 0, c, R: c.R, masa: c.masa, x, y: 0, z, vx: 0, vy: 0, vz: 0, a: z > 0 ? PI : 0, va: 0, turbo: .6, on: 0, dash: 0, pT: 0, pA: 0, atur: 0, inm: 0, arma: null, iman: 0, hielo: 0, titan: 0, der: 0, vivo: 1, fur: 0, sup: 0, supK: '', supT: 0, salud: 100, sano: 0, heT: 0, ko: 0, humano: o.humano || 0, nivel: o.nivel ?? .3, ...o.mas };
   s.autos.push(a); return a;
 };
 export function bomba(s, x, z, mecha, o = {}) { const xxl = s.o.regla === 'xxl' ? 1 : o.xxl || 0, b = { id: s.nb = (s.nb || 0) + 1, x, y: o.y ?? 16, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, R: xxl ? 3.2 : 2.25, xxl, mecha, max: mecha, ult: -1, quien: -1, tl: 0, port: 0, ...o.mas }; s.bombas.push(b); s.ev.push({ t: 'bomba', b }); return b; }
@@ -26,6 +26,43 @@ export function alto(s, x, z) { let h = 0; for (const m of s.monti) { const d = 
 const suma = (s, n) => { s.puntos += Math.round(n * (1 + Math.min(s.combo, 10) * .1)); };
 const cadena = s => { s.combo++; s.comboT = 4; s.est.mejorCombo = Math.max(s.est.mejorCombo, s.combo); };
 export function aturde(s, a, t, vy = 0, k = '') { if (a.inm > 0 || !a.vivo) return false; if (a.jefe) return false; if (a.titan > 0) t *= .3; if (a.c.hab === 'roca') t *= .55; a.atur = Math.max(a.atur, t); a.inm = t + .9; a.vy = Math.max(a.vy, vy); a.va = (s.rnd() < .5 ? -1 : 1) * 11; a.iman = 0; s.ev.push({ t: 'aturde', a, k }); return true; }
+
+// ---- furia y súper: se carga golpeando; cada coche tiene el suyo
+export const SUPER = { bruto: 'martillo', avispa: 'tornado', yunque: 'torreta', cometa: 'reactor', topadora: 'terremoto', tiburon: 'salva' };
+const DURA = { martillo: 1.6, tornado: 2.5, torreta: 2.4, reactor: 2.8, terremoto: .5, salva: .9 };
+export const furia = (s, a, n) => { if (!a || a.jefe || a.sup > 0 || s.cuenta > 0) return; const f = a.fur; a.fur = Math.min(1, f + n); if (f < 1 && a.fur >= 1) s.ev.push({ t: 'lleno', a }); };
+const meta = (s, a) => { const j = s.autos.find(q => q.jefe && q.eq !== a.eq); return j ? [j.x, j.z] : null; };
+// manda la bomba a la puerta contraria (o al jefe)
+function dispara(s, b, a, v, vy) { const j = meta(s, a), tx = j ? j[0] : lim(b.x * .2, -4, 4), tz = j ? j[1] : a.eq & 1 ? L : -L, w = Math.atan2(tx - b.x, tz - b.z); b.vx = Math.sin(w) * v; b.vz = Math.cos(w) * v; b.vy = Math.max(b.vy, vy); b.ult = a.eq; b.quien = a.i; s.ev.push({ t: 'canon', b, a, v, x: b.x, y: b.y, z: b.z, sup: 1 }); }
+// el chasis aguanta 100: al llegar a cero el coche revienta y vuelve cayendo del cielo
+function hiere(s, o, d, de) {
+  if (o.jefe || !o.vivo || o.sano > 0 || s.modo === 'patata' || s.fin !== null || s.cuenta > 0) return; d *= 1.55; if (o.titan > 0) d *= .4; if (o.sup > 0) d *= .3; if (o.c.hab === 'roca') d *= .75; o.salud -= d; o.heT = 4; furia(s, o, d * .0022); if (o.salud > 0) return;
+  o.salud = 0; o.vivo = 0; o.ko = 1.9; o.iman = o.titan = o.hielo = o.atur = o.sup = o.on = o.dash = 0; s.ev.push({ t: 'ko', a: o, x: o.x, y: o.y, z: o.z, vx: o.vx, vz: o.vz, de });
+  const p = s.autos[de]; if (p && p.eq !== o.eq) { furia(s, p, .25); if (de === 0) { s.est.ko++; cadena(s); suma(s, 150); } }
+  for (const b of s.bombas) { const q = H(b.x - o.x, b.z - o.z); if (q < 7) { b.vx += (b.x - o.x) / (q || 1) * 14; b.vz += (b.z - o.z) / (q || 1) * 14; b.vy += 5; } }
+}
+function vuelve(s, a) { a.vivo = 1; a.ko = 0; a.salud = 100; a.sano = 2.2; a.inm = 1.6; a.x = (s.rnd() - .5) * 10; a.z = a.eq & 1 ? -23 : 23; a.y = 14; a.vx = a.vz = 0; a.vy = -8; a.a = a.eq & 1 ? 0 : PI; a.va = 0; a.turbo = Math.max(a.turbo, .6); a.quema = 0; s.ev.push({ t: 'vuelve', a }); }
+function activa(s, a) {
+  const k = SUPER[a.c.id]; a.fur = 0; a.sup = DURA[k]; a.supK = k; a.supT = 0; a.supN = 0; a.inm = Math.max(a.inm, a.sup + .3); if (a.i === 0) { s.est.sup++; cadena(s); suma(s, 100); } s.ev.push({ t: 'super', a, k });
+  let b = null, bd = 1e9; for (const q of s.bombas) { const d = H(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; b = q; } } const o = s.autos.find(q => q.eq !== a.eq && q.vivo), j = meta(s, a);
+  if (k === 'martillo') { let tx = a.x + a.vx * .5, tz = a.z + a.vz * .5; if (b && bd < 26) { const gx = (j ? j[0] : 0) - b.x, gz = (j ? j[1] : a.eq & 1 ? L : -L) - b.z, g = H(gx, gz) || 1; tx = b.x + b.vx * .6 - gx / g * 3; tz = b.z + b.vz * .6 - gz / g * 3; } else if (o) { tx = o.x + o.vx * .5; tz = o.z + o.vz * .5; } const dx = tx - a.x, dz = tz - a.z, d = H(dx, dz) || 1, v = Math.min(36, d / .8); a.vx = dx / d * v; a.vz = dz / d * v; a.a = Math.atan2(dx, dz); a.vy = 20; a.y += .2; }
+  if (k === 'terremoto') { const q = b && bd < 30 ? b : o; const w = q ? Math.atan2(q.x - a.x, q.z - a.z) : a.a, n = s.nb * 100 + a.i; a.a = w; const X = a.x, Z = a.z; for (let i = 0; i < 11; i++) pon(s, .12 + i * .055, () => grieta(s, a, X + Math.sin(w) * (4 + i * 3.7), Z + Math.cos(w) * (4 + i * 3.7), n + s.t, i)); }
+}
+function grieta(s, a, x, z, n, i) {
+  if (Math.abs(x) > W || Math.abs(z) > L) return; s.ev.push({ t: 'impacto', x, z, r: 3.4, roca: 1 });
+  for (const o of s.autos) if (o.vivo && o.eq !== a.eq && H(o.x - x, o.z - z) < 4.6) { if (o.jefe) { if (!(a.supN & 1)) { a.supN |= 1; MODOS.jefe.resta(s, o, 14, 'cohete'); } } else if (aturde(s, o, 1.1, 15, 'super')) hiere(s, o, 45, a.i); }
+  for (const b of s.bombas) if (!(b.terT > s.t) && H(b.x - x, b.z - z) < 5) { b.terT = s.t + 1; dispara(s, b, a, 46, 8); }
+}
+function pasoSuper(s, a) {
+  a.sup -= DT; a.supT += DT; const k = a.supK, ene = s.autos.filter(q => q.eq !== a.eq && q.vivo);
+  if (k === 'martillo') { a.vy -= (50 - s.E.g) * DT; if (a.supT > .1 && a.y <= alto(s, a.x, a.z) + .1) { a.sup = 0; a.vx *= .25; a.vz *= .25; s.ev.push({ t: 'martillo', a, x: a.x, z: a.z }); for (const b of [...s.bombas]) if (H(b.x - a.x, b.z - a.z) < 12) dispara(s, b, a, 47 - H(b.x - a.x, b.z - a.z) * .8, 7); for (const o of ene) { const d = H(o.x - a.x, o.z - a.z) || 1; if (d < 12) { if (o.jefe) MODOS.jefe.resta(s, o, 14, 'cohete'); else { o.vx += (o.x - a.x) / d * 18; o.vz += (o.z - a.z) / d * 18; if (aturde(s, o, 1.1, 13, 'super')) hiere(s, o, 60 - d * 2.5, a.i); } } } } }
+  else if (k === 'tornado') { for (const o of [...ene, ...s.bombas]) { if (o.jefe) continue; const dx = a.x - o.x, dz = a.z - o.z, d = H(dx, dz) || 1; if (d < 10 && !(o.R && o.toco > 0) && !(o.port > .9)) { const f = 46 * (1 - d / 12) * DT; o.vx += (dx / d + dz / d * .5) * f; o.vz += (dz / d - dx / d * .5) * f; } } }
+  else if (k === 'reactor') { if (a.supT >= a.supN * .06) { a.supN++; if (a.y < 1) s.rastro.push({ x: a.x - Math.sin(a.a) * 2.4, z: a.z - Math.cos(a.a) * 2.4, t: 1.7, eq: a.eq, de: a.i }); } }
+  else if (k === 'torreta' || k === 'salva') {
+    const sal = k === 'salva', n = sal ? 8 : 15, ca = sal ? .1 : .15; if (a.supN < n && a.supT >= a.supN * ca + .1) { const i = a.supN++; let o = null, bd = 1e9; const L1 = i % 2 && ene.length ? ene : s.bombas.length ? s.bombas : ene; for (const q of L1) { const d = H(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; o = q; } } const w = o ? Math.atan2(o.x + (o.vx || 0) * bd / 70 - a.x, o.z + (o.vz || 0) * bd / 70 - a.z) : a.a;
+      s.tiros.push(sal ? { x: a.x, y: a.y + 2.4, z: a.z, a: a.a + (i - 3.5) * .32, eq: a.eq, de: a.i, o, t: 2.4, sup: 1 } : { x: a.x + Math.sin(w) * 2, y: a.y + 2.2, z: a.z + Math.cos(w) * 2, a: w, eq: a.eq, de: a.i, o, t: .9, bala: 1 }); s.ev.push({ t: 'fogon', a, w, sal }); }
+  }
+}
 
 function dana(s, lado, d, x, z, causa) {
   const b = s.bases[lado]; if (b.vida <= 0) return; b.vida = Math.max(0, b.vida - d); s.ev.push({ t: 'dano', lado, d, vida: b.vida, x, z, causa });
@@ -39,9 +76,9 @@ function rompe(s, lado, i) {   // el campo cambia: escombro que hace de rampa y 
 export function explota(s, b, causa, extra = 0) {
   s.bombas.splice(s.bombas.indexOf(b), 1); s.ev.push({ t: 'explota', x: b.x, y: b.y, z: b.z, xxl: b.xxl, causa, ult: b.ult });
   const m = b.xxl ? 1.6 : 1, v = H(b.vx, b.vz), r = 12 + b.xxl * 4;
-  for (const a of s.autos) if (a.vivo && !a.jefe) { const d = H(a.x - b.x, a.z - b.z); if (d < r) { const k = 1 - d / r, q = (10 + 24 * k) / (d || 1) / Math.sqrt(a.masa); a.vx += (a.x - b.x) * q; a.vz += (a.z - b.z) * q; a.vy = Math.max(a.vy, 5 + 9 * k); a.y += .05; if (k > .35) aturde(s, a, .35 + k * .6, 6 + 8 * k, 'bomba'); } }
+  for (const a of s.autos) if (a.vivo && !a.jefe) { const d = H(a.x - b.x, a.z - b.z); if (d < r) { const k = 1 - d / r, q = (10 + 24 * k) / (d || 1) / Math.sqrt(a.masa); a.vx += (a.x - b.x) * q; a.vz += (a.z - b.z) * q; a.vy = Math.max(a.vy, 5 + 9 * k); a.y += .05; if (k > .35) aturde(s, a, .35 + k * .6, 6 + 8 * k, 'bomba'); if (k > .15) hiere(s, a, (b.ult === a.eq ? 12 : 38) * k, b.quien); } }
   for (const c of s.bombas) { const d = H(c.x - b.x, c.z - b.z); if (d < r) { const q = 22 * (1 - d / r) / (d || 1); c.vx += (c.x - b.x) * q; c.vz += (c.z - b.z) * q; c.vy += 6; } }
-  if (causa === 'puerta') { const lado = b.z < 0 ? 1 : 0, rap = lim((v - 24) / 24, 0, 1); if (lado === 1 && b.quien === 0) { s.est.plenos++; cadena(s); } dana(s, lado, (s.dGol || 25) * (lado && s.o.golpe || 1) * m * (1 + .35 * rap), b.x, b.z, 'puerta'); }
+  if (causa === 'puerta') { const lado = b.z < 0 ? 1 : 0, rap = lim((v - 24) / 24, 0, 1); if (lado === 1 && b.quien === 0) { s.est.plenos++; cadena(s); } if (b.quien >= 0) furia(s, s.autos[b.quien], .12); for (const a of s.autos) if ((a.eq & 1) === lado) furia(s, a, .14); dana(s, lado, (s.dGol || 25) * (lado && s.o.golpe || 1) * m * (1 + .35 * rap), b.x, b.z, 'puerta'); }
   else if (causa === 'mecha' && s.modo !== 'jefe') { const lado = b.z < 0 ? 1 : 0, az = Math.abs(b.z); if (az > 5 && !s.bases[lado].cerrada && !(s.bases[lado].escudo > 0)) dana(s, lado, Math.round((5 + 15 * (az / L)) * m), b.x, b.z, 'mecha'); }
   MODOS[s.modo].tras?.(s, b, causa, extra);
 }
@@ -66,14 +103,15 @@ function entorno(s, o, R, bola) {   // obstáculos, lava, portales y pozo: igual
 }
 
 function pasoAuto(s, a, m) {
-  const c = a.c, E = s.E; for (const k of ['atur', 'inm', 'dash', 'hielo', 'titan', 'toco', 'quema']) if (a[k] > 0) a[k] -= DT;
+  const c = a.c, E = s.E; for (const k of ['atur', 'inm', 'dash', 'hielo', 'titan', 'toco', 'quema', 'sano', 'heT']) if (a[k] > 0) a[k] -= DT;
   a.R = (a.jefe ? a.R0 : c.R) * (a.titan > 0 ? 1.45 : 1); a.masa = (a.jefe ? 9 : c.masa) * (a.titan > 0 ? 2.6 : 1);
+  if (!a.jefe) { if (!(a.heT > 0) && a.salud < 100) a.salud = Math.min(100, a.salud + 5 * DT); if (s.fin === null) furia(s, a, .009 * DT); if (m?.super && !a.pS && a.fur >= 1 && !(a.sup > 0) && s.fin === null && s.cuenta <= 0 && !(a.atur > 0) && !(a.hielo > 0)) activa(s, a); a.pS = m?.super; if (a.sup > 0) pasoSuper(s, a); }
   const para = s.cuenta > 0 || a.atur > 0 || a.hielo > 0; let mx = m?.x || 0, mz = -(m?.y || 0), mg = Math.min(1, H(mx, mz)); if (para) mg = 0; if (mg < .12) mg = 0;
   const suelo = a.y <= alto(s, a.x, a.z) + .06, quiere = m?.turbo && !para; if (quiere && !a.pT && a.turbo > .14) { a.on = 1; a.dash = c.hab === 'turbo' ? .42 : .28; a.turbo -= .08; const v = H(a.vx, a.vz), k = c.hab === 'turbo' ? 14 : 10; a.vx += Math.sin(a.a) * k; a.vz += Math.cos(a.a) * k; s.ev.push({ t: 'turbo', a }); if (a.iman > 0) a.iman = .001; } a.pT = quiere;
   if (!quiere || a.turbo <= 0) a.on = 0;
   a.turbo = lim(a.turbo + (a.on ? -.5 : (s.o.regla === 'turbo' ? 2 : (c.hab === 'recarga' ? .19 : .13) * (c.rec || 1))) * DT, 0, 1);
   const fx = Math.sin(a.a), fz = Math.cos(a.a); let vf = a.vx * fx + a.vz * fz, vr = a.vx * fz - a.vz * fx;
-  const punta = (a.jefe ? a.vJ : c.punta * (a.porta ? 1.14 : 1) * (a.titan > 0 ? .92 : 1)) + (a.on ? 13 : 0), acel = (a.jefe ? 30 : c.acel) * (a.on ? 2 : 1), ag = c.agarre * E.agarre;
+  const punta = (a.jefe ? a.vJ : c.punta * (a.porta ? 1.14 : 1) * (a.titan > 0 ? .92 : 1)) + (a.on ? 13 : 0) + (a.sup > 0 ? { tornado: 7, reactor: a.on ? 6 : 18 }[a.supK] || 0 : 0), acel = (a.jefe ? 30 : c.acel) * (a.on || (a.sup > 0 && a.supK === 'reactor') ? 2.2 : 1), ag = c.agarre * E.agarre;
   if (a.atur > 0) { a.a += a.va * DT; a.va *= 1 - 1.6 * DT; vf *= 1 - 1.4 * DT; vr *= 1 - 1.4 * DT; }
   else if (suelo) {
     if (mg) { const d = giro(Math.atan2(mx, mz) - a.a), g = c.giro * (a.jefe ? a.gJ : 1) * (a.on ? .8 : 1), w = lim(d * 11, -g, g); a.va += (w - a.va) * Math.min(1, 16 * DT); const al = Math.cos(d); vf += (al > -.3 ? Math.max(al, .25) : -.2) * mg * acel * Math.max(0, 1 - Math.max(vf, 0) / punta) * 1.9 * DT; if (al < -.3) vf *= 1 - 2.6 * DT; }
@@ -86,7 +124,8 @@ function pasoAuto(s, a, m) {
   a.a = giro(a.a); a.x += a.vx * DT; a.z += a.vz * DT; a.y += a.vy * DT; a.vy -= E.g * DT; const h = alto(s, a.x, a.z);
   if (a.y <= h) { const pend = (alto(s, a.x + a.vx * DT, a.z + a.vz * DT) - h) / DT; if (a.vy < -9) s.ev.push({ t: 'cae', a, v: -a.vy }); a.y = h; a.vy = lim(pend, -14, 13); if (a.aire > .45) { a.turbo = Math.min(1, a.turbo + .12); } a.aire = 0; } else if (a.y > h + .4) a.aire = (a.aire || 0) + DT;
   const vp = pared(a, a.R, .3, !a.jefe && !s.bases[a.z < 0 ? 1 : 0].cerrada, s); if (vp > 12 && a.jefe && a.est === 'carga') { a.est = 'mareado'; a.jt = 2.6 - .3 * s.fase; s.ev.push({ t: 'jefeChoca', a }); }
-  if (!a.jefe) { entorno(s, a, a.R, 0); for (const q of s.lava) if (a.y < .5 && H(a.x - q.x, a.z - q.z) < q.r + .4 && !(a.quema > 0) && !(a.dash > 0)) { a.quema = .9; const d = H(a.x, a.z) || 1; a.vx = -a.x / d * 13; a.vz = -a.z / d * 6; a.vy = 11; a.y += .1; a.turbo = Math.max(0, a.turbo - .25); s.ev.push({ t: 'quema', a }); } }
+  if (!a.jefe) { entorno(s, a, a.R, 0); for (const q of s.lava) if (a.y < .5 && H(a.x - q.x, a.z - q.z) < q.r + .4 && !(a.quema > 0) && !(a.dash > 0)) { a.quema = .9; const d = H(a.x, a.z) || 1; a.vx = -a.x / d * 13; a.vz = -a.z / d * 6; a.vy = 11; a.y += .1; a.turbo = Math.max(0, a.turbo - .25); s.ev.push({ t: 'quema', a }); hiere(s, a, 18, -1); } }
+  if (!a.jefe && a.y < 1) for (const q of s.rastro) if (q.eq !== a.eq && !(a.quema > 0) && H(a.x - q.x, a.z - q.z) < a.R + .7) { a.quema = .9; if (aturde(s, a, .6, 9, 'super')) { s.ev.push({ t: 'quema', a }); hiere(s, a, 30, q.de); } }
   if (a.iman > 0) { a.iman -= DT; let b = null, bd = 11; for (const q of s.bombas) { const d = H(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; b = q; } } if (b) { const D = a.R + b.R + .3, tx = a.x + Math.sin(a.a) * D, tz = a.z + Math.cos(a.a) * D, k = Math.min(1, 14 * DT); b.x += (tx - b.x) * k; b.z += (tz - b.z) * k; b.y += (b.R * .9 + a.y - b.y) * k; b.vx = a.vx; b.vz = a.vz; b.vy = 0; b.ult = a.eq; b.quien = a.i; if (a.iman <= 0) { const v = 40; b.vx = Math.sin(a.a) * v + a.vx * .3; b.vz = Math.cos(a.a) * v + a.vz * .3; b.vy = 5; a.toco = .4; if (a.humano) apunta(b, a, s, .6); s.ev.push({ t: 'canon', b, a, v }); } } }
   const pa = m?.arma && !para; if (pa && !a.pA && a.arma) usa(s, a); a.pA = pa;
 }
@@ -101,7 +140,7 @@ function usa(s, a) {
 }
 
 function choca(s, a, b) {   // coche contra bomba
-  if (a.y > b.y + b.R + 1) return; const pala = a.c.hab === 'pala' && !a.jefe, r = a.R + b.R, dx = b.x - a.x, dy = b.y - (a.y + .9), dz = b.z - a.z, d = H(dx, dy, dz); if (d >= r || a.iman > 0) return;
+  if (a.y > b.y + b.R + 1) return; const pala = a.c.hab === 'pala' && !a.jefe, r = a.R + b.R, dx = b.x - a.x, dy = b.y - (a.y + .9), dz = b.z - a.z, d = H(dx, dy, dz); if (d >= r || a.iman > 0) return; if (a.sup > 0 && (a.supK === 'tornado' || a.supK === 'reactor')) { if (!(a.toco > 0)) { a.toco = .5; b.x += dx / (d || 1) * (r - d); b.z += dz / (d || 1) * (r - d); dispara(s, b, a, 47, 7); } return; }
   let nx = dx / (d || 1), ny = dy / (d || 1), nz = dz / (d || 1); const q = r - d; b.x += nx * q * .8; b.z += nz * q * .8; a.x -= nx * q * .2; a.z -= nz * q * .2; if (b.y < b.R) b.y = b.R;
   const hl = H(nx, nz) || 1; ny = lim(ny, .06, .5); const kk = Math.sqrt(1 - ny * ny) / hl; nx *= kk; nz *= kk;
   if (a.jefe && a.eq !== b.ult && b.ult >= 0 && H(b.vx, b.vz) > 9 && !(a.golpeT > 0)) return MODOS.jefe.golpe(s, a, b);
@@ -111,17 +150,18 @@ function choca(s, a, b) {   // coche contra bomba
   b.vx += nx * k; b.vz += nz * k * pr; b.vy = Math.max(b.vy, Math.min(canon ? 9 : 5, b.vy + ny * k * .6 + Math.min(3, vn * .08))); a.vx -= nx * k * mb / a.masa * .35; a.vz -= nz * k * mb / a.masa * .35;
   if (pala && !canon) { const fx = Math.sin(a.a), fz = Math.cos(a.a), v = H(b.vx, b.vz), ang = Math.atan2(b.vx, b.vz), n = ang + giro(a.a - ang) * .6; b.vx = Math.sin(n) * v; b.vz = Math.cos(n) * v; }
   const sal = a.eq === 0 && b.z > L - 11 && b.vz < 0 && b.ult !== 0; b.ult = a.eq; b.quien = a.i; if (a.humano) apunta(b, a, s, canon ? .5 : .32);
-  if (vn > 5 || canon) { if (!(a.toco > 0)) { if (a.i === 0) { s.est.toques++; suma(s, 10 + vn * .5); if (canon) { s.est.canon++; cadena(s); suma(s, 60); } if (sal && b.mecha < 5) { s.est.salvadas++; cadena(s); suma(s, 80); s.ev.push({ t: 'salvada', a }); } } a.turbo = Math.min(1, a.turbo + (canon ? .16 : .07)); s.ev.push({ t: canon ? 'canon' : 'toque', a, b, v: vn, x: a.x + nx * a.R, y: b.y, z: a.z + nz * a.R }); } a.toco = .3; }
+  if (vn > 5 || canon) { if (!(a.toco > 0)) { if (a.i === 0) { s.est.toques++; suma(s, 10 + vn * .5); if (canon) { s.est.canon++; cadena(s); suma(s, 60); } furia(s, a, canon ? .12 : .035); if (sal && b.mecha < 5) { s.est.salvadas++; cadena(s); suma(s, 80); s.ev.push({ t: 'salvada', a }); } } a.turbo = Math.min(1, a.turbo + (canon ? .16 : .07)); s.ev.push({ t: canon ? 'canon' : 'toque', a, b, v: vn, x: a.x + nx * a.R, y: b.y, z: a.z + nz * a.R }); } a.toco = .3; }
 }
 function entre(s, a, b) {   // coche contra coche
   if (!a.vivo || !b.vivo || Math.abs(a.y - b.y) > 2.6) return; const dx = b.x - a.x, dz = b.z - a.z, d = H(dx, dz), r = a.R + b.R; if (d >= r) return; const nx = dx / (d || 1), nz = dz / (d || 1), q = r - d, mt = a.masa + b.masa;
   a.x -= nx * q * b.masa / mt; a.z -= nz * q * b.masa / mt; b.x += nx * q * a.masa / mt; b.z += nz * q * a.masa / mt; if (s.modo === 'patata') pasa(s, a, b);
+  for (const [p, o, g] of [[a, b, 1], [b, a, -1]]) if (p.sup > 0 && (p.supK === 'tornado' || p.supK === 'reactor') && p.eq !== o.eq && !(p.chT > s.t)) { p.chT = s.t + .5; o.vx += nx * g * 22; o.vz += nz * g * 22; if (o.jefe) MODOS.jefe.resta(s, o, 8, 'cohete'); else if (aturde(s, o, 1.1, 13, 'super')) hiere(s, o, 45, p.i); s.ev.push({ t: 'embestida', a: p, o, x: o.x, z: o.z }); }
   const va = a.vx * nx + a.vz * nz, vb = b.vx * nx + b.vz * nz, v = va - vb; if (v <= 0) return; const j = v * 1.55 / (1 / a.masa + 1 / b.masa); a.vx -= nx * j / a.masa; a.vz -= nz * j / a.masa; b.vx += nx * j / b.masa; b.vz += nz * j / b.masa;
   if (v > 6) s.ev.push({ t: 'coches', x: a.x + nx * a.R, y: a.y + 1, z: a.z + nz * a.R, v });
-  const emb = (p, o, vp, sg) => { if (p.eq === o.eq || vp < 20 || !(p.dash > 0 || p.on || p.titan > 0 || p.est === 'carga')) return; if (o.c.hab === 'roca' && !p.jefe && !(p.titan > 0) && !o.jefe) return; if (aturde(s, o, p.jefe ? 1.1 : .85, p.jefe ? 12 : 9, 'embestida')) { o.vx += nx * sg * 9; o.vz += nz * sg * 9; p.turbo = Math.min(1, p.turbo + .3); if (p.i === 0) { s.est.embes++; cadena(s); suma(s, 70); } s.ev.push({ t: 'embestida', a: p, o, x: o.x, z: o.z }); } };
+  const emb = (p, o, vp, sg) => { if (p.eq === o.eq || vp < 20 || !(p.dash > 0 || p.on || p.titan > 0 || p.est === 'carga')) return; if (o.c.hab === 'roca' && !p.jefe && !(p.titan > 0) && !o.jefe) return; if (aturde(s, o, p.jefe ? 1.1 : .85, p.jefe ? 12 : 9, 'embestida')) { o.vx += nx * sg * 9; o.vz += nz * sg * 9; p.turbo = Math.min(1, p.turbo + .3); if (p.i === 0) { s.est.embes++; cadena(s); suma(s, 70); } s.ev.push({ t: 'embestida', a: p, o, x: o.x, z: o.z }); furia(s, p, .16); hiere(s, o, p.jefe ? 30 : 26 + Math.min(16, (vp - 20) * .8), p.i); } };
   emb(a, b, va, 1); emb(b, a, -vb, -1);
 }
-function pasa(s, a, b) { for (const [p, o] of [[a, b], [b, a]]) if (p.porta && !(p.pasaT > 0) && !(o.pasaT > 0) && o.vivo) { p.porta = 0; o.porta = 1; p.pasaT = .9; o.pasaT = .55; s.dePase = p.i; if (p.i === 0) { s.est.pases++; cadena(s); suma(s, 60); } s.ev.push({ t: 'pase', a: p, o }); return; } }
+function pasa(s, a, b) { for (const [p, o] of [[a, b], [b, a]]) if (p.porta && !(p.pasaT > 0) && !(o.pasaT > 0) && o.vivo) { p.porta = 0; o.porta = 1; p.pasaT = .9; o.pasaT = .55; s.dePase = p.i; furia(s, p, .22); if (p.i === 0) { s.est.pases++; cadena(s); suma(s, 60); } s.ev.push({ t: 'pase', a: p, o }); return; } }
 
 function pasoBomba(s, b) {
   b.vy = Math.min(b.vy - s.E.g * .85 * DT, Math.sqrt(Math.max(0, 1.7 * s.E.g * (8 - b.y))));   // nunca vuela por encima de 8 m: siempre se ve
@@ -139,22 +179,23 @@ export function paso(s, M) {
   s.t += DT; const jug = s.cuenta <= 0; if (!jug) { const c = Math.ceil(s.cuenta); s.cuenta -= DT; if (Math.ceil(s.cuenta) !== c || s.t <= DT * 1.5) s.ev.push({ t: 'cuenta', n: Math.max(0, Math.ceil(s.cuenta)) }); }
   if (s.fin !== null) { s.final += DT; }
   for (const q of s.obst) if (q.amp) { const x = q.x0 + Math.sin(s.t * q.vel + (q.fase || 0)) * q.amp; q.vx = (x - q.x) / DT; q.x = x; }
+  for (const a of s.autos) if (!a.vivo && a.ko > 0 && (a.ko -= DT) <= 0) vuelve(s, a); for (const r of [...s.rastro]) if ((r.t -= DT) <= 0) s.rastro.splice(s.rastro.indexOf(r), 1);
   for (const a of s.autos) if (a.vivo) { if (a.pasaT > 0) a.pasaT -= DT; if (a.golpeT > 0) a.golpeT -= DT; if (a.jefe) MODOS.jefe.mueve(s, a); pasoAuto(s, a, s.fin === null || s.fin === a.eq ? a.jefe ? a.m : M[a.i] : null); }
   for (let i = 0; i < s.autos.length; i++) for (let j = i + 1; j < s.autos.length; j++) entre(s, s.autos[i], s.autos[j]);
   for (const b of [...s.bombas]) { for (const a of s.autos) if (a.vivo && s.bombas.includes(b)) choca(s, a, b); if (s.bombas.includes(b)) pasoBomba(s, b); }
   for (let i = 0; i < s.bombas.length; i++) for (let j = i + 1; j < s.bombas.length; j++) { const a = s.bombas[i], b = s.bombas[j], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = H(dx, dy, dz), r = a.R + b.R; if (d < r) { const nx = dx / (d || 1), ny = dy / (d || 1), nz = dz / (d || 1), v = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny + (a.vz - b.vz) * nz, q = (r - d) / 2; a.x -= nx * q; a.z -= nz * q; b.x += nx * q; b.z += nz * q; if (v > 0) { a.vx -= nx * v; a.vz -= nz * v; b.vx += nx * v; b.vz += nz * v; } } }
-  for (const t of [...s.tiros]) { t.t -= DT; if (t.o) { const d = giro(Math.atan2(t.o.x - t.x, t.o.z - t.z) - t.a); t.a += lim(d * 8, -4.2, 4.2) * DT; } t.x += Math.sin(t.a) * 42 * DT; t.z += Math.cos(t.a) * 42 * DT; const o = t.o; let fin = t.t <= 0 || Math.abs(t.x) > W || Math.abs(t.z) > L; if (o && H(o.x - t.x, o.z - t.z) < o.R + .9) { fin = 1; if (o.c) { if (o.jefe) MODOS.jefe.resta(s, o, 7, 'cohete'); else if (!(o.dash > 0)) { aturde(s, o, 1.1, 10, 'cohete'); o.vx += Math.sin(t.a) * 12; o.vz += Math.cos(t.a) * 12; } } else { o.vx += Math.sin(t.a) * 26; o.vz += Math.cos(t.a) * 26; o.vy += 7; o.ult = t.eq; o.quien = t.de; } } if (fin) { s.tiros.splice(s.tiros.indexOf(t), 1); s.ev.push({ t: 'impacto', x: t.x, z: t.z, r: 3 }); } }
+  for (const t of [...s.tiros]) { t.t -= DT; if (t.o && (t.o.c ? !t.o.vivo : !s.bombas.includes(t.o))) t.o = null; const vt = t.bala ? 74 : 42; if (t.o) { const d = giro(Math.atan2(t.o.x - t.x, t.o.z - t.z) - t.a); t.a += lim(d * 8, t.bala ? -7 : -4.2, t.bala ? 7 : 4.2) * DT * (t.sup ? 1.6 : 1); } t.x += Math.sin(t.a) * vt * DT; t.z += Math.cos(t.a) * vt * DT; const o = t.o; let fin = t.t <= 0 || Math.abs(t.x) > W || Math.abs(t.z) > L; if (o && H(o.x - t.x, o.z - t.z) < o.R + .9) { fin = 1; if (o.c) { if (o.jefe) MODOS.jefe.resta(s, o, t.bala ? 1.5 : t.sup ? 3.5 : 7, 'cohete'); else if (t.bala) { o.vx += Math.sin(t.a) * 4; o.vz += Math.cos(t.a) * 4; hiere(s, o, 10, t.de); } else if (!(o.dash > 0)) { hiere(s, o, t.sup ? 24 : 34, t.de); aturde(s, o, 1.1, 10, 'cohete'); o.vx += Math.sin(t.a) * 12; o.vz += Math.cos(t.a) * 12; } } else if (t.bala || t.sup) { const g = t.eq & 1 ? 1 : -1, j = meta(s, s.autos[t.de]), w = Math.atan2((j ? j[0] : 0) - o.x, (j ? j[1] : g * L) - o.z), k = t.bala ? 6.5 : 15; o.vx += Math.sin(w) * k; o.vz += Math.cos(w) * k; o.vy += t.bala ? 1 : 4; o.ult = t.eq; o.quien = t.de; } else { o.vx += Math.sin(t.a) * 26; o.vz += Math.cos(t.a) * 26; o.vy += 7; o.ult = t.eq; o.quien = t.de; } } if (fin) { s.tiros.splice(s.tiros.indexOf(t), 1); s.ev.push({ t: 'impacto', x: t.x, z: t.z, r: 3, bala: t.bala }); } }
   for (const p of [...s.peligros]) { if (p.k === 'anillo') { p.r += p.vr * DT; for (const a of s.autos) if (a.eq !== p.eq && a.vivo && a.y < 1.4 && Math.abs(H(a.x - p.x, a.z - p.z) - p.r) < 1 && !(a.dash > 0)) if (p.hielo ? !(a.inm > 0) && (a.hielo = 1.5, a.inm = 2.4, s.ev.push({ t: 'aturde', a, k: 'hielo' })) : aturde(s, a, .9, 9, 'anillo')); if (p.r > p.fin) s.peligros.splice(s.peligros.indexOf(p), 1); continue; }
     if ((p.av -= DT) > 0) continue; s.peligros.splice(s.peligros.indexOf(p), 1); s.ev.push({ ...p, t: p.k === 'rayo' ? 'rayo' : 'impacto' });
     const en = p.k === 'rayo' ? o => { const dx = o.x - p.x, dz = o.z - p.z, l = dx * Math.sin(p.a) + dz * Math.cos(p.a); return l > 0 && Math.abs(dx * Math.cos(p.a) - dz * Math.sin(p.a)) < p.r; } : o => H(o.x - p.x, o.z - p.z) < p.r + .6;
-    for (const a of s.autos) if (a.eq !== p.eq && a.vivo && a.y < 4 && !(a.dash > 0) && en(a)) aturde(s, a, .9, p.geiser ? 17 : 10, p.k); for (const b of s.bombas) if (en(b) && b.y < 6) { b.vy = Math.max(b.vy, p.geiser ? 19 : 9); if (!p.geiser) { const d = H(b.x - p.x, b.z - p.z) || 1; b.vx += (b.x - p.x) / d * 12; b.vz += (b.z - p.z) / d * 12; } } }
+    for (const a of s.autos) if (a.eq !== p.eq && a.vivo && a.y < 4 && !(a.dash > 0) && en(a)) { if (aturde(s, a, .9, p.geiser ? 17 : 10, p.k)) hiere(s, a, p.geiser ? 14 : 28, -1); } for (const b of s.bombas) if (en(b) && b.y < 6) { b.vy = Math.max(b.vy, p.geiser ? 19 : 9); if (!p.geiser) { const d = H(b.x - p.x, b.z - p.z) || 1; b.vx += (b.x - p.x) / d * 12; b.vz += (b.z - p.z) / d * 12; } } }
   if (s.comboT > 0 && (s.comboT -= DT) <= 0) { if (s.combo > 1) s.ev.push({ t: 'cadena', n: s.combo }); s.combo = 0; }
   for (const b of s.bases) if (b.escudo > 0) b.escudo -= DT;
   if (!jug || s.fin !== null) return;
   for (const g of s.geiser) if ((g.t -= DT) <= 0) { g.t = 6.4; s.peligros.push({ k: 'circulo', x: g.x, z: g.z, r: 3, av: 1.2, max: 1.2, eq: -1, geiser: 1 }); s.ev.push({ t: 'aviso', k: 'geiser' }); }
   if (s.E.pozo) { const c = s.t % 9; if (c < 2.6) { if (!(s.pozoT > 0)) s.ev.push({ t: 'pozo' }); s.pozoT = 2.6 - c; } else s.pozoT = 0; }
   if ((s.cajaT -= DT) <= 0 && s.cajas.length < 3) { s.cajaT = 5.5; const T = TIPOS[s.modo], x = (s.rnd() < .5 ? -1 : 1) * (4 + s.rnd() * 11), z = (s.rnd() - .5) * 34; s.cajas.push({ x, z, k: T[s.rnd() * T.length | 0], t: 0 }); s.ev.push({ t: 'caja', x, z }); }
-  for (const c of [...s.cajas]) { c.t += DT; for (const a of s.autos) if (a.vivo && !a.jefe && !a.arma && c.t > .5 && H(a.x - c.x, a.z - c.z) < a.R + 1.5 && a.y < 3) { a.arma = c.k; s.cajas.splice(s.cajas.indexOf(c), 1); s.ev.push({ t: 'coge', a, k: c.k }); break; } }
+  for (const c of [...s.cajas]) { c.t += DT; for (const a of s.autos) if (a.vivo && !a.jefe && !a.arma && c.t > .5 && H(a.x - c.x, a.z - c.z) < a.R + 1.5 && a.y < 3) { a.arma = c.k; furia(s, a, .06); s.cajas.splice(s.cajas.indexOf(c), 1); s.ev.push({ t: 'coge', a, k: c.k }); break; } }
   for (const e of [...s.espera]) if ((e.t -= DT) <= 0) { s.espera.splice(s.espera.indexOf(e), 1); e.f(); }
   if (MODOS[s.modo].reloj !== 0) { const r0 = Math.ceil(s.reloj); s.reloj -= DT; if (Math.ceil(s.reloj) !== r0 && s.reloj < 10 && s.reloj > 0) s.ev.push({ t: 'tic', n: r0 - 1 }); }
   MODOS[s.modo].paso(s);
@@ -178,7 +219,7 @@ export const MODOS = {
     paso(s) { if (s.est.danoMin >= s.meta && !s.logro) { s.logro = 1; s.ev.push({ t: 'meta' }); } if (s.reloj <= 0) acaba(s, s.est.danoMin >= s.meta ? 0 : 1); },
   },
   resiste: {   // cañones: aguanta un minuto y devuelve lo que puedas
-    crea(s, o) { auto(s, 0, 0, 22, { humano: 1, coche: o.coche }); s.reloj = o.tiempo ?? 60; s.dGol = 15; s.tc = .8; s.nc = 0; s.bases[1].vida = s.bases[1].max = 200; },
+    crea(s, o) { auto(s, 0, 0, 22, { humano: 1, coche: o.coche }); s.reloj = o.tiempo ?? 60; s.dGol = 12.5 + Math.min(2.5, (o.nivel || 0) * 8); s.tc = .8; s.nc = 0; s.bases[1].vida = s.bases[1].max = 200; },
     tras(s, b, c) { if (c === 'puerta' && b.z < 0) { s.est.vuelta++; suma(s, 120); s.ev.push({ t: 'vuelta' }); } },
     paso(s) { if ((s.tc -= DT) <= 0 && s.bombas.length < 4) { const p = 1 - s.reloj / 60, n = s.o.nivel || 0; s.tc = 5.3 - 1.2 * p - n * .8; const x = [-13, 0, 13][s.rnd() * 3 | 0], tx = (s.rnd() - .5) * 13, tt = 3.1 - n * .5 - p * .25, vz = (2 * L - 7) / tt; bomba(s, x, -L + 5, 9.5, { y: 5, vx: (tx - x) / tt, vz, vy: s.E.g * .28, mas: { ult: 1 } }); s.ev.push({ t: 'dispara', x }); } if (s.bases[0].vida <= 0) acaba(s, 1); else if (s.bases[1].vida <= 0 || s.reloj <= 0) acaba(s, 0); },
   },
@@ -190,7 +231,7 @@ export const MODOS = {
       const v = s.autos.filter(a => a.vivo); if (!s.autos[0].vivo) return acaba(s, 1); if (v.length < 2) return acaba(s, 0); pon(s, 1.6, () => this.toca(s)); },
   },
   jefe: {   // gigante con vida propia: hay que lanzarle la bomba, mejor por la espalda o cuando está mareado
-    crea(s, o) { auto(s, 0, 0, 20, { humano: 1, coche: o.coche }); const n = o.nivel || 0, a = auto(s, 1, 0, -20, { coche: 2, mas: { jefe: 1, R0: 4.1, vJ: 11 + n * 5, gJ: .3 + n * .12, est: 'sigue', jt: 3, m: { x: 0, y: 0 } } }); a.R = a.R0; s.reloj = o.tiempo ?? 120; s.bases[1].cerrada = 1; s.bases[1].vida = s.bases[1].max = 165 + n * 45 + [0, 0, 45, 25, -35][o.estadio || 0]; s.dGol = 22; bomba(s, 0, 4, 14, { y: 2.3 }); if (s.E.bombas > 1) bomba(s, 9, 4, 16, { y: 2.3 }); },
+    crea(s, o) { auto(s, 0, 0, 20, { humano: 1, coche: o.coche }); const n = o.nivel || 0, a = auto(s, 1, 0, -20, { coche: 2, mas: { jefe: 1, R0: 4.1, vJ: 11 + n * 5, gJ: .3 + n * .12, est: 'sigue', jt: 3, m: { x: 0, y: 0 } } }); a.R = a.R0; s.reloj = o.tiempo ?? 120; s.bases[1].cerrada = 1; s.bases[1].vida = s.bases[1].max = 195 + n * 50 + [0, 0, 45, 25, -35][o.estadio || 0]; s.dGol = 22; bomba(s, 0, 4, 14, { y: 2.3 }); if (s.E.bombas > 1) bomba(s, 9, 4, 16, { y: 2.3 }); },
     tras(s, b, c) { saque(s, 1.1); if (c === 'mecha') { const a = s.autos.find(q => q.jefe), d = H(a.x - b.x, a.z - b.z); if (d < 13) this.resta(s, a, Math.round(16 * (1 - d / 17)), 'mecha'); if (s.fin === null && b.z > L - 14) dana(s, 0, 10, b.x, b.z, 'mecha'); } },
     golpe(s, a, b) { const v = H(b.vx, b.vz), esp = (b.x - a.x) * Math.sin(a.a) + (b.z - a.z) * Math.cos(a.a) < -.6; a.golpeT = .6; let d = 14 + Math.max(0, v - 14) * .35; if (a.est === 'mareado') d *= 1.5; if (esp) { d *= 1.6; s.est.espalda++; cadena(s); } d *= b.xxl ? 1.4 : 1; explota(s, b, 'jefe'); this.resta(s, a, Math.min(60, Math.round(d)), esp ? 'espalda' : 'jefe'); },
     resta(s, a, d, k) { dana(s, 1, d, a.x, a.z, k); const f = s.bases[1].vida / s.bases[1].max, n = f < .34 ? 3 : f < .67 ? 2 : 1; if (n > s.fase) { s.fase = n; a.est = 'furia'; a.jt = 1.4; a.vJ *= 1.12; s.ev.push({ t: 'fase', n, a }); } },

@@ -35,6 +35,12 @@ export const portal = F('portal', .15, t => { N(t, .4, 'sine', 300, 1600, .3); N
 export const alarma = F('alarma', .5, t => { for (const i of [0, .22]) { N(t + i, .18, 'sawtooth', 392, 330, .15); N(t + i, .18, 'square', 196, 165, .1); } });
 export const rugido = F('rugido', .6, (t, i = 0) => { const f = [62, 52, 88, 46, 38][i]; N(t, 1, 'sawtooth', f * 2.2, f, .4); N(t, 1.1, 'square', f, f * .7, .2); S(t, .9, 'bandpass', 700, 200, .7, 0, .7); });
 export const publico = F('publico', .7, (t, k = 1) => { S(t, 1.8, 'bandpass', 700, 1100, .3 * k); S(t + .1, 1.5, 'bandpass', 1500, 900, .16 * k); });
+export const lleno = F('lleno', .4, t => { [0, 5, 7, 12].forEach((n, i) => { const f = 392 * 2 ** (n / 12); N(t + i * .06, .3, 'sawtooth', f, f, .1); N(t + i * .06, .3, 'square', f / 2, f / 2, .07); }); S(t + .2, .6, 'highpass', 4000, 9000, .2); });
+export const superS = F('superS', .2, (t, k) => {
+  N(t, .8, 'sawtooth', 60, 260, .35); S(t, .7, 'bandpass', 250, 3200, .7); N(t, .5, 'sine', 90, 45, .8);
+  if (k === 'martillo') N(t + .1, .7, 'sine', 300, 900, .25); if (k === 'tornado') { S(t, 2.3, 'bandpass', 500, 900, .7, 0, .8); N(t, 2.3, 'triangle', 160, 420, .16); } if (k === 'reactor') { S(t, 2.6, 'lowpass', 4200, 700, .8); N(t, 2.4, 'sawtooth', 190, 520, .12); } if (k === 'terremoto') { S(t, 1.2, 'lowpass', 300, 60, 1.2, 0, .5); N(t, 1.1, 'sine', 50, 26, 1); } if (k === 'salva') S(t, .8, 'bandpass', 900, 2800, .5); if (k === 'torreta') for (const i of [0, .09, .18]) N(t + i, .07, 'square', 240, 180, .16); });
+export const fogon = F('fogon', .05, (t, sal) => { if (sal) { S(t, .45, 'bandpass', 900, 2600, .45); N(t, .12, 'sine', 170, 60, .4); } else { S(t, .1, 'lowpass', 5200, 500, .7); N(t, .12, 'sine', 210, 48, .7); N(t, .05, 'square', 900, 200, .1); } });
+export const ko = F('ko', .15, (t, k = 1) => { S(t, 2.2, 'lowpass', 4200, 45, 1.3 * k); N(t, 1.4, 'sine', 130, 22, 1.3 * k); for (const f of [140, 233, 377, 610]) N(t + .02, .7, 'square', f, f * .45, .08 * k); for (let i = 0; i < 5; i++) S(t + .3 + i * .16 + Math.random() * .08, .16, 'bandpass', 700 + Math.random() * 1600, 260, .4 * k); });
 export const boton = F('boton', .04, t => N(t, .07, 'square', 520, 760, .07)); export const compra = F('compra', .2, t => { for (let i = 0; i < 4; i++) S(t + i * .06, .05, 'bandpass', 3200, 1800, .5); N(t + .25, .7, 'sawtooth', 60, 330, .35); [330, 440, 660].forEach(f => N(t + .3, .7, 'sawtooth', f, f, .07)); });
 // música: bajo y batería siempre; arpegio y melodía entran con la tensión (0 a 1)
 const M = [

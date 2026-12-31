@@ -6,7 +6,7 @@ export const COCHES = [
   { id: 'bruto',    punta: 26,   acel: 34, giro: 6.2, agarre: 5.6, masa: 1.0,  R: 2.0,  hab: 'canon',   precio: 0 },
   { id: 'avispa',   punta: 28.5, acel: 42, giro: 7.4, agarre: 7.0, masa: .74,  R: 1.85, hab: 'recarga', precio: 400 },
   { id: 'yunque',   punta: 24,   acel: 28, giro: 5.4, agarre: 6.4, masa: 1.55, R: 2.15, hab: 'roca',    precio: 900 },
-  { id: 'cometa',   punta: 30,   acel: 38, giro: 6.0, agarre: 4.4, masa: .9,   R: 1.95, hab: 'turbo',   precio: 1600 },
+  { id: 'cometa',   punta: 30,   acel: 38, giro: 6.0, agarre: 5.2, masa: .9,   R: 1.95, hab: 'turbo',   precio: 1600 },
   { id: 'topadora', punta: 25,   acel: 32, giro: 6.0, agarre: 7.4, masa: 1.25, R: 2.35, hab: 'pala',    precio: 2600 },
   { id: 'tiburon',  punta: 28,   acel: 38, giro: 6.8, agarre: 6.0, masa: 1.05, R: 2.0,  hab: 'armas',   precio: 4200 },
 ];
@@ -42,5 +42,5 @@ const F = (n, k) => [
   { modo: 'equipo', n: Math.min(1, n + .12), e: ['armas', 3] },
   { modo: 'jefe', n: n + .1, e: ['espalda', 2] },
 ];
-export const LIGA = ESTADIOS.flatMap((_, k) => F([.08, .26, .42, .58, .72][k], k).map((m, i) => ({ ...m, estadio: k, i, id: k * 6 + i })));
+export const LIGA = ESTADIOS.flatMap((_, k) => F([.08, .26, .42, .58, .72][k], k).map((m, i) => ({ ...m, n: m.n * (m.modo === 'equipo' ? .8 : m.modo === 'patata' ? .55 : 1), estadio: k, i, id: k * 6 + i })));
 export const ABRE = [0, 7, 17, 28, 40];   // estrellas para abrir cada estadio

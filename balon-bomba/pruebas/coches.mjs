@@ -1,0 +1,6 @@
+// Compara los seis coches: cuánto gana cada uno, cuántos súper usa y cuántos coches revienta:  node pruebas/coches.mjs [partidas=40] [coche]
+import { crea, paso, DT, azar } from '../web/sim.js'; import { piensa, cerebro } from '../web/ia.js'; import { COCHES } from '../web/datos.js';
+const N = +(process.argv[2] || 40), solo = process.argv[3];
+for (let c = 0; c < 6; c++) { if (solo !== undefined && +solo !== c) continue; let g = 0, su = 0, ko = 0, su1 = 0, ko1 = 0, dan = 0, t = 0;
+  for (let k = 0; k < N; k++) { const s = crea({ modo: 'duelo', estadio: k % 5, nivel: .5, rival: (c + 1 + k % 5) % 6, coche: c, semilla: 11 + k * 53 }), r = azar(k + 5), q = s.autos.map(cerebro), M = []; let n = 0; while (s.fin === null && s.t < 240) { if (n++ % 2 === 0) for (const a of s.autos) M[a.i] = piensa(s, a, q[a.i], DT * 2, r, .5); paso(s, M); for (const e of s.ev) { if (e.t === 'super') e.a.i ? su1++ : su++; if (e.t === 'ko') e.a.i ? ko++ : ko1++; } s.ev.length = 0; } g += s.fin === 0; t += s.t; dan += 100 - Math.max(0, s.bases[1].vida); }
+  console.log(COCHES[c].id.padEnd(9), 'gana', String(Math.round(g / N * 100)).padStart(3) + '%', ' súper', (su / N).toFixed(1), 'del rival', (su1 / N).toFixed(1), ' revienta', (ko / N).toFixed(1), 'lo revientan', (ko1 / N).toFixed(1), ' dura', (t / N).toFixed(0) + 's'); }
