@@ -170,8 +170,8 @@ function crearEsqueleto() {
         const cerca = new Map(); roces.forEach(([j, k], n) => { for (const [a, b] of [[j, k], [k, j]]) { const g = f(a); if (g === f(b) || g === cuerpo.get(quietos(a))) continue; const m = cerca.get(g); if (!m || falta[n] < m[0]) cerca.set(g, [falta[n], a, b]); } });
         for (const [g, [m, a, b]] of cerca) { const v = sale.get(a); if (!v || m > v.falta) sale.set(a, { pieza: a, de: b, falta: m, con: piezas.map((_, i) => i).filter(i => i !== a && porPieza[i].length && f(i) === g) }); }
       }
-      // una hojita suelta no se nota: solo cuenta lo que tiene cierto tamaño
-      return [...sale.values()].filter(s => s.con.length > 2 || Math.max(...[0, 1, 2].map(e => cajas[s.pieza][e + 3] - cajas[s.pieza][e])) > talla * .09).sort((a, b) => b.falta - a.falta);
+      // una hojita suelta no se nota: solo cuenta lo que tiene cierto tamaño. Y un mechón que se abre es lo suyo
+      return [...sale.values()].filter(s => s.con.length > 2 || Math.max(...[0, 1, 2].map(e => cajas[s.pieza][e + 3] - cajas[s.pieza][e])) > talla * (piezas[s.pieza].pelo ? .25 : .09)).sort((a, b) => b.falta - a.falta);
     };
     // donde dos piezas se funden, el paso de un hueso a otro se suaviza por la superficie
     const llave = new Map(), id = new Int32Array(n), una = []; for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 20)},${Math.round(P[i * 3 + 1] * 20)},${Math.round(P[i * 3 + 2] * 20)}`; let q = llave.get(k); if (q === undefined) { llave.set(k, q = una.length); una.push(i); } id[i] = q; }

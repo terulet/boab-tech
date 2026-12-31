@@ -387,7 +387,7 @@ function crearAcabado(F) {
   function islas(m, vale) {
     const { pos: P, tri: T } = m, nt = T.length / 3, N = new Float32Array(nt * 3), S = new Float32Array(nt), V = new Int32Array(nt * 3).fill(-1), de = new Int32Array(nt).fill(-1), A = new Map(), K = 67108864;
     for (let t = 0; t < nt; t++) {
-      const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = hip(x, y, z) || 1e-12; N[t * 3] = x / l; N[t * 3 + 1] = y / l; N[t * 3 + 2] = z / l; S[t] = l / 2;
+      const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = hip(x, y, z) || 1e-12; N[t * 3] = x / l; N[t * 3 + 1] = y / l; N[t * 3 + 2] = z / l; S[t] = l / 2; if (l < 1e-7) vale[t] = 0;      // sin superficie no aporta nada, y estorba a otros programas
       if (vale[t]) for (let e = 0; e < 3; e++) { const i = T[t * 3 + e], j = T[t * 3 + (e + 1) % 3], k = i < j ? i * K + j : j * K + i, o = A.get(k); if (o === undefined) A.set(k, t * 3 + e); else if (o >= 0) { V[t * 3 + e] = (o / 3) | 0; V[o] = t; A.set(k, -1); } }
     }
     const orden = []; for (let t = 0; t < nt; t++) if (vale[t]) orden.push(t); orden.sort((a, b) => S[b] - S[a]);

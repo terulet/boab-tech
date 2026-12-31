@@ -14,7 +14,6 @@
 function crearMotor(F, A, E, S, X) {
   "use strict";
   const INF = 1e20;
-  let MINIMO = 4;      // grosor mínimo de una parte, para que la malla no la pierda
   const lim = (v, a, b) => v < a ? a : v > b ? b : v;
   const num = (v, d) => Number.isFinite(+v) && v !== null && v !== "" ? +v : d;
 
@@ -216,7 +215,7 @@ function crearMotor(F, A, E, S, X) {
     return v.hd && X > 0 && Y > 0 && X < v.w && Y < v.h && bilineal(v.sd, v.w, v.h, X, Y, 1) < -4 ? bilineal(v.hd.px, v.hd.w, v.hd.h, X * v.hd.w / v.w, Y * v.hd.h / v.h, 4, sal) : bilineal(v.color, v.w, v.h, X, Y, 3, sal);
   };
 
-  /* ───── 2. Formas: distancia con signo de cada parte ───── */
+  /* ───── 2. Volumen ───── */
 
   function distPoligono(pts, x, y) {
     let d = INF, dentro = false;
@@ -228,204 +227,6 @@ function crearMotor(F, A, E, S, X) {
     }
     return (dentro ? -1 : 1) * Math.sqrt(d);
   }
-
-  /** Lo mismo, recordando lo ya medido en una rejilla de 2 unidades: se pregunta millones de veces. */
-  function contornoRapido(pts) {
-    const P = 2, M = 60, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs) - M, y0 = Math.min(...ys) - M, w = Math.ceil((Math.max(...xs) + M - x0) / P) + 2, h = Math.ceil((Math.max(...ys) + M - y0) / P) + 2;
-    if (!(w * h < 4e6)) return (x, y) => distPoligono(pts, x, y);
-    const g = new Float32Array(w * h).fill(NaN), en = (i, j) => { const q = j * w + i; let v = g[q]; if (v !== v) v = g[q] = distPoligono(pts, x0 + i * P, y0 + j * P); return v; };
-    return (x, y) => {
-      // más allá de la rejilla basta con saber que está lejos
-      const X = lim((x - x0) / P, 0, w - 1.001), Y = lim((y - y0) / P, 0, h - 1.001), i = X | 0, j = Y | 0, u = X - i, v = Y - j;
-      return Math.hypot(x - x0 - X * P, y - y0 - Y * P) + (en(i, j) * (1 - u) + en(i + 1, j) * u) * (1 - v) + (en(i, j + 1) * (1 - u) + en(i + 1, j + 1) * u) * v;
-    };
-  }
-
-  function girador(rot) {
-    const [a, b, c] = (Array.isArray(rot) ? rot : [0, 0, num(rot, 0)]).map(g => num(g, 0) * Math.PI / 180);
-    if (!a && !b && !c) return null;
-    const sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b), sc = Math.sin(c), cc = Math.cos(c);
-    // inversa de: primero rx (z→y), luego ry (z→x), luego rz (x→y)
-    return p => {
-      let [x, y, z] = p, t;
-      t = x * cc + y * sc; y = -x * sc + y * cc; x = t;
-      t = x * cb - z * sb; z = x * sb + z * cb; x = t;
-      t = y * ca - z * sa; z = y * sa + z * ca; y = t;
-      p[0] = x; p[1] = y; p[2] = z;
-    };
-  }
-
-  /** Devuelve { d(x,y,z), caja } para una parte del plano, o null si le faltan datos. */
-  function forma(p) {
-    const v3 = (a, d) => [0, 1, 2].map(i => num(a && a[i], d));
-    const q = [0, 0, 0];
-    const centrada = (c, alcance, f) => {
-      const g = girador(p.rot);
-      const R = g ? Math.hypot(...alcance) : 0;
-      const e = g ? [R, R, R] : alcance;
-      return {
-        d: (x, y, z) => { q[0] = x - c[0]; q[1] = y - c[1]; q[2] = z - c[2]; if (g) g(q); return f(q[0], q[1], q[2]); },
-        caja: [c[0] - e[0], c[1] - e[1], c[2] - e[2], c[0] + e[0], c[1] + e[1], c[2] + e[2]]
-      };
-    };
-    switch (p.tipo) {
-      case "tubo": {       // cápsulas encadenadas con curva suave; rz: medio ancho en z (cinta, guardabarros)
-        let pts = (p.puntos || []).filter(Array.isArray).map(k => [num(k[0], 0), num(k[1], 0), num(k[2], 0), Math.max(MINIMO, num(k[3], num(p.r, 10)))]);
-        if (pts.length < 2) return null;
-        if (p.curvo !== false && pts.length > 2) {   // Catmull-Rom
-          const q = [], P = i => pts[lim(i, 0, pts.length - 1)];
-          for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 4; k++) {
-            const t = k / 4, a = P(i - 1), b = P(i), c = P(i + 1), e = P(i + 2);
-            q.push([0, 1, 2, 3].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - e[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + e[j]) * t * t * t)));
-          }
-          q.push(pts[pts.length - 1]); pts = q;
-        }
-        const comba = Array.isArray(p.centro) ? num(p.comba, 0) : 0, C = [num(p.centro && p.centro[0], 0), num(p.centro && p.centro[1], 0)], rz2 = Math.max(1, num(p.rz, 0)) ** 2, zc = num(pts[0][2], 0);
-        const mx = Math.max(...pts.map(k => k[3])), ancho = Math.max(0, num(p.rz, 0) - mx), n = pts.length - 1;
-        const L = pts.slice(0, n).map((a, i) => { const b = pts[i + 1], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; return [...a, ...e, b[3] - a[3], e[0] ** 2 + e[1] ** 2 + e[2] ** 2 || 1]; });
-        return {
-          d: (x, y, z) => {
-            let m = INF;
-            if (comba && ancho) { const l = Math.hypot(x - C[0], y - C[1]) || 1, k = 1 + comba * Math.min(1.3, (z - zc) ** 2 / rz2) / l; x = C[0] + (x - C[0]) * k; y = C[1] + (y - C[1]) * k; }      // los bordes caen hacia la rueda
-            for (const s of L) {
-              const X = x - s[0], Y = y - s[1]; let Z = z - s[2];
-              const t = lim((X * s[4] + Y * s[5] + (ancho ? 0 : Z * s[6])) / s[8], 0, 1); Z -= s[6] * t;
-              if (ancho) Z = Math.max(0, Math.abs(Z) - ancho);
-              const v = Math.hypot(X - s[4] * t, Y - s[5] * t, Z) - s[3] - s[7] * t;
-              if (v < m) m = v;
-            }
-            return m;
-          },
-          caja: [0, 1, 2].map(i => Math.min(...pts.map(k => k[i])) - mx - (i === 2 ? ancho : Math.abs(comba))).concat([0, 1, 2].map(i => Math.max(...pts.map(k => k[i])) + mx + (i === 2 ? ancho : Math.abs(comba))))
-        };
-      }
-      case "cuerpo": {     // secciones [x, y, z, medio alto, medio fondo] a lo largo de x (o de y, con eje:"y": [y, x, z, medio ancho, medio fondo])
-        const S = (p.secciones || []).filter(k => Array.isArray(k) && k.length > 4).map(k => k.slice(0, 5).map(v => num(v, 0))).sort((a, b) => a[0] - b[0]);
-        if (S.length < 2) return null;
-        const vert = p.eje === "y", e = 2 + 6 * lim(num(p.cuadrado, 0), 0, 1), n = S.length, val = [0, 0, 0, 0, 0];
-        const pend = (i, j) => i <= 0 || i >= n - 1 ? (S[Math.min(n - 1, i + 1)][j] - S[Math.max(0, i - 1)][j]) / (S[Math.min(n - 1, i + 1)][0] - S[Math.max(0, i - 1)][0] || 1) : (S[i + 1][j] - S[i - 1][j]) / (S[i + 1][0] - S[i - 1][0] || 1);
-        const M = S.map((_, i) => [0, 1, 2, 3, 4].map(j => pend(i, j))), a0 = S[0][0], a1 = S[n - 1][0];
-        const d = (x, y, z) => {
-          const u = lim(x, a0, a1); let i = 0; while (i < n - 2 && u > S[i + 1][0]) i++;
-          const A = S[i], B = S[i + 1], w = B[0] - A[0] || 1, t = (u - A[0]) / w, t2 = t * t, t3 = t2 * t;
-          for (let j = 1; j < 5; j++) val[j] = (2 * t3 - 3 * t2 + 1) * A[j] + (t3 - 2 * t2 + t) * w * M[i][j] + (3 * t2 - 2 * t3) * B[j] + (t3 - t2) * w * M[i + 1][j];
-          const ry = Math.max(MINIMO, val[3]), rz = Math.max(MINIMO, val[4]), Y = Math.abs(y - val[1]) / ry, Z = Math.abs(z - val[2]) / rz;
-          const k = e === 2 ? Math.hypot(Y, Z) : Math.pow(Math.pow(Y, e) + Math.pow(Z, e), 1 / e), v = (k - 1) * Math.min(ry, rz), c = Math.max(a0 - x, x - a1);
-          return v > 0 && c > 0 ? Math.hypot(v, c) : Math.max(v, c);
-        };
-        const ex = j => [Math.min(...S.map(k => k[j] - k[j + 2])), Math.max(...S.map(k => k[j] + k[j + 2]))], y = ex(1), z = ex(2);
-        return vert ? { d: (X, Y, Z) => d(Y, X, Z), caja: [y[0], a0, z[0], y[1], a1, z[1]] } : { d, caja: [a0, y[0], z[0], a1, y[1], z[1]] };
-      }
-      case "esfera": case "elipsoide": {
-        const c = v3(p.c, 0), r = (Array.isArray(p.r) ? v3(p.r, 50) : [p.r, p.r, p.r].map(n => num(n, 50))).map(n => Math.max(MINIMO, Math.abs(n)));
-        return centrada(c, r, (x, y, z) => {
-          const a = x / r[0], b = y / r[1], e = z / r[2], k0 = Math.hypot(a, b, e), k1 = Math.hypot(a / r[0], b / r[1], e / r[2]);
-          return k1 < 1e-9 ? -Math.min(...r) : k0 * (k0 - 1) / k1;
-        });
-      }
-      case "caja": {
-        const c = v3(p.c, 0), r = v3(p.r, 50).map(n => Math.max(MINIMO, Math.abs(n))), o = lim(num(p.redondeo, 8), 0, Math.min(...r));
-        return centrada(c, r, (x, y, z) => {
-          const a = Math.abs(x) - r[0] + o, b = Math.abs(y) - r[1] + o, e = Math.abs(z) - r[2] + o;
-          return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(e, 0)) + Math.min(Math.max(a, b, e), 0) - o;
-        });
-      }
-      case "cilindro": {   // eje vertical antes de girar; r = [radio x, media altura, radio z]
-        const c = v3(p.c, 0), r = v3(p.r, 50).map(n => Math.max(MINIMO, Math.abs(n))), o = lim(num(p.redondeo, 6), 0, Math.min(...r));
-        return centrada(c, r, (x, y, z) => {
-          const k = Math.hypot(x / r[0], z / r[2]), a = (k - 1) * Math.min(r[0], r[2]) + o, b = Math.abs(y) - r[1] + o;
-          return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - o;
-        });
-      }
-      case "toro": {       // anillo tumbado de cara a quien mira antes de girar
-        const c = v3(p.c, 0), R = Math.max(5, num(p.R, 60)), r = Math.max(MINIMO, num(p.r, 12));
-        return centrada(c, [R + r, R + r, r], (x, y, z) => Math.hypot(Math.hypot(x, y) - R, z) - r);
-      }
-      case "aro": {        // anillo plano, como un disco de freno: R por fuera, r por dentro, grosor en z
-        const c = v3(p.c, 0), R = Math.max(8, num(p.R, 60)), r = lim(num(p.r, R * .7), 0, R - 2 * MINIMO), g = Math.max(MINIMO, num(p.grosor, 8) / 2), m = (R + r) / 2, a = (R - r) / 2;
-        return centrada(c, [R, R, g], (x, y, z) => { const u = Math.abs(Math.hypot(x, y) - m) - a, v = Math.abs(z) - g; return Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0); });
-      }
-      case "capsula": {
-        const a = v3(p.a, 0), b = v3(p.b, 0), ra = Math.max(MINIMO, num(p.ra, num(p.r, 20))), rb = Math.max(MINIMO, num(p.rb, ra));
-        const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = e[0] ** 2 + e[1] ** 2 + e[2] ** 2 || 1, R = Math.max(ra, rb);
-        return {
-          d: (x, y, z) => {
-            const X = x - a[0], Y = y - a[1], Z = z - a[2], t = lim((X * e[0] + Y * e[1] + Z * e[2]) / l, 0, 1);
-            return Math.hypot(X - e[0] * t, Y - e[1] * t, Z - e[2] * t) - ra - (rb - ra) * t;
-          },
-          caja: [0, 1, 2].map(i => Math.min(a[i], b[i]) - R).concat([0, 1, 2].map(i => Math.max(a[i], b[i]) + R))
-        };
-      }
-      case "torno": {      // perfil [[y, radio], …] girado alrededor de un eje vertical en (x, z)
-        const perfil = (p.perfil || []).map(k => [num(k && k[0], NaN), Math.max(0, num(k && k[1], NaN))]).filter(k => k[0] === k[0] && k[1] === k[1]), hueco = p.hueco === true && perfil.length > 3;      // hueco: el perfil va por fuera y vuelve por dentro
-        if (!hueco) perfil.sort((a, b) => a[0] - b[0]);
-        if (perfil.length < 2) return null;
-        const c = v3(p.c, 0), aplasta = lim(num(p.aplasta, 1), .1, 3);
-        const y0 = Math.min(...perfil.map(k => k[0])), y1 = Math.max(...perfil.map(k => k[0])), R = Math.max(...perfil.map(k => k[1]), 4);
-        const lados = perfil.map(k => [k[1] || -1, k[0]]), poli = hueco ? lados : [[-1, y0], ...lados, [-1, y1]], ym = (y0 + y1) / 2, medida = contornoRapido(poli);
-        if (girador(p.rot)) return centrada([c[0], ym, c[2]], [R, (y1 - y0) / 2, R * aplasta], (x, y, z) => medida(Math.hypot(x, z / aplasta), y + ym));
-        return {
-          d: (x, y, z) => medida(Math.hypot(x - c[0], (z - c[2]) / aplasta), y),
-          caja: [c[0] - R, y0, c[2] - R * aplasta, c[0] + R, y1, c[2] + R * aplasta]
-        };
-      }
-      case "silueta": {    // contorno dibujado sobre la imagen, con grosor
-        const pts = (p.puntos || []).map(k => [num(k && k[0], NaN), num(k && k[1], NaN)]).filter(k => k[0] === k[0] && k[1] === k[1]);
-        if (pts.length < 3) return null;
-        const z0 = num(p.z, 0), g = Math.max(5, num(p.grosor, 40) / 2), ab = lim(num(p.abombado, .5), 0, 1), inc = num(p.inclina, 0) / 100;
-        const xs = pts.map(k => k[0]), ys = pts.map(k => k[1]), ym = (Math.min(...ys) + Math.max(...ys)) / 2, al = Math.abs(inc) * (Math.max(...ys) - ym);
-        const medida = contornoRapido(pts);
-        let cx = NaN, cy = NaN, cd = 0;
-        return {
-          d: (x, y, z) => {
-            if (x !== cx || y !== cy) { cd = medida(x, y); cx = x; cy = y; }
-            const t = lim(-cd / g, 0, 1), gz = g * (1 - ab + ab * Math.sqrt(t * (2 - t)));
-            const a = cd, b = Math.abs(z - z0 - (y - ym) * inc) - gz;
-            return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b);
-          },
-          caja: [Math.min(...xs), Math.min(...ys), z0 - g - al, Math.max(...xs), Math.max(...ys), z0 + g + al]
-        };
-      }
-    }
-    return null;
-  }
-
-  function leerColor(c) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "").trim());
-    return m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)) : null;
-  }
-
-  function leerPartes(plano) {
-    const sal = [];
-    for (const p of (plano && Array.isArray(plano.partes) ? plano.partes : []).slice(0, 140)) {
-      if (!p || typeof p !== "object") continue;
-      const una = forma(p);
-      if (!una || !una.caja.every(Number.isFinite)) continue;
-      const base = { nombre: String(p.nombre || p.tipo).slice(0, 40), material: p.material, movil: typeof p.movil === "string" ? p.movil.trim().slice(0, 40) : "", de: sal.length, unico: p.unico === true, fusion: lim(num(p.fusion, 12), 0, 80), resta: p.resta === true, color: leerColor(p.color), detras: p.detras === "igual" ? "igual" : leerColor(p.detras) };
-      // copias: en fila (repite: {n, paso}) o alrededor de un eje paralelo a z (radial: {n, c:[x, y]}) y luego los espejos
-      let L = [{ ...una, caja: una.caja }];
-      const nr = p.repite ? lim(num(p.repite.n, 1) | 0, 1, 24) : 1, na = p.radial ? lim(num(p.radial.n, 1) | 0, 1, 24) : 1;
-      if (nr > 1) L = Array.from({ length: nr }, (_, i) => { const g = forma(p), t = [0, 1, 2].map(e => num(p.repite.paso && p.repite.paso[e], 0) * i); return { d: (x, y, z) => g.d(x - t[0], y - t[1], z - t[2]), caja: una.caja.map((v, e) => v + t[e % 3]) }; });
-      else if (na > 1) L = Array.from({ length: na }, (_, i) => {
-        const g = forma(p), cx = num(p.radial.c && p.radial.c[0], 0), cy = num(p.radial.c && p.radial.c[1], 0), w = i * 2 * Math.PI / na, c = Math.cos(w), s = Math.sin(w), k = una.caja;
-        const E = [[k[0], k[1]], [k[3], k[1]], [k[0], k[4]], [k[3], k[4]]].map(([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]), X = E.map(e => e[0]), Y = E.map(e => e[1]);
-        return { d: (x, y, z) => g.d(cx + (x - cx) * c + (y - cy) * s, cy - (x - cx) * s + (y - cy) * c, z), caja: [Math.min(...X), Math.min(...Y), k[2], Math.max(...X), Math.max(...Y), k[5]] };
-      });
-      const ex = 2 * num(plano.ejeX, 500), ez = 2 * num(plano.ejeZ, 0), X = p.espejo === true, Z = p.espejoZ === true;
-      const enX = k => [ex - k[3], k[1], k[2], ex - k[0], k[4], k[5]], enZ = k => [k[0], k[1], ez - k[5], k[3], k[4], ez - k[2]];
-      for (const f of L) {
-        if (sal.length > 240) break;
-        const copia = (d, caja, espejo = false) => sal.push({ ...base, par: X || Z, espejo, d, caja });
-        copia(f.d, f.caja);
-        if (X) copia((x, y, z) => f.d(ex - x, y, z), enX(f.caja), true);
-        if (Z) copia((x, y, z) => f.d(x, y, ez - z), enZ(f.caja), true);
-        if (X && Z) copia((x, y, z) => f.d(ex - x, y, ez - z), enZ(enX(f.caja)));
-      }
-    }
-    return sal;
-  }
-
-  /* ───── 3. Volumen ───── */
 
   /** Resuelve ∇²f = -4 dentro de la silueta: √f da un abombado redondo natural. */
   function abombar(dentro, nx, ny, h) {
@@ -1536,7 +1337,7 @@ function crearMotor(F, A, E, S, X) {
       const base = vista;   // el plano se escribió sobre este recorte: se conserva su origen y escala
       vista = { ...prepararVista(o.frente, o.tolerancia, enPx(base, plano.huecos), enPx(base, plano.contorno)), x0: base.x0, y0: base.y0, esc: base.esc, W: base.W, H: base.H };
     }
-    const partes = leerPartes(plano), vol = volumen(vista, partes, o.detalle);
+    const partes = [], vol = volumen(vista, partes, o.detalle);      // aquí solo se llega con una foto y sin piezas
     soldarContactos(vol);
     const m = limpiar(mallar(vol), partes.length ? .01 : .12);      // sin plano, los trozos sueltos suelen ser fondo
     if (!m.tri.length) throw new Error("El volumen ha salido vacío. Prueba con otro recorte.");

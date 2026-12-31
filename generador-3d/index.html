@@ -81,6 +81,9 @@ input[type=checkbox]{accent-color:var(--acento);width:18px;height:18px;margin:0}
 #cola .est{font-size:13px;font-weight:400;color:var(--suave);align-self:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cola .est.error{color:var(--mal)}
 #cola .quitar{border:0;width:44px;min-height:44px;padding:0;color:var(--suave)}
+#cola li.grupo-juego{display:flex;flex-wrap:wrap;gap:8px;border:0;border-radius:0;padding:4px 2px 0}
+#cola li.grupo-juego b{flex:1 1 140px;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cola li.grupo-juego button{min-height:36px;padding:0 12px;font-size:14px}
 #tomas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 #tomas li{position:relative;border:1px solid var(--linea);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0}
 #tomas img{width:100%;height:72px;object-fit:contain}
@@ -118,7 +121,7 @@ input[type=checkbox]{accent-color:var(--acento);width:18px;height:18px;margin:0}
 #cerrarTarjeta{border:0;width:36px;min-height:36px;padding:0;color:var(--suave)}
 body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
 @media (pointer:coarse){
-  [role=tab],.fichas button,#vistas>*,#tomas button,#cerrarTarjeta,summary,input[type=range]{min-height:44px}
+  [role=tab],.fichas button,#cola li.grupo-juego button,#vistas>*,#tomas button,#cerrarTarjeta,summary,input[type=range]{min-height:44px}
   #vistas>*,.fichas button{border-radius:22px} #tomas button,#cerrarTarjeta{width:44px}
 }
 @media (max-width:760px){
@@ -158,7 +161,9 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
     <div id="modoTexto" class="modo" role="tabpanel" aria-labelledby="tabTexto" hidden>
       <div class="grupo">
         <label for="idea"><h2>Qué quieres crear</h2></label>
-        <textarea id="idea" rows="3" placeholder="Ej.: un dragón pequeño sentado sobre un montón de monedas"></textarea>
+        <textarea id="idea" rows="3"></textarea>
+        <div class="fichas" id="cuantos" role="group" aria-label="Cuántos"><button data-n="1" aria-pressed="true">Un objeto</button><button data-n="3" aria-pressed="false">3 a juego</button><button data-n="5" aria-pressed="false">5 a juego</button><button data-n="8" aria-pressed="false">8 a juego</button></div>
+        <p class="nota" id="notaConjunto" hidden></p>
         <div class="fila"><button id="crearIdea" class="principal" disabled>Crear en 3D</button></div>
       </div>
       <div class="grupo">
@@ -306,6 +311,7 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
 <script src="instrucciones-texto.js"></script>
 <script src="ejemplo-imagen.js"></script>
 <script src="ejemplos-texto.js"></script>
+<script src="conjunto.js"></script>
 <script src="pasadas.js"></script>
 <script src="app.js"></script>
 <script src="pieza-exacta.js"></script>

@@ -274,9 +274,17 @@ async function ponerBloques(it, codigo, texto, guia) {
   const t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(codigo) }, { role: "user", content: `Has pedido estos cambios, pero alguno de los trozos no aparece tal cual en el código:\n${texto}\n\nDevuelve el código COMPLETO con todos esos cambios ya puestos, en un solo bloque js.` }], null, cuentaCodigo), c = extraerCodigo(t);
   return /\bpieza\(/.test(c) ? c : r.codigo;
 }
-const guiaTexto = it => GUIA_TEXTO + "\n\nCrea este objeto: " + (it.pedido || it.nombre);
+const guiaTexto = it => GUIA_TEXTO + "\n\nCrea este objeto: " + (it.pedido || it.nombre) + (it.conjunto?.piezas ? "\n\n" + fichaConjunto(it) : "");
+/** La foto de la pieza que ya está hecha del mismo conjunto, para igualar su acabado. sitio: cómo se llama esa imagen. */
+async function muestraDe(it, sitio) { const m = it.conjunto?.muestra; if (!puedeVer || !m || m.id === it.id) return null; try { return { foto: await lienzoDe(m.foto), nota: `${sitio} es «${m.de}», del mismo conjunto y ya terminada: iguala su acabado, el grosor de sus remates, su desgaste y su nivel de detalle, sin copiar su forma.` }; } catch { return null; } }
+/** Piensa las piezas de un conjunto. La que estaba en la cola pasa a ser la primera, y las demás van detrás. */
+async function pensarConjunto(it) {
+  const c = it.conjunto, guia = GUIA_CONJUNTO.replaceAll("{N}", c.n).replace("{PEDIDO}", () => c.pedido); let r = null; for (let n = 0; n < 2 && !r; n++) try { r = leerConjunto(await pedirJSON(it, [guia], null, t => { marcha.piezas = (t.match(/"alto_cm"/g) || []).length; pintarMarcha(); }), c.n); } catch (e) { if (n || e.code !== "invalid_json") throw e; }
+  if (!r) throw { code: "invalid_json" }; const P = r.piezas; Object.assign(c, r, { piezas: P.map(({ nombre, alto }) => ({ nombre, alto })) }); const pon = (x, i) => Object.assign(x, { nombre: P[i].nombre, pedido: P[i].pedido, alto: P[i].alto, altoFijo: true, conjunto: c, puesto: i });
+  pon(it, 0); cola.splice(cola.indexOf(it) + 1, 0, ...P.slice(1).map((_, i) => pon({ ...base(), tipo: "texto", codigo: null, valores: {}, retoques: {} }, i + 1))); pintarCola(); guardarCola();
+}
 async function escribirCodigo(it) {
-  const guia = guiaTexto(it), t = await pedir(it, guia, null, t => { cuentaCodigo(t); if (it === actual) $("programa").value = extraerCodigo(t); adelantar(it, async () => { const c = codigoParcial(t); return /\bpieza\(/.test(c) && (await ejecutarCodigo(c, {}, true)).plano; }); });
+  const guia = guiaTexto(it), v = await muestraDe(it, "La imagen"), t = await pedir(it, v ? guia + "\n\n" + v.nota : guia, v && [v.foto], t => { cuentaCodigo(t); if (it === actual) $("programa").value = extraerCodigo(t); adelantar(it, async () => { const c = codigoParcial(t); return /\bpieza\(/.test(c) && (await ejecutarCodigo(c, {}, true)).plano; }); });
   const c = extraerCodigo(t); if (!/\bpieza\(/.test(c)) throw new Error("La IA no ha escrito el modelo. Prueba a describirlo de otra forma."); await ponerCodigo(it, await probarCodigo(it, c, guia));
 }
 /** El código pasa a ser el del modelo y se construye deprisa. */
@@ -308,7 +316,7 @@ const avisosTexto = it => {
 };
 async function revisarCodigo(it) {
   if (!puedeVer) return false;      // sin ver el modelo no hay nada que revisar
-  const guia = guiaTexto(it), v = vistasTexto(it), t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_REVISION_TEXTO.replace("{TURNO}", turno()).replace("{VISTAS}", v.nota), avisosTexto(it)].filter(Boolean).join("\n\n") }], puedeVer ? caber(v.L, maxImagenes) : null, cuentaCodigo);
+  const guia = guiaTexto(it), v = vistasTexto(it), h = v.L.length < maxImagenes && await muestraDe(it, "La última imagen"), t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_REVISION_TEXTO.replace("{TURNO}", turno()).replace("{VISTAS}", v.nota), avisosTexto(it), h && h.nota].filter(Boolean).join("\n\n") }], h ? [...v.L, h.foto] : caber(v.L, maxImagenes), cuentaCodigo);
   if (!/<<<<|```/.test(t)) return false; const nuevo = await ponerBloques(it, it.codigo, t, guia); if (nuevo.trim() === it.codigo.trim()) return false; await ponerCodigo(it, await probarCodigo(it, nuevo, guia)); return true;
 }
 async function cambiarCodigo(it, cambio) {
@@ -335,6 +343,7 @@ async function procesar(it, cambio) {
   await conexion;
   if (!texto && !it.modelo && !it.plano) { dice(it, "Sacando el volumen de la silueta"); await rehacer(it, { rapido: true }); }
   if (!sample || (!texto && !puedeVer)) { if (texto) throw new Error("La IA solo responde al abrir esta página en claude.ai."); await rehacer(it); it.estado = "listo"; dice(it, "Solo silueta, sin IA"); return; }
+  if (it.conjunto && !it.conjunto.piezas) { dice(it, "La IA piensa el conjunto"); await pensarConjunto(it); }
   if (cambio && it.aspecto && DE_COLOR.test(cambio)) { it.aspecto = null; pintarColores(); }      // va de colores: se hace sobre los suyos, o no se vería
   if (it.modelo?.original) { Object.assign(it.modelo, it.modelo.original, { original: null }); if (visor.malla?.g === it.modelo) { visor.repintar(it.modelo); pintar(); } }
   if (it.modelo?.estilo) { dice(it, "Preparando el modelo"); if (texto && !it.plano) await prepararPlano(it); await rehacer(it, { rapido: true }); }      // la IA mira el modelo normal, no el de cubos
@@ -348,4 +357,5 @@ async function procesar(it, cambio) {
     it.hecho[p] = true; if (it.modelo) it.modelo.miradas = null; guardarCola(); pintarCola();
   }
   marcha.n = marcha.de; marcha.piezas = 0; dice(it, "Acabado final"); await rehacer(it); it.estado = "listo"; dice(it, "Terminado"); it.mini = retratar(it.modelo);
+  if (it.conjunto && !it.conjunto.muestra && visor.ok && !it.modelo.estilo && !it.aspecto) it.conjunto.muestra = { id: it.id, de: it.nombre, foto: fotografiar(it.modelo, [[.6, .22], [Math.PI + .6, .22]]).toDataURL("image/jpeg", .85), materiales: materialesDe(it.codigo) };      // las demás se fijan en esta
 }
