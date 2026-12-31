@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Balón Bomba</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="./estilo.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="toque"></div>
+<div id="hud" class="no">
+  <div id="marca"><div class="vida azul"><b id="n0"></b><i><u id="v0r"></u><u id="v0"></u></i></div><div id="reloj">0</div><div class="vida rojo"><b id="n1"></b><i><u id="v1r"></u><u id="v1"></u></i></div></div>
+  <div id="sub"><span id="pts">0</span><span id="racha"></span></div>
+</div>
+<button id="bpausa" class="no" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+<div id="aviso"></div><div id="guia" class="no"></div><div id="cifra"></div><div id="flecha"><svg viewBox="0 0 24 24"><path d="M3 12L15 3v5h6v8h-6v5z"/></svg></div><div id="bordes"></div>
+<div id="mandos"></div>
+<div id="capa"></div>
+<div id="logro"></div>
+<script type="module" src="./juego.js"></script>
+</body>
+</html>
