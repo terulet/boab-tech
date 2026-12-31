@@ -67,6 +67,11 @@
 - Contra jefes, pegarle en su momento débil quita el doble; fuera de él, bastante menos de la mitad. Al quedar débil cae una bomba entre los dos, el jefe no se desliza y la puntería ayuda más: el piloto automático aprovecha ahora entre un 30 y un 60 % de esos momentos (antes un 6 %).
 - **Resiste por oleadas**: cada una trae más disparos y deja un respiro; devolver bombas a la puerta rival quita mucha vida y puede acabar antes la partida.
 - Demolición: un gol suelto quita como mucho el 40 % de la meta, y si la única bomba queda lejos cae otra cerca. Caza: vuelves antes y no te pueden dejar aturdido seguido. Patata: círculo más pequeño, menos vueltas sin nada que hacer.
+- **La puntería manda**: desde el segundo estadio, solo el cañonazo perfecto lleva ayuda entera; empujar o disparar mal apenas se corrige. En Demolición el perfecto hace casi el triple que un empujón. Una bomba atrapada entre dos coches y la pared salta al centro.
+- Jefes: cada derrota seguida les quita un 10 % de vida (hasta un 40 %) y alarga el momento débil del Devorador.
+- Dos en un móvil: las tres primeras veces, instrucciones para cada lado durante la cuenta atrás. Retos: Caza es el modo que sale elegido, porque es donde más manda la habilidad.
+- Repetición encuadrada desde el primer instante en el hueco que deja el panel; al marcar, la puerta baja del marcador; bomba con aro blanco en Volcán; jefe débil con aro verde en el suelo en vez de teñirse entero.
+- Calidad automática: tras comprobar que el móvil no está en bajo consumo, baja de uno en uno desde donde estaba, y recuerda el nivel entre sesiones. Un corte de red breve se reintenta solo. Dos pestañas abiertas comparten la partida.
 - **Guía por modo**: el objetivo sale siempre en la cuenta atrás; cada paso se enseña solo donde sirve. Si el turbo se ahoga lo explica (las cuatro primeras veces), y el aro del turbo lleva una marca donde ya hay cañonazo.
 - El jefe se vuelve transparente cuando tapa tu coche. El fuego del suelo parece fuego. El público lleva zonas con los colores de cada equipo, hace la ola y tira fotos.
 - Botones: solo se aclaran si tu coche pasa por debajo; el aro de carga se ve siempre.
@@ -96,7 +101,8 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
-- Habilidad (285 partidas por piloto): liga normal, piloto medio 77 %, bueno 86 %, uno que solo persigue la bomba y aporrea 71 %, el mismo con manos torpes 40 %. Pesadilla: 53, 64, 50 y 21 %.
+- Habilidad (unas 300 partidas por piloto): liga normal, piloto medio 82 %, bueno 84 %, uno que solo persigue la bomba y aporrea 71 %, el mismo con manos torpes 47 %. Pesadilla: 49, 68, 43 y 28 %. En duelos, 2 contra 2 y solo contra dos (385 partidas), medio 65 % y bueno 82 %. En Demolición de 60 s, aporrear hace 79 de daño y el mejor piloto 136.
+- Reto de duelo con la misma semilla (40 parejas): el piloto muy bueno queda por delante del flojo el 73 % de las veces y el bueno por delante del que aporrea el 75 %.
 - Dos personas con la misma semilla ven las bombas en el mismo sitio el 95-100 % de las veces (antes el 9 %).
 - Con el piloto medio, el quinto estadio se abre a los 37-39 minutos (antes 22-25) y las 60 misiones se ganan en 2 horas y media largas, sin contar copa, sin fin ni pruebas de coche.
 - La bomba más cercana queda fuera de la pantalla entre el 1 y el 8 % del tiempo (antes hasta el 17 %).
@@ -116,12 +122,12 @@
 
 ## Sin comprobar
 - Nada se ha probado en un iPhone real: fluidez, calor, tacto, vibración y volumen del sonido.
-- La app de iPhone no se ha compilado (hace falta un Mac con Xcode), tampoco la copia del guardado de `SceneDelegate.swift`.
+- La app ya está subida a TestFlight desde el Mac (lo dice el dueño; no hay informe de cómo va). Sin probar aquí la copia del guardado de `SceneDelegate.swift`.
 - La dificultad se ha medido con pilotos automáticos, no con personas.
 
 ## Siguiente paso
-1. Que lo juegues en tu iPhone y digas qué falla.
-2. TestFlight desde el Mac: `cd iphone && python3 monta.py ../web && ./subir.sh TEAM_ID`.
+1. Que lo juegues en tu iPhone con TestFlight y digas qué falla.
+2. Siguiente subida desde el Mac: `cd iphone && python3 monta.py ../web && ./subir.sh TEAM_ID`.
 3. Clasificación mundial y avisos: Game Center, necesita tu cuenta de Apple. No empezado.
 4. En directo por internet: hace falta servidor (tiene coste). No empezado.
 

@@ -53,7 +53,7 @@ const TABLAP = [   // la vuelta Pesadilla: rivales mucho mejores, otro orden y u
   [['duelo', 3, 'canon', 'corta+xxl'], ['caza', 1, 'embes', 'turbo'], ['demolicion', 0, 'limite', 'corta'], ['patata', 4, 'pases', 'patin+turbo'], ['solo', 5, 'canon', 'xxl'], ['jefe', 0, 'espalda', 'corta']],
 ];
 // medido con pruebas/afina.mjs: [nivel del rival o meta de daño, número de la tercera estrella]. Un piloto de nivel medio gana del 93 % al 65 %, bajando poco a poco; en Pesadilla, uno algo mejor, del 67 % al 45 %
-const AJ = [[.04, 4], [57, 6], [.12, 7], [-.34, 6], [.09, 2], [.95, 4], [.04, 3], [.56, 4], [-.42, 5], [48, 4], [.22, 2], [.14, 3], [57, 2], [.03, 1], [.78, 1], [.04, 1], [-.17, 6], [1.58, 9], [.03, 8], [.16, 2], [-.34, 5], [.04, 3], [.93, 2], [3.05, 4], [.16, 2], [.29, 4], [91, 4], [.56, 2], [.1, 1], [.88, 2], [.56, 5], [.16, 5], [-.11, 7], [.85, 3], [135, 3], [2.51, 4], [.26, 3], [.83, 8], [.22, 1], [57, 5], [1.07, 1], [1.26, 3], [.29, 3], [-.15, 7], [1.07, 3], [.53, 4], [.56, 3], [3.64, 4], [149, 3], [.97, 4], [.29, 2], [-.11, 5], [.29, 5], [3.83, 7], [.29, 4], [.43, 5], [117, 2], [1, 6], [.56, 4], [.95, 4]];
+const AJ = [[.06, 4], [51, 6], [.16, 7], [-.3, 6], [.04, 2], [.95, 4], [.04, 4], [.97, 4], [-.42, 5], [48, 4], [.19, 2], [.49, 3], [48, 2], [.04, 1], [.78, 1], [.04, 1], [-.11, 6], [1.26, 8], [.16, 8], [.09, 2], [-.27, 4], [.03, 4], [.8, 2], [2.2, 4], [.16, 2], [.29, 4], [49, 4], [.56, 3], [.04, 1], [1.42, 2], [.39, 4], [.16, 5], [-.11, 7], [.85, 2], [126, 4], [2.51, 4], [.22, 3], [.83, 8], [.16, 1], [57, 5], [.83, 1], [1.58, 3], [.29, 3], [-.19, 6], [1.09, 3], [.56, 3], [.29, 4], [4.07, 5], [172, 3], [.83, 4], [.21, 3], [-.15, 5], [.36, 4], [2.51, 7], [.29, 4], [.39, 5], [126, 2], [1.06, 6], [.32, 4], [.49, 4]];
 const fila = (k, i, pes) => { const [modo, rival, e, regla] = (pes ? TABLAP : TABLA)[k][i], id = k * 6 + i + (pes ? 30 : 0), [aj, m3] = AJ[id]; return { id, estadio: k, i, modo, rival, e: [e, m3], regla, n: modo === 'demolicion' ? .1 + .12 * k + (pes ? .3 : 0) : aj, meta: modo === 'demolicion' ? aj : modo === 'caza' ? 3 + (k > 1 ? 1 : 0) + (pes ? 1 : 0) : undefined, cor: modo === 'patata' ? 4 : undefined, rivales: modo === 'patata' ? 2 + (k > 1 || pes ? 1 : 0) : modo === 'caza' ? 2 + (k > 2 || pes ? 1 : 0) : undefined, pes: pes ? 1 : 0 }; };
 export const LIGA = [0, 1].flatMap(p => ESTADIOS.flatMap((_, k) => TABLA[k].map((_, i) => fila(k, i, p))));
 export const partida = m => ({ modo: m.modo, estadio: m.estadio, nivel: m.n, meta: m.meta, rivales: m.rivales, rival: m.rival, regla: m.regla, pes: m.pes, cor: m.cor });
@@ -72,8 +72,8 @@ export function copa(sem, div, azar) {
 // Tres pruebas propias de cada coche, para sacarle partido a lo que tiene de especial. Se juegan con ese coche aunque no sea tuyo: [modo, estadio, rival, nivel, regla, extras]
 export const PRUEBAS = [
   [['duelo', 0, 1, .05], ['demolicion', 2, 0, .3, 'turbo', { meta: 100 }], ['jefe', 0, 0, 2.5]],
-  [['caza', 1, 3, .95, null, { meta: 3, rivales: 2 }], ['patata', 4, 4, .22, 'turbo', { cor: 3, rivales: 3 }], ['solo', 2, 0, .25, 'turbo']],
-  [['caza', 0, 1, .95, null, { meta: 3, rivales: 2 }], ['resiste', 3, 0, .22], ['caza', 4, 5, .9, 'turbo', { meta: 4, rivales: 3 }]],
+  [['caza', 1, 3, 1.25, null, { meta: 3, rivales: 2 }], ['patata', 4, 4, .22, 'turbo', { cor: 3, rivales: 3 }], ['solo', 2, 0, .25, 'turbo']],
+  [['caza', 0, 1, 1.25, null, { meta: 3, rivales: 2 }], ['resiste', 3, 0, .22], ['caza', 4, 5, 1.2, 'turbo', { meta: 4, rivales: 3 }]],
   [['duelo', 3, 0, .12, 'turbo'], ['demolicion', 4, 0, .3, 'corta', { meta: 105 }], ['patata', 1, 2, .35, 'patin', { cor: 3, rivales: 3 }]],
   [['resiste', 1, 0, -.05], ['equipo', 2, 3, .2, 'xxl'], ['jefe', 1, 0, .8]],
   [['solo', 4, 1, .02, 'xxl'], ['duelo', 2, 4, .35, 'corta'], ['jefe', 4, 0, 2]],

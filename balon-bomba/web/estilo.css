@@ -123,10 +123,10 @@ body:has(.ba.hay) #guia{max-width:min(calc(100vw - 226px),300px)}
 @media (orientation:portrait) and (max-height:720px){.pan.fin .res:not(.mi){max-height:calc(100vh - 176px);overflow:auto;gap:6px;padding:12px 16px}.pan.fin .res:not(.mi) h1{font-size:42px}.pan.fin .res:not(.mi) .tres svg{width:40px;height:40px;margin:0}.pan.fin .res:not(.mi) .bts{display:grid;gap:6px;position:sticky;bottom:-12px;margin:0 -16px -12px;padding:8px 16px 12px;background:linear-gradient(#14151a00,#14151af7 9px);z-index:2}}
 @media (orientation:landscape){#hud:not(.local){max-width:none}#hud:not(.local) #marca{justify-content:center}#hud:not(.local) .vida{flex:0 1 27vw}}
 .tres .vie{opacity:.4}@media (orientation:landscape){.dos .ests button{min-width:44px}}
-#apodo{width:100%;min-height:48px;padding:8px 14px;border:0;border-left:5px solid var(--ama);background:#0009;color:#fff;font:600 20px/1.2 Bar;border-radius:0;outline-offset:-2px}#apodo::placeholder{color:#fff8}
+#apodo{-webkit-user-select:text;user-select:text;width:100%;min-height:48px;padding:8px 14px;border:0;border-left:5px solid var(--ama);background:#0009;color:#fff;font:600 20px/1.2 Bar;border-radius:0;outline-offset:-2px}#apodo::placeholder{color:#fff8}
 .vsn{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr);gap:10px;align-items:center;background:#ffffff12;padding:8px 14px;font-size:19px}.vsn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vsn span:last-child{text-align:right}.vsn b{font:italic 900 34px/1 Bar;color:var(--azul)}.vsn i{font-style:normal;opacity:.6}.vsn i+b{color:var(--rojo)}
 @media (orientation:landscape){#hud:not(.local) #marca{justify-content:space-between}#hud:not(.local) .vida{flex:0 1 25vw}#hud:not(.local) .rojo{margin-right:52px}#hud:not(.local) #reloj{position:fixed;left:50%;top:calc(4px + var(--t));transform:translateX(-50%);font-size:26px;min-width:52px;padding:3px 8px;background:#0b0c10b0;text-align:center}#bpausa{top:calc(4px + var(--t))!important}#aviso:not(.cu){transform-origin:0 50%;left:calc(12px + var(--l));right:auto;top:66px;max-width:38vw;padding:0;text-align:left;font-size:clamp(24px,7vmin,38px)!important}}
-#cifra.dosn::after{content:attr(data-n);display:inline-block;transform:rotate(180deg);margin-left:.45em}
+#cifra.dosn{display:grid;justify-items:center;gap:52px;font-size:28px}#cifra.dosn::before{content:attr(data-n);transform:rotate(180deg)}
 h2:focus,#capa>:focus{outline:0}.carga{padding:0 20px;text-align:center}.lenta{min-height:56px}
 @media (orientation:landscape){.fin .ext{padding-top:2px;padding-bottom:2px;min-height:0;margin-bottom:3px}}
 @media (max-width:350px){.cab h2{font-size:25px;overflow-wrap:anywhere}.cab .mon{flex:none}}
@@ -141,3 +141,8 @@ h2:focus,#capa>:focus{outline:0}.carga{padding:0 20px;text-align:center}.lenta{m
 .cl::before{opacity:.26}.bt.cl span{opacity:.85;text-shadow:0 0 5px #000,0 1px 3px #000}.ba.cl.hay{background:#15161b55}.bs.lis.cl::before{opacity:.5}
 
 .bt span::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:11px;margin:-49px 0 0 -2px;background:#fff;border-radius:1px;transform-origin:2px 49px;rotate:var(--ma,115deg);box-shadow:0 0 3px #000}#mandos.local .bt span::after{margin-top:-42px;transform-origin:2px 42px}.bt.vac::after{filter:grayscale(1) brightness(.75)}
+
+#guia2 p{position:fixed;left:50%;bottom:27%;translate:-50% 0;width:min(76vw,420px);margin:0;padding:9px 14px;background:#101114e8;border-left:6px solid var(--azul);font-size:17px;line-height:1.25;pointer-events:none}#guia2 p b{color:var(--ama)}#guia2 .arr{bottom:auto;top:27%;rotate:180deg;border-color:var(--rojo)}
+
+@media (orientation:landscape) and (max-height:480px){.fin .exts{display:flex;gap:6px}.fin .exts .ext{flex:1;padding:3px 7px;gap:5px;font-size:15px;justify-content:center}.fin .exts .ext span{display:none}.fin .exts .ext b{margin:0;font-size:16px}.fin .exts .ext:only-child span{display:block}.floc .arr{right:auto;width:44vw;font-size:clamp(28px,6vw,50px)}}
+@media (orientation:portrait) and (max-height:600px){.fin .prox,.pan.fin .bts small{display:none!important}.pan.fin .res:not(.mi){max-height:calc(100vh - 150px)}}
