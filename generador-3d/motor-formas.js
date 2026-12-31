@@ -437,6 +437,8 @@ function crearFormas() {
       }
       case "aro": {        // anillo plano, como un disco de freno: R por fuera, r por dentro, grosor en z
         const c = v3(p.c, 0), R = Math.max(3, num(p.R, 60)), r = lim(num(p.r, R * .7), 0, R - 1), g = Math.max(MIN, num(p.grosor, 8) / 2), m = (R + r) / 2, a = (R - r) / 2;
+        if (r < 1) return centrada(p, c, [R, R, g], (x, y, z) => { const u = hip(x, y) - R, v = Math.abs(z) - g; return hip(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0); },      // sin agujero: un disco macizo
+          er => { const an = z => circulo(lados(R, er, 10), (u, v) => [u * R, v * R, z]); return piel([[[0, 0, -g]], an(-g), an(g), [[0, 0, g]]]); }, Math.min(R, g));
         return centrada(p, c, [R, R, g], (x, y, z) => { const u = Math.abs(hip(x, y) - m) - a, v = Math.abs(z) - g; return hip(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0); },
           er => piel(circulo(lados(R, er, 10), (u, v) => [[R, -g], [R, g], [r, g], [r, -g]].map(([q, z]) => [u * q, v * q, z])), true), Math.min(a, g));
       }
@@ -483,7 +485,9 @@ function crearFormas() {
         return centrada(p, eng || Array.isArray(p.c) ? c : base, al2, (x, y, z) => d(x + base[0], y + base[1], z + base[2]), malla && (er => { const r = malla(er); for (let i = 0; i < r.pos.length; i++) r.pos[i] -= base[i % 3]; return r; }), g);
       }
       case "texto": {      // letras en relieve, de cara a z: alto de las mayúsculas, grueso del trazo y grosor hacia fuera
-        const c = v3(p.c, 0), alto = Math.max(4, num(p.alto, 60)), r = lim(num(p.grueso, alto * .17) / 2, .6, alto * .2), g = Math.max(.6, num(p.grosor, 8) / 2), T = trazosDe(p.texto, alto - 2 * r, 2 * r), en = T.L.map(P => P.map(v => [v[0], -v[1]])); if (!en.length) return null;
+        const c = v3(p.c, 0), g = Math.max(.6, num(p.grosor, 8) / 2), mide = k => { const alto = Math.max(4, num(p.alto, 60) * k), r = lim(num(p.grueso, num(p.alto, 60) * .17) * k / 2, .6, alto * .2); return { alto, r, T: trazosDe(p.texto, alto - 2 * r, 2 * r) }; };
+        let m = mide(1); const cabe = num(p.ancho, 0), va = m.T.w + 2 * m.r; if (cabe > 0 && va > cabe) m = mide(cabe / va);      // si no cabe en ese ancho, encoge
+        const { alto, r, T } = m, en = T.L.map(P => P.map(v => [v[0], -v[1]])); if (!en.length) return null;
         const f = aLineas(en), W = T.w / 2 + r, H = T.h / 2 + r + alto * .3, o = Math.min(r, g) * .4;
         return centrada(p, c, [W, H, g], (x, y, z) => { const a = f(x, y) - r + o, b = Math.abs(z) - g + o; return hip(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - o; }, er => {
           const pos = [], tri = []; for (const n of new Set(T.de)) for (const P of siluetas(aLineas(en.filter((_, i) => T.de[i] === n)), en.filter((_, i) => T.de[i] === n), r)) { const m = placa(P.map(k => aclararPoli(k, Math.min(er * .6, r * .2))), () => -g, () => g), k = pos.length / 3; pos.push(...m.pos); for (const t of m.tri) tri.push(t + k); }
@@ -563,7 +567,7 @@ function crearFormas() {
   function darVuelta(plano) {
     const y3 = k => Array.isArray(k) ? k.map((v, i) => i === 1 ? -num(v, 0) : v) : k, S = [1, -1, 1];
     const partes = plano.partes.map(p => {
-      const q = { ...p }; for (const n of ["c", "a", "b", "centro", "desde"]) if (Array.isArray(p[n])) q[n] = y3(p[n]);
+      const q = { ...p }; for (const n of ["c", "a", "b", "centro", "desde"]) if (Array.isArray(p[n])) q[n] = Array.isArray(p[n][0]) ? p[n].map(y3) : y3(p[n]);
       if (Array.isArray(p.puntos)) q.puntos = p.puntos.map(y3); if (Array.isArray(p.agujeros)) q.agujeros = p.agujeros.map(h => Array.isArray(h) && Array.isArray(h[0]) ? h.map(y3) : y3(h));
       if (Array.isArray(p.secciones)) { const j = p.eje === "y" ? 0 : p.eje === "z" ? 2 : 1; q.secciones = p.secciones.map(k => Array.isArray(k) ? k.map((v, i) => i === j ? -num(v, 0) : v) : k); }
       if (Array.isArray(p.perfil)) q.perfil = p.perfil.map(k => Array.isArray(k) ? [-num(k[0], 0), k[1]] : k);
@@ -573,17 +577,18 @@ function crearFormas() {
       if (Array.isArray(p.capas)) q.capas = p.capas.map(c => c && (c.eje || "y") === "y" ? { ...c, ...(c.de !== undefined && { de: -num(c.de, 0) }), ...(c.a !== undefined && { a: -num(c.a, 0) }) } : c);
       if (Array.isArray(p.capas)) q.capas = q.capas.map(c => c && (Array.isArray(c.puntos) || Array.isArray(c.c)) && (c.eje || "z") !== "y" ? { ...c, ...(Array.isArray(c.puntos) && { puntos: c.puntos.map(y3) }), ...(Array.isArray(c.c) && { c: y3(c.c) }) } : c);      // los dibujos se escriben mirando la cara de frente
       if (p.esparce) { const e = p.esparce; q.esparce = { ...e, ...(Array.isArray(e.lado) && { lado: y3(e.lado) }), ...(Array.isArray(e.hacia) && { hacia: y3(e.hacia) }), ...(Array.isArray(e.zona) && e.zona.length === 6 && { zona: [e.zona[0], -num(e.zona[4], 1e4), e.zona[2], e.zona[3], -num(e.zona[1], -1e4), e.zona[5]] }) }; }
-      if (p.pon) q.pon = { A: vuelta(p.pon.A), t: y3(p.pon.t) };
+      if (p.pon) q.pon = { A: vuelta(p.pon.A), t: y3(p.pon.t) }; if (Array.isArray(p.local)) q.local = p.local.map(M => ({ A: vuelta(M.A), t: y3(M.t) }));
       if (p.en) q.en = Array.isArray(p.en) ? p.en.map(M => ({ A: vuelta(M.A), t: y3(M.t) })) : { A: vuelta(p.en.A), t: y3(p.en.t) }; return q;
     });
     const moviles = plano.moviles && Object.fromEntries(Object.entries(plano.moviles).map(([n, m]) => [n, m && Array.isArray(m.pivote) ? { ...m, pivote: y3(m.pivote) } : m]));
     return { ...plano, partes, ...(moviles && { moviles }), ...(plano.esqueleto && { esqueleto: Object.fromEntries(Object.entries(plano.esqueleto).map(([n, p]) => [n, y3(p)])) }) };
   }
   /** Agranda o encoge un plano entero: todo lo que es una longitud. */
-  const SIN_MEDIDA = new Set(["rot", "n", "dientes", "vueltas", "cuadrado", "abombado", "aplasta", "inclina", "arco", "cantidad", "ancho", "borde", "fuerza", "rug", "metal", "giro", "A", "alto_cm", "semilla", "varia", "abre", "lado", "hacia", "detalle"]);
+  const SIN_MEDIDA = new Set(["rot", "n", "dientes", "vueltas", "cuadrado", "abombado", "aplasta", "inclina", "arco", "cantidad", "ancho", "borde", "fuerza", "rug", "metal", "giro", "A", "alto_cm", "semilla", "varia", "abre", "lado", "hacia", "detalle", "eje"]);
   function escalar(plano, k) {
     const va = v => typeof v === "number" ? v * k : Array.isArray(v) ? v.map(va) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, SIN_MEDIDA.has(n) ? x : va(x)])) : v;
-    return { ...plano, partes: va(plano.partes), ...(plano.moviles && { moviles: va(plano.moviles) }), ...(plano.esqueleto && { esqueleto: va(plano.esqueleto) }), ...(plano.ejeX !== undefined && { ejeX: plano.ejeX * k }), ...(plano.ejeZ !== undefined && { ejeZ: plano.ejeZ * k }) };
+    const partes = plano.partes.map(p => { const q = va(p); if (p && (p.tipo === "neumatico" || p.tipo === "texto") && Number.isFinite(p.ancho)) q.ancho = p.ancho * k; return q; });      // en estas dos, «ancho» es una medida
+    return { ...plano, partes, ...(plano.moviles && { moviles: va(plano.moviles) }), ...(plano.esqueleto && { esqueleto: va(plano.esqueleto) }), ...(plano.ejeX !== undefined && { ejeX: plano.ejeX * k }), ...(plano.ejeZ !== undefined && { ejeZ: plano.ejeZ * k }) };
   }
 
   /** Malla de una copia, ya en su sitio, con las caras hacia fuera. */
@@ -596,6 +601,14 @@ function crearFormas() {
     return { pos, tri };
   }
 
-  return { ruido, trazosDe, aLineas, contorno, forma, leerPartes, darVuelta, escalar, mallaDe, soldar, matriz, lleva, por, refinar, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
+  /** Radio de un perfil de torno a una altura, con su misma curva suave: para colocar cosas alrededor. */
+  function radioEn(perfil, y) {
+    const L = refinar((Array.isArray(perfil) ? perfil : []).map(k => [Math.max(0, num(k && k[1], 0)), num(k && k[0], 0)]).sort((a, b) => a[1] - b[1]), false, 38, 2.5, 2); if (!L.length) return 0;
+    if (y <= L[0][1]) return L[0][0]; for (let i = 1; i < L.length; i++) if (y <= L[i][1]) { const a = L[i - 1], b = L[i]; return Math.max(0, a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1] || 1)); } return L[L.length - 1][0];
+  }
+  /** ¿Esta pieza se llama así? «escalón» vale también por «escalón 1», «escalón 2»… */
+  const seLlama = (nombre, n) => { const a = String(nombre || "").trim().toLowerCase(), b = String(n || "").trim().toLowerCase(); return a === b || (!!b && a.startsWith(b + " ") && /^[\d\s.,-]+$/.test(a.slice(b.length + 1))); };
+
+  return { ruido, trazosDe, aLineas, contorno, forma, radioEn, seLlama, determinante, leerPartes, darVuelta, escalar, mallaDe, soldar, matriz, lleva, por, refinar, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
 }
 if (typeof module !== "undefined") module.exports = crearFormas;

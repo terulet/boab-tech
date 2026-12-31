@@ -56,16 +56,16 @@ function marcoDe(it, i = 0) {
 function capaBordes(m) { const b = new ImageData(m.w, m.h), D = m.de, w = m.w; for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < w - 1; x++) { const q = y * w + x; if (D[q] !== D[q + 1] || D[q] !== D[q + w]) b.data.set([0, 215, 255, 240], q * 4); } const c = lienzoNuevo(m.w, m.h); c.getContext("2d").putImageData(b, 0, 0); return c; }
 const capaPiezas = m => dePixeles(m.px, m.w, m.h);
 /** Los nombres de las piezas que más se ven en un trozo del mapa, en el centro de lo que se ve de cada una. */
-function rotulosDe(m, partes, w, h, trozo, max = 34) {
+function rotulosDe(m, partes, w, h, trozo, max = 34, minimo = 40) {
   const ex = m.w / w, ey = m.h / h, [x0, y0, x1, y1] = trozo ? [trozo[0] * ex, trozo[1] * ey, trozo[2] * ex, trozo[3] * ey] : [0, 0, m.w, m.h], S = new Map();
   for (let y = Math.max(0, y0 | 0); y < Math.min(m.h, y1); y += 2) for (let x = Math.max(0, x0 | 0); x < Math.min(m.w, x1); x += 2) { const d = m.de[y * m.w + x]; if (!d) continue; let s = S.get(d); if (!s) S.set(d, s = []); s.push(x, y); }
   // el centro de un aro o de dos piezas gemelas cae fuera: se parte por la mitad hasta dar con un sitio que sea suyo
   const sitio = (L, d) => { for (let k = 0; ; k++) { const n = L.length / 2; let a = 0, b = 0; for (let i = 0; i < L.length; i += 2) { a += L[i]; b += L[i + 1]; } a /= n; b /= n; if (k > 5 || n < 8 || m.de[Math.round(b) * m.w + Math.round(a)] === d) return [a, b]; let va = 0, vb = 0; for (let i = 0; i < L.length; i += 2) { va += (L[i] - a) ** 2; vb += (L[i + 1] - b) ** 2; } const e = va >= vb ? 0 : 1, c = e ? b : a, q = []; for (let i = 0; i < L.length; i += 2) if (L[i + e] <= c) q.push(L[i], L[i + 1]); L = q.length && q.length < L.length ? q : L.slice(0, L.length / 4 * 2); } };
-  return [...S].filter(([, s]) => s.length > 40).sort((a, b) => b[1].length - a[1].length).slice(0, max).map(([d, s]) => { const [x, y] = sitio(s, d); return { x: x / ex, y: y / ey, t: String(partes[d - 1]?.nombre || "").slice(0, 22) }; }).filter(r => r.t);
+  return [...S].filter(([, s]) => s.length > minimo).sort((a, b) => b[1].length - a[1].length).slice(0, max).map(([d, s]) => { const [x, y] = sitio(s, d); return { x: x / ex, y: y / ey, t: String(partes[d - 1]?.nombre || "").slice(0, minimo < 40 ? 60 : 22), d }; }).filter(r => r.t);
 }
 /** Una vista sin perspectiva, con los números de los ejes del objeto. */
 function conEjes(m, partes, titulo) {
-  const eje = (a, mitad, e) => [a.centro - a.signo * mitad, a.signo / e], c = conRegla([capaPiezas(m)], { w: m.w, h: m.h, u: eje(m.ancho, m.U, m.ex), v: eje(m.alto, m.V, m.ey) }, null, rotulosDe(m, partes, m.w, m.h)), s = lienzoNuevo(c.width, c.height + 26, "#fff"), g = s.getContext("2d");
+  const eje = (a, mitad, e) => [a.centro - a.signo * mitad, a.signo / e], c = conRegla([capaPiezas(m)], { w: m.w, h: m.h, u: eje(m.ancho, m.U, m.ex), v: eje(m.alto, m.V, m.ey) }, null, rotulosDe(m, partes, m.w, m.h, null, 60)), s = lienzoNuevo(c.width, c.height + 26, "#fff"), g = s.getContext("2d");
   g.drawImage(c, 0, 26); g.font = "600 16px sans-serif"; g.fillStyle = "#101820"; g.textBaseline = "middle"; g.fillText(`${titulo}. A lo ancho, ${m.ancho.eje}; a lo alto, ${m.alto.eje}`, 12, 14); return s;
 }
 /** Cuatro ampliaciones que se pisan un poco, para leer bien los detalles pequeños. */
@@ -128,12 +128,15 @@ function paraIA(plano) {
 }
 /** La IA manda solo los cambios: se aplican sobre el plano. sin: "cambia" para dejar quietas las piezas que ya estaban. */
 function conCambios(plano, r, sin) {
-  const p = structuredClone(plano), lista = x => Array.isArray(x) ? x.filter(Boolean) : [], quita = new Set(sin ? [] : lista(r.quita).map(x => claveDe(x.nombre || x))), cambia = new Map(sin ? [] : lista(r.cambia).filter(x => x.nombre).map(x => [claveDe(x.nombre), x])); delete p.ajustado; let n = quita.size + cambia.size;
+  const p = structuredClone(plano), lista = x => Array.isArray(x) ? x.filter(Boolean) : [], quita = new Set(sin ? [] : lista(r.quita).map(x => claveDe(x.nombre || x))), cambia = new Map(sin ? [] : lista(r.cambia).filter(x => x.nombre).map(x => [claveDe(x.nombre), x])), puestas = new Map(), i0 = claveDe; delete p.ajustado; let n = quita.size + cambia.size;
   p.partes = p.partes.filter(x => x && !quita.has(claveDe(x.nombre))).map(x => {
-    const c = cambia.get(claveDe(x.nombre)); if (!c) return x; cambia.delete(claveDe(x.nombre)); const y = { ...x, ...c, nombre: x.nombre };
+    const c = cambia.get(claveDe(x.nombre)); if (!c) return x; cambia.delete(claveDe(x.nombre)); const y = { ...x, ...c, nombre: x.nombre }; delete y.tras; for (const k in y) if (y[k] === null) delete y[k];
     if (["foto", "traza", "calco", "desde"].some(k => c[k])) for (const k of ["foto", "traza", "calco", "desde"]) if (!c[k]) delete y[k]; if (c.c || c.puntos || c.a) for (const k of ["foto", "traza", "calco", "desde", "en"]) if (!c[k]) delete y[k]; return y;
   });
-  const nuevas = [...cambia.values(), ...lista(r.nuevas)].filter(esPieza); n += nuevas.length; p.partes = nombrar([...p.partes, ...nuevas]).slice(0, 400);
+  const nuevas = [...cambia.values(), ...lista(r.nuevas)].filter(esPieza); n += nuevas.length;
+  // "tras": una pieza nueva puede pedir su sitio en la lista; las que piden la misma quedan en su orden
+  for (const { tras, ...q } of nuevas) { let i = tras ? p.partes.findLastIndex(x => claveDe(x.nombre) === claveDe(tras)) : -1; if (i >= 0) { while (puestas.get(p.partes[i + 1]) === i0(tras)) i++; puestas.set(q, i0(tras)); p.partes.splice(i + 1, 0, q); } else p.partes.push(q); }
+  p.partes = nombrar(p.partes).slice(0, 400);
   if (r.puntos && p.puntos) Object.assign(p.puntos, r.puntos); if (r.moviles && !Array.isArray(r.moviles)) p.moviles = { ...p.moviles, ...r.moviles }; if (r.esqueleto && !Array.isArray(r.esqueleto)) p.esqueleto = { ...p.esqueleto, ...r.esqueleto };
   if (p.fotos) lista(r.fotos).forEach((f, i) => { if (p.fotos[i] && f.puntos) Object.assign(p.fotos[i].puntos, f.puntos); }); return { plano: p, n };
 }
@@ -172,8 +175,13 @@ function medido(it) {
     L.push("Error medio de los puntos de referencia: " + m.camaras.map(c => c.desvio.toFixed(1)).join(", ") + " unidades de la foto. Para pasar de la foto al objeto: " + m.camaras.map(c => (N ? `en la foto ${c.foto + 1}, ` : "") + ["x", "y", "z"].map((n, e) => `sumar 10 a ${n} mueve [${c.escala[e]}]`).join(", ")).join("; ") + " en [u,v] (hacia el centro del objeto; lo cercano se mueve algo más).");
     cada("Puntos que no casan ([u,v] en la foto; o está mal leído, o su [x,y,z] no es ese): ", m.fallos);
   }
-  cada("Zonas de la foto sin ninguna pieza encima, [u0,v0,u1,v1]: ", (m.camaras || []).flatMap(c => (c.huecos || []).map(h => `[${h}]${N ? ` en la foto ${c.foto + 1}` : ""}`)).slice(0, 12));
-  cada("Piezas que se salen de la silueta: ", m.avisos); cada("Tapadas por otra, cuando la foto las enseña delante: ", m.tapadas); cada("Sueltas en el aire: ", m.sueltas); cada("Pegadas que no han encontrado superficie: ", m.sinSitio); return L.join("\n");
+  // dónde se ve cada pieza: así la IA no tiene que echar las cuentas de la cámara
+  if (espacio) for (const f of m.mapas || []) {
+    const e = 1000 / Math.max(f.w / f.ex, f.h / f.ey), R = rotulosDe(f, it.plano.partes, f.w, f.h, null, 400, 4), ve = new Set(R.map(r => r.d)); cada(`Dónde se ve cada pieza${N ? ` en la foto ${f.foto + 1}` : " en la foto"}, el centro de lo que asoma en [u,v]: `, R.map(r => `${r.t} [${Math.round(r.x / f.ex * e)},${Math.round(r.y / f.ey * e)}]`));
+    if (!N) cada("No asoman en la foto: ", it.plano.partes.filter((p, i) => p && !p.resta && !ve.has(i + 1)).map(p => p.nombre).slice(0, 60));
+  }
+  cada("Zonas de la foto sin ninguna pieza encima, [u0,v0,u1,v1] (el rectángulo que las rodea; pueden ser tiras finas): ", (m.camaras || []).flatMap(c => (c.huecos || []).map(h => `[${h}]${N ? ` en la foto ${c.foto + 1}` : ""}`)).slice(0, 12));
+  cada("Piezas que se salen de la silueta de la foto, y por qué lado les sobra: ", m.avisos); cada("Puede que tapadas por otra que en la foto está detrás (se deduce por el color; mira si es verdad): ", m.tapadas); cada("Sueltas en el aire: ", m.sueltas); cada("Pegadas que no han encontrado superficie: ", m.sinSitio); return L.join("\n");
 }
 /** Desde dónde mira la foto principal, dicho con los ejes del objeto. */
 function deDonde(it) { const c = it.modelo.camaras?.[0]; if (!c) return ""; const d = [Math.sin(c.giro) * Math.cos(c.alza), -Math.sin(c.alza), Math.cos(c.giro) * Math.cos(c.alza)]; return "La foto principal mira el objeto desde: " + d.map((x, e) => Math.abs(x) < .2 ? "" : ["x", "y", "z"][e] + (x > 0 ? " mayor" : " menor") + (Math.abs(x) > .75 ? " (sobre todo)" : "")).filter(Boolean).join(", ") + ". Lo que da al lado contrario es lo que no se ve."; }
@@ -196,7 +204,7 @@ async function crearDeFotos(it) {
 }
 /** La foto con los bordes de las piezas encima, y las piezas de colores con su nombre. */
 function careo(it, M, i, trozo) {
-  const m = it.modelo.mapas.find(x => x.foto === i); if (!m) return []; const k = M.marcos[i], z = trozo || k.caja, r = rotulosDe(m, it.plano.partes, k.w, k.h, z, trozo ? 40 : 30); return [conRegla([M.F[i].grande || M.F[i].lienzo, capaBordes(m)], k, z), conRegla([capaPiezas(m)], k, z, r)];
+  const m = it.modelo.mapas.find(x => x.foto === i); if (!m) return []; const k = M.marcos[i], z = trozo || k.caja, r = rotulosDe(m, it.plano.partes, k.w, k.h, z, 60); return [conRegla([M.F[i].grande || M.F[i].lienzo, capaBordes(m)], k, z), conRegla([capaPiezas(m)], k, z, r)];
 }
 async function comparar(it) {
   const M = await material(it), pares = it.modelo.mapas.slice(0, 4).map(m => careo(it, M, m.foto)), una = pares.length === 1, seis = fotografiar(it.modelo, SEIS.fotos);

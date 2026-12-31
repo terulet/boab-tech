@@ -37,6 +37,15 @@ function crearTaller(F) {
     let C = c; if (!C) { const u = F.forma(q); if (!u) return q; C = [0, 1, 2].map(i => (u.caja[i] + u.caja[i + 3]) / 2); } const w = F.lleva(R, ...C); q.pon = { A: R, t: C.map((x, i) => x - w[i]) }; return q;
   }
   const SE_FUNDE = /^(piel|pelo|carne|cera|lana)$/;
+  /** Dónde empieza y acaba cada capa: vale contarlo en los ejes de la pieza o desde su centro; se queda lo que cae sobre ella. */
+  function centrarCapas(q, p) {
+    if (!Array.isArray(p.c) || !Array.isArray(q.capas)) return q; const c = v3(p.c), va = POR_PUNTOS.has(p.tipo) ? -1 : 1; let K = null;
+    const capas = q.capas.map(k => {
+      const e = { x: 0, y: 1, z: 2 }[k && k.eje] ?? 1; if (!k || !(Number.isFinite(k.de) || Number.isFinite(k.a)) || !c[e]) return k; if (!K) { const u = F.forma(q); if (!u) return k; K = u.caja; }
+      const de = num(k.de, K[e]), a = num(k.a, K[e + 3]), toca = d => Math.max(de, a) + d > K[e] && Math.min(de, a) + d < K[e + 3]; return toca(0) || !toca(c[e] * va) ? k : { ...k, de: de + c[e] * va, a: a + c[e] * va };
+    });
+    return { ...q, capas };
+  }
 
   /**
    * correr: la función escrita por la IA. valores: lo elegido en los controles.
@@ -56,19 +65,27 @@ function crearTaller(F) {
         if (!p || typeof p !== "object") throw new Error("pieza() necesita un objeto con sus datos.");
         if (!TIPOS.has(p.tipo)) throw new Error(`La pieza «${p.nombre || "sin nombre"}» tiene tipo "${p.tipo}", que no existe. Tipos: ${[...TIPOS].join(", ")}.`);
         const e = pila[pila.length - 1]; let q = e.k === 1 ? p : F.escalar({ partes: [p] }, e.k).partes[0]; const cae = Array.isArray(p.desde), suelta = cae || (p.esparce && typeof p.esparce === "object");
-        q = colocar(q); if (p.fusion === undefined && !SE_FUNDE.test(F.limpiaMaterial(p.material))) q.fusion = 0; if (suelta && !cae && p.fusion === undefined) q.fusion = 0; if (e.movil && !p.movil) q.movil = e.movil; if (e.quieta && p.quieta === undefined) q.quieta = true;
+        q = centrarCapas(colocar(q), e.k === 1 ? p : { ...p, c: Array.isArray(p.c) ? v3(p.c).map(x => x * e.k) : p.c }); if (p.fusion === undefined && !SE_FUNDE.test(F.limpiaMaterial(p.material))) q.fusion = 0; if (suelta && !cae && p.fusion === undefined) q.fusion = 0; if (e.movil && !p.movil) q.movil = e.movil; if (e.quieta && p.quieta === undefined) q.quieta = true;
         const pone = q => { if (partes.length >= 400) throw new Error("Hay más de 400 piezas, contando las de los bucles. Usa repite, radial, espejo o esparce para lo que se repite, o quita las que no se ven."); partes.push(q); };
-        if (cae) for (const M of e.L) pone({ ...q, desde: F.lleva(M.A, ...v3(q.desde)).map((x, i) => x + M.t[i]) });
+        if (e.cae && !(suelta && !cae)) { const D = v3(p.desde), local = cae ? e.L.map(M => junta(M, { A: I, t: D.map(x => x * e.k) })) : e.L; pone({ ...q, sobre: e.cae.sobre, hacia: e.cae.hacia, desde: e.cae.sitios.map(s => s.t), voltea: e.cae.sitios.map(s => s.voltea), local }); }      // todo el conjunto apoyado en otra pieza
+        else if (cae) for (const M of e.L) pone({ ...q, desde: F.lleva(M.A, ...v3(q.desde)).map((x, i) => x + M.t[i]) });
         else pone(suelta || (e.L.length === 1 && quieto(e.L[0].A) && !e.L[0].t.some(Boolean)) ? q : { ...q, en: e.L });
         return q;
       },
       /** Un conjunto colocado, girado, agrandado y repetido entero: dentro, las piezas se escriben alrededor de su propio origen. */
       grupo(o, f) {
         if (typeof o === "function") { f = o; o = {}; } if (typeof f !== "function") throw new Error("grupo() necesita una función con sus piezas."); o = o || {};
-        const e = pila[pila.length - 1], k = e.k * F.lim(num(o.escala, 1), .01, 100), C = copiasDe(o, { A: giro(o.rot), t: v3(o.c || o.en).map(x => x * e.k) }, e.k), L = e.L.flatMap(P => C.map(Q => junta(P, Q))).slice(0, 400); pila.push({ L, k, movil: o.movil || e.movil, quieta: o.quieta === true || e.quieta });
+        const e = pila[pila.length - 1], k = e.k * F.lim(num(o.escala, 1), .01, 100);
+        if (Array.isArray(o.desde) && !e.cae) {      // cae sobre una superficie: dentro, z mira hacia fuera de ella
+          const S = copiasDe(o, { A: I, t: v3(o.desde).map(x => x * e.k) }, e.k), sitios = e.L.flatMap(P => S.map(Q => junta(P, Q))).slice(0, 200).map(M => ({ t: M.t, voltea: F.determinante(M.A) < 0 }));
+          pila.push({ L: [{ A: giro(o.rot), t: v3(o.c).map(x => x * k) }], k, movil: o.movil || e.movil, quieta: o.quieta === true || e.quieta, cae: { sitios, sobre: o.sobre, hacia: o.hacia } }); try { return f(); } finally { pila.pop(); }
+        }
+        const C = copiasDe(o, { A: giro(o.rot), t: v3(o.c || o.en).map(x => x * e.k) }, e.k), L = e.L.flatMap(P => C.map(Q => junta(P, Q))).slice(0, 400); pila.push({ L, k, movil: o.movil || e.movil, quieta: o.quieta === true || e.quieta, cae: e.cae });
         try { return f(); } finally { pila.pop(); }
       },
-      movil(nombre, o = {}) { const e = pila[pila.length - 1], P = e.L[0]; moviles[String(nombre)] = { ...o, ...(Array.isArray(o.pivote) && { pivote: F.lleva(P.A, ...v3(o.pivote).map(x => x * e.k)).map((x, i) => x + P.t[i]) }) }; },
+      /** Radio que tiene un perfil de torno a esa altura. */
+      radioEn(perfil, y) { return F.radioEn(perfil, num(y, 0)); },
+      movil(nombre, o = {}) { const e = pila[pila.length - 1], P = e.L[0], j = { x: 0, y: 1, z: 2 }[o.eje] ?? 2; moviles[String(nombre)] = { ...o, ...(!quieto(P.A) && { eje: [P.A[j], P.A[3 + j], P.A[6 + j]] }), ...(e.cae && { apoyado: true, eje: [P.A[j], P.A[3 + j], P.A[6 + j]] }), ...(Array.isArray(o.pivote) && { pivote: F.lleva(P.A, ...v3(o.pivote).map(x => x * e.k)).map((x, i) => x + P.t[i]) }) }; },
       esqueleto(o) { const e = pila[pila.length - 1], P = e.L[0]; esqueletoDe = o && typeof o === "object" ? Object.fromEntries(Object.entries(o).filter(([, p]) => Array.isArray(p)).map(([n, p]) => [n, F.lleva(P.A, ...v3(p).map(x => x * e.k)).map((x, i) => x + P.t[i])])) : null; },
       modelo(o) { if (o && typeof o === "object") datos = { ...datos, ...o }; },
       /** Azar que siempre sale igual, para piedras, hojas y manchas. */
@@ -81,7 +98,7 @@ function crearTaller(F) {
     // qué piezas no han salido, y todo a una escala con la que el motor trabaja cómodo
     const L = F.leerPartes(plano), salen = new Set(L.map(p => p.orden)), mal = partes.filter((p, i) => !salen.has(i)); if (mal.length) avisos.push("No han salido por faltarles datos o tener números no válidos: " + mal.slice(0, 12).map(p => `«${p.nombre || p.tipo}» (${p.tipo})`).join(", "));
     if (!L.some(p => !p.resta)) throw new Error("Ninguna pieza es válida. " + avisos.join(" "));
-    const nombres = new Set(partes.map(p => String(p.nombre || "").trim().toLowerCase())), perdidas = partes.flatMap(p => [...(Array.isArray(p.con) ? p.con : p.con ? [p.con] : []), p.sobre, p.esparce && p.esparce.sobre].filter(n => typeof n === "string" && !nombres.has(n.trim().toLowerCase())).map(n => `«${p.nombre || p.tipo}» busca la pieza «${n}», que no existe`)); if (perdidas.length) avisos.push([...new Set(perdidas)].slice(0, 8).join("; "));
+    const nombres = new Set(partes.map(p => String(p.nombre || "").trim().toLowerCase())), perdidas = partes.flatMap(p => [...(Array.isArray(p.con) ? p.con : p.con ? [p.con] : []), p.sobre, p.esparce && p.esparce.sobre].filter(n => typeof n === "string" && ![...nombres].some(m => F.seLlama(m, n))).map(n => `«${p.nombre || p.tipo}» busca la pieza «${n}», que no existe`)); if (perdidas.length) avisos.push([...new Set(perdidas)].slice(0, 8).join("; "));
     const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const p of L) if (!p.resta && !p.def.desde && !p.def.esparce) for (let e = 0; e < 3; e++) { a[e] = Math.min(a[e], p.caja[e]); b[e] = Math.max(b[e], p.caja[e + 3]); } const lado = Math.max(...b.map((x, e) => x - a[e]));
     if (lado > 0 && (lado < 550 || lado > 1700)) plano = F.escalar(plano, 1000 / lado);
     return { plano: F.darVuelta(plano), medidas, avisos };

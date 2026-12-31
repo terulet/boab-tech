@@ -125,7 +125,7 @@ async function rehacer(it, { plano = it.plano, rapido = false, miradas } = {}) {
 
 /** Ejecuta el código de un modelo, aislado y con límite de tiempo. Devuelve { plano, medidas, avisos }. */
 function ejecutarCodigo(codigo, valores = {}) {
-  const L = codigo.split("\n"), donde = n => n > 1 && n <= L.length + 1 ? ` (línea ${n - 1}: ${L[n - 2].trim().slice(0, 140)})` : "", url = URL.createObjectURL(new Blob([`const __correr = taller => { const { pieza, medida, grupo, movil, esqueleto, modelo, azar } = taller;\n${codigo}\n};
+  const L = codigo.split("\n"), donde = n => n > 1 && n <= L.length + 1 ? ` (línea ${n - 1}: ${L[n - 2].trim().slice(0, 140)})` : "", url = URL.createObjectURL(new Blob([`const __correr = taller => { const { pieza, medida, grupo, movil, esqueleto, modelo, azar, radioEn } = taller;\n${codigo}\n};
 const F = (${crearFormas})(), T = (${crearTaller})(F);
 onmessage = e => { try { postMessage(T.ejecutar(__correr, e.data)); } catch (x) { postMessage({ fallo: String(x && x.message || x), pila: String(x && x.stack || "") }); } };`], { type: "text/javascript" }));
   return new Promise((bien, mal) => {
@@ -164,7 +164,7 @@ function pintarDatos() {
 }
 
 /* Una pieza, tocándola */
-const MATERIALES = { "": "Material", pintura: "Pintura", metal: "Metal", cromo: "Cromo", plastico: "Plástico", goma: "Goma", cristal: "Cristal", ceramica: "Cerámica", madera: "Madera", cuero: "Cuero", tela: "Tela", piel: "Piel", pelo: "Pelo", piedra: "Piedra" };
+const MATERIALES = { "": "Material", pintura: "Pintura", metal: "Metal", cromo: "Cromo", plastico: "Plástico", goma: "Goma", cristal: "Cristal", ceramica: "Cerámica", madera: "Madera", cuero: "Cuero", tela: "Tela", piel: "Piel", pelo: "Pelo", piedra: "Piedra", hierba: "Hierba", hoja: "Hoja", tierra: "Tierra", hueso: "Hueso", papel: "Papel" };
 $("materialPieza").replaceChildren(...Object.entries(MATERIALES).map(([v, t]) => new Option(t, v)));
 const libre = it => !!it && it !== enMarcha && it.estado !== "espera";
 function tocarPieza(e) { if (modo === "pieza" || !actual?.plano || !actual.modelo?.pz) return; const c = lienzo.getBoundingClientRect(), r = visor.tocar(encuadre(performance.now()), (e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2); elegir(r && r.pieza >= 0 && r.pieza !== elegida?.i ? r.pieza : -1); }

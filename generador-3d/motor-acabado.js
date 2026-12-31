@@ -29,15 +29,20 @@ function crearAcabado(F) {
     madera:   { metal: 0, rug: .66, bajo: .5, claro: 1, oscuro: 1, relieve: 1, grano: ["veta", 7, .1, .12] },
     piedra:   { metal: 0, rug: .9, bajo: .5, claro: 1, oscuro: 1, relieve: 1.8, grano: ["roca", 14, .3, .06] },
     piel:     { metal: 0, rug: .55, bajo: .5, claro: .95, oscuro: 1, relieve: .7, grano: ["liso", 3, .04, .08] },
-    pelo:     { metal: 0, rug: .7, bajo: .5, claro: 1, oscuro: 1, relieve: 1.8, grano: ["pelo", 3.2, .35, .1] }
+    pelo:     { metal: 0, rug: .7, bajo: .5, claro: 1, oscuro: 1, relieve: 1.8, grano: ["pelo", 3.2, .35, .1] },
+    hierba:   { metal: 0, rug: .95, bajo: .5, claro: 1, oscuro: 1, relieve: 1.8, grano: ["roca", 5, .42, .05] },
+    hoja:     { metal: 0, rug: .56, bajo: .4, claro: .95, oscuro: 1, relieve: 1, grano: ["veta", 5, .07, .1] },
+    tierra:   { metal: 0, rug: 1, bajo: .5, claro: 1, oscuro: 1, relieve: 1.8, grano: ["roca", 9, .38, .02] },
+    hueso:    { metal: 0, rug: .46, bajo: .4, claro: .9, oscuro: 1, relieve: .8, grano: ["veta", 8, .045, .1] },
+    papel:    { metal: 0, rug: .96, bajo: .4, claro: .95, oscuro: 1, relieve: .4, grano: ["liso", 4, .02, .03] }
   };
-  const SIN = { metal: 0, rug: .62, bajo: .35, claro: .9, oscuro: .95, relieve: .5, grano: ["liso", 3, .02, .05] }, ALIAS = { acero: "metal", aluminio: "metal", oro: "metal", hierro: "metal", vidrio: "cristal", caucho: "goma", neumatico: "goma", lana: "tela", papel: "tela", hueso: "ceramica", cera: "piel", carne: "piel", barro: "piedra", hormigon: "piedra", laca: "pintura", esmalte: "ceramica", carbono: "plastico" };
+  const SIN = { metal: 0, rug: .62, bajo: .35, claro: .9, oscuro: .95, relieve: .5, grano: ["liso", 3, .02, .05] }, ALIAS = { acero: "metal", aluminio: "metal", oro: "metal", hierro: "metal", vidrio: "cristal", caucho: "goma", neumatico: "goma", lana: "tela", cera: "piel", carne: "piel", barro: "tierra", arena: "tierra", nieve: "tierra", cesped: "hierba", musgo: "hierba", pasto: "hierba", planta: "hierba", arbusto: "hierba", hojas: "hoja", petalo: "hoja", flor: "hoja", fruta: "hoja", cuerno: "hueso", marfil: "hueso", diente: "hueso", una: "hueso", carton: "papel", ladrillo: "piedra", ladrillos: "piedra", teja: "ceramica", corcho: "madera", mimbre: "madera", hormigon: "piedra", laca: "pintura", esmalte: "ceramica", carbono: "plastico" };
   const materialDe = p => MATERIALES[p.material] || MATERIALES[ALIAS[p.material]] || SIN;
   const BLANDOS = new Set(["piel", "pelo", "tela", "cuero", "carne", "lana", "cera", ""]);
 
   /* ───── 1. Conchas ───── */
 
-  const con = (p, q) => !p.con || p.con.includes(q.nombre.trim().toLowerCase());      // «con»: solo se funde con esas piezas, o solo las vacía a ellas
+  const con = (p, q) => !p.con || p.con.some(n => F.seLlama(q.nombre, n));      // «con»: solo se funde con esas piezas, o solo las vacía a ellas
   const fusionDe = p => p.fusion ?? (BLANDOS.has(p.material) ? 12 : 0);
   const pisan = (a, b, m) => a[0] - m < b[3] && b[0] - m < a[3] && a[1] - m < b[4] && b[1] - m < a[4] && a[2] - m < b[5] && b[2] - m < a[5];
 
@@ -677,7 +682,7 @@ function crearAcabado(F) {
     if (c.tipo === "suciedad") return c.fuerza * Math.min(.92, .3 + c.cantidad * .65) * suave(.14, .98, rin * (.5 + c.cantidad * .9) + r * .2 * Math.min(1, rin * 3));
     return 0;
   }
-  const TINTE = { madera: .2, piedra: .16, goma: .035, metal: .012, cuero: .06, tela: .05, pelo: .16, piel: .04, plastico: .015 };
+  const TINTE = { madera: .2, hierba: .24, tierra: .2, hoja: .07, hueso: .06, papel: .02, piedra: .16, goma: .035, metal: .012, cuero: .06, tela: .05, pelo: .16, piel: .04, plastico: .015 };
 
   /** Rellena hacia fuera el borde de las islas para que al filtrar no aparezcan costuras. */
   function sangrar(T, W, H, vueltas) {
