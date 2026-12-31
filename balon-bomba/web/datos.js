@@ -29,17 +29,17 @@ export const ESTADIOS = [
     monti: [], obst: [], portales: [[{ x: -18.6, z: -12 }, { x: 18.6, z: 12 }]], pistas: [{ x: -11, z: 3, dz: -1 }, { x: 11, z: -3, dz: 1 }] },
   { id: 'volcan',   g: 32, agarre: .95, jefe: 'magmatron',
     monti: [{ x: 0, z: 0, r: 7.5, h: 1.5 }], obst: [], lava: [{ x: -18.5, z: 0, r: 4.6 }, { x: 18.5, z: 0, r: 4.6 }], geiser: [{ x: -9, z: 11 }, { x: 9, z: -11 }, { x: 9, z: 11 }, { x: -9, z: -11 }] },
-  { id: 'orbita',   g: 13, agarre: .7,  jefe: 'devorador',
+  { id: 'orbita',   g: 19, agarre: .7,  jefe: 'devorador',
     monti: [], obst: [], pozo: { x: 0, z: 0, r: 17 }, bombas: 2 },
 ];
 
 // Liga: 5 estadios x 6 pruebas. n = nivel del rival (0 a 1). e = reto de la tercera estrella: [dato, mínimo]
 const F = (n, k) => [
   { modo: 'duelo', n, e: ['canon', 2] },
-  { modo: 'demolicion', n, meta: [90, 90, 110, 110, 100][k], e: ['danoMin', [140, 135, 160, 160, 145][k]] },
+  { modo: 'demolicion', n, meta: [90, 70, 105, 110, 110][k], e: ['danoMin', [140, 105, 150, 165, 160][k]] },
   { modo: 'patata', n: n * .7, rivales: 2 + (k > 1), e: ['pases', 3] },
   { modo: 'resiste', n, e: ['vuelta', 2] },
-  { modo: 'equipo', n: n + .08, e: ['armas', 3] },
+  { modo: 'equipo', n: Math.min(1, n + .12), e: ['armas', 3] },
   { modo: 'jefe', n: n + .1, e: ['espalda', 2] },
 ];
 export const LIGA = ESTADIOS.flatMap((_, k) => F([.08, .26, .42, .58, .72][k], k).map((m, i) => ({ ...m, estadio: k, i, id: k * 6 + i })));

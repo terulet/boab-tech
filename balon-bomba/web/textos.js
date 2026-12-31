@@ -2,10 +2,10 @@
 export const LENG = ['es', 'ca', 'en', 'fr', 'de', 'it', 'pt'], NOMBRE = { es: 'Español', ca: 'Català', en: 'English', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
 const T = `
 jugar: Jugar|Jugar|Play|Jouer|Spielen|Gioca|Jogar
-liga: Liga|Lliga|League|Ligue|Liga|Campionato|Liga
-pique: Pique|Pica't|Showdown|Défi|Duell|Sfida|Desafio
+liga: Liga|Lliga|League|Ligue|Liga|Campio\u00adnato|Liga
+pique: Pique|Pica't|Showdown|Défi|Zu zweit|Sfida|Desafio
 partido: Partido rápido|Partit ràpid|Quick match|Match rapide|Schnelles Spiel|Partita rapida|Partida rápida
-dia: Reto del día|Repte del dia|Daily challenge|Défi du jour|Tagesaufgabe|Sfida del giorno|Desafio do dia
+dia: Reto del día|Repte del dia|Daily challenge|Défi du jour|Tages\u00adaufgabe|Sfida del giorno|Desafio do dia
 sinfin: Sin fin|Sense fi|Endless|Sans fin|Endlos|Senza fine|Sem fim
 garaje: Garaje|Garatge|Garage|Garage|Garage|Garage|Garagem
 logros: Logros|Assoliments|Trophies|Trophées|Erfolge|Trofei|Troféus
@@ -128,7 +128,7 @@ u_rec: Turbo más rápido|Turbo més ràpid|Faster boost|Turbo plus rapide|Schne
 u_vida: Base más dura|Base més dura|Tougher base|Base plus solide|Stärkere Basis|Base più resistente|Base mais forte
 u_golpe: Bombas más dañinas|Bombes més danyines|Stronger bombs|Bombes plus fortes|Stärkere Bomben|Bombe più forti|Bombas mais fortes
 u_arma: Empiezas con un arma|Comences amb una arma|Start with a weapon|Commence avec une arme|Start mit einer Waffe|Inizi con un'arma|Comece com uma arma
-r_luna: Gravedad de luna|Gravetat de lluna|Moon gravity|Gravité lunaire|Mondschwerkraft|Gravità lunare|Gravidade da lua
+r_luna: Gravedad de luna|Gravetat de lluna|Moon gravity|Gravité lunaire|Mond\u00adschwerkraft|Gravità lunare|Gravidade da lua
 r_xxl: Todas las bombas son gigantes|Totes les bombes són gegants|All bombs are giant|Bombes toutes géantes|Alle Bomben sind riesig|Tutte le bombe sono giganti|Todas as bombas são gigantes
 r_turbo: Turbo infinito|Turbo infinit|Infinite boost|Turbo infini|Endloser Turbo|Turbo infinito|Turbo infinito
 r_doble: Dos bombas a la vez|Dues bombes alhora|Two bombs at once|Deux bombes à la fois|Zwei Bomben zugleich|Due bombe insieme|Duas bombas ao mesmo tempo

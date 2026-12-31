@@ -1,0 +1,4 @@
+// Quién hace el daño en 2 contra 2 con el jugador quieto (para ajustar la IA)
+import { crea, paso, DT, azar } from '../web/sim.js'; import { piensa, cerebro } from '../web/ia.js'; const c = {};
+for (let k = 0; k < 40; k++) { const s = crea({ modo: 'equipo', estadio: k % 5, nivel: .6, rival: 1, coche: 0, semilla: 50 + k * 7 }), r = azar(k + 3), q = s.autos.map(cerebro), M = []; let n = 0; while (s.fin === null && s.t < 200) { if (n++ % 2 === 0) for (const a of s.autos) if (a.i) M[a.i] = piensa(s, a, q[a.i], DT * 2, r); paso(s, M); for (const e of s.ev) { if (e.t === 'explota') c.u = e.ult; if (e.t === 'dano') { const i = `base ${e.lado} por ${e.causa} toco equipo ${c.u}`; c[i] = (c[i] || 0) + Math.round(e.d); } } s.ev.length = 0; } c['gana' + s.fin] = (c['gana' + s.fin] || 0) + 1; }
+console.log(c);

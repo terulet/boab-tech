@@ -28,13 +28,13 @@ const CIELO = [
   `vec3 c=mix(vec3(.16,.36,.5),vec3(.02,.05,.14),smoothstep(0.,.5,y));float a=fb(vec3(q*vec2(.55,.16)+uT*.02,uT*.03));float w=smoothstep(.42,.62,a)*smoothstep(.95,.3,y)*smoothstep(.02,.18,y);c+=mix(vec3(.05,1.5,.7),vec3(.7,.2,1.3),smoothstep(.2,.6,y))*w*1.2;c+=step(.9975,h3(floor(v*190.)))*vec3(1.2)*smoothstep(.1,.3,y);`,
   `vec3 c=mix(vec3(.75,.12,.62),vec3(.1,.04,.26),smoothstep(0.,.3,y));c=mix(c,vec3(.015,.012,.06),smoothstep(.2,.8,y));float n=fb(vec3(q*1.1+uT*.012,4.));c+=vec3(.5,.1,.6)*smoothstep(.5,.8,n)*smoothstep(.6,.05,y)*.6;`,
   `vec3 c=mix(vec3(1.5,.32,.06),vec3(.22,.06,.05),smoothstep(0.,.3,y));c=mix(c,vec3(.05,.03,.04),smoothstep(.2,.8,y));float n=fb(vec3(q*1.2+uT*.02,8.));c=mix(c,vec3(.07,.05,.05),smoothstep(.42,.7,n)*.85);c+=vec3(1.4,.3,.04)*smoothstep(.55,.7,n)*(1.-smoothstep(.0,.35,y))*.6;`,
-  `vec3 c=vec3(.012,.014,.035);float n=fb(vec3(v*2.4+2.));c+=mix(vec3(.25,.08,.5),vec3(.05,.3,.6),n3(v*3.))*pow(smoothstep(.42,.78,n),2.)*1.1;float s=h3(floor(v*170.));c+=step(.996,s)*vec3(1.6)*fract(s*911.);`,
+  `vec3 c=vec3(.012,.014,.035);float n=fb(vec3(v*2.4+2.));c+=mix(vec3(.25,.08,.5),vec3(.05,.3,.6),n3(v*3.))*pow(smoothstep(.42,.78,n),2.)*1.1;float es=h3(floor(v*170.));c+=step(.996,es)*vec3(1.6)*fract(es*911.);`,
 ];
 export const LUZ = [
   { sol: [.72, .52, .32], c: [1, .72, .46], f: 4.6, nie: [.86, .5, .32], d: [70, 260], amb: [.55, .5, .62], env: .75, gr: [.55, 1.02, 1.12, 0], sue: [.36, .24, .15] },
   { sol: [-.5, .72, .3], c: [.7, .88, 1], f: 3.4, nie: [.2, .4, .54], d: [70, 270], amb: [.4, .62, .8], env: .95, gr: [.6, 1.08, 1.12, 1], sue: [.12, .24, .32] },
   { sol: [.35, .8, .5], c: [.78, .7, 1], f: 2.5, nie: [.22, .07, .3], d: [80, 260], amb: [.5, .36, .8], env: 1.15, gr: [.85, 1.12, 1.18, 0], sue: [.06, .03, .1] },
-  { sol: [-.62, .6, .4], c: [1, .66, .42], f: 3.4, nie: [.4, .12, .06], d: [60, 230], amb: [.62, .36, .3], env: .8, gr: [.75, 1.1, 1.12, 0], sue: [.4, .1, .03] },
+  { sol: [-.62, .6, .4], c: [1, .8, .66], f: 4.4, nie: [.3, .1, .07], d: [60, 230], amb: [.42, .4, .52], env: .95, gr: [.75, 1.1, 1.12, 0], sue: [.4, .1, .03] },
   { sol: [.75, .55, .1], c: [1, .97, .92], f: 4.4, nie: [.01, .012, .03], d: [200, 900], amb: [.3, .4, .62], env: .7, gr: [.7, 1.06, 1.1, 1], sue: [.03, .05, .1] },
 ];
 export function escena(ren) {
