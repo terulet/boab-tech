@@ -37,6 +37,7 @@
 ## Sin comprobar
 - Nada se ha probado en un iPhone real: fluidez, calor, tacto, vibración y volumen del sonido.
 - La app de iPhone no se ha compilado (hace falta un Mac con Xcode).
+- `dedo.mjs` dio un «MAL» una vez con otras pruebas a la vez (no se vio en qué paso); después, 6 de 6 bien, 3 de ellas con carga. Si vuelve, mirar primero las esperas fijas de la prueba.
 - La dificultad se ha medido con pilotos automáticos, no con personas.
 
 ## Siguiente paso
