@@ -290,8 +290,9 @@ async function ponerEjemplo() {
 
 /* ───── Botones y ajustes ───── */
 
-const AJUSTES = ["esfuerzo", "detalle", "triangulos", "textura", "luces", "grosor", "impresion"], leerAjustes = () => Object.fromEntries(AJUSTES.map(i => [i, $(i).value]));
-function ponerAjustes(a) { for (const i of AJUSTES) { const c = $(i), v = a?.[i]; if (v != null && (!c.options || [...c.options].some(o => o.value === String(v)))) c.value = v; } }
+const AJUSTES = ["esfuerzo", "detalle", "triangulos", "textura", "luces", "grosor", "impresion"], leerAjustes = () => ({ v: 3, ...Object.fromEntries(AJUSTES.map(i => [i, $(i).value])) });
+function ponerAjustes(a) { if (a && !(a.v >= 3) && a.triangulos === "40000") a = { ...a, triangulos: "-1" };      // era lo de fábrica: ahora se eligen solos
+  for (const i of AJUSTES) { const c = $(i), v = a?.[i]; if (v != null && (!c.options || [...c.options].some(o => o.value === String(v)))) c.value = v; } }
 const pronto = () => { clearTimeout(esperaR); esperaR = setTimeout(() => { if (libre(actual)) rehacerAviso(); }, 350); };
 for (const i of AJUSTES) $(i).addEventListener("change", () => { try { localStorage.setItem("generador3d-ajustes", JSON.stringify(leerAjustes())); } catch {} }); for (const i of ["detalle", "triangulos", "textura", "luces", "grosor"]) $(i).addEventListener("change", pronto);
 $("tolerancia").addEventListener("change", () => { if (!libre(actual) || !actual.fotos) return; actual.tolerancia = +$("tolerancia").value; actual.fotos.frente.tolerancia = actual.tolerancia; actual.mini = null; pintarCola(); pronto(); });

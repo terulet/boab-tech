@@ -85,6 +85,7 @@ async function pedir(it, turnos, imagenes, alEscribir) {
     const quien = r.modelApplied ? NOMBRES_IA[r.modelApplied] || r.modelApplied : `Claude (nivel ${{ complex: "máximo", default: "normal", quick: "rápido" }[r.modelTierApplied] || "automático"})`; if (!it.ia?.includes(quien)) it.ia = [...(it.ia || []), quien];
     let t = r.text; if (n) { t = t.replace(/^\s*```\w*\n?/, ""); if (/^\s*\{\s*"(nombre|cambia|metodo)"/.test(t)) sal = ""; else for (let k = Math.min(200, sal.length, t.length); k > 5; k--) if (sal.endsWith(t.slice(0, k))) { t = t.slice(k); break; } }
     sal += t; if (!r.truncated) break; sal = sal.trimEnd();
+    if (!sal) { lista = base.map((m, i) => i < base.length - 1 ? m : { ...m, content: m.content + "\n\nIMPORTANTE: la vez anterior te quedaste sin espacio antes de escribir nada. No ensayes ni calcules la respuesta por adelantado: escríbela directamente." }); continue; }      // se le fue todo en pensar
     lista = [...base, { role: "assistant", content: sal }, { role: "user", content: "Tu respuesta se ha cortado por ser larga. Sigue exactamente en el carácter siguiente al último que escribiste, sin repetir nada, sin explicar y sin bloque de código." }];
   }
   return sal;

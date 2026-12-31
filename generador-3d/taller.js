@@ -21,7 +21,7 @@ function crearTaller(F) {
     let L = [base]; const R = o.repite, G = o.radial;
     if (R && num(R.n, 1) > 1) { const n = F.lim(num(R.n, 1) | 0, 1, 60), d = v3(R.paso).map(x => x * k); L = L.flatMap(q => Array.from({ length: n }, (_, i) => ({ A: q.A, t: q.t.map((x, e) => x + d[e] * i) }))); }
     if (G && num(G.n, 1) > 1) {
-      const n = F.lim(num(G.n, 1) | 0, 1, 60), e = { x: 0, y: 1, z: 2 }[G.eje] ?? 1, arco = num(G.arco, 360), c = [0, 0, 0], [u, v] = [[1, 2], [0, 2], [0, 1]][e]; c[u] = num(G.c && G.c[0], 0) * k; c[v] = num(G.c && G.c[1], 0) * k;
+      const n = F.lim(num(G.n, 1) | 0, 1, 60), e = { x: 0, y: 1, z: 2 }[G.eje] ?? 1, arco = num(G.arco, 360), c = base.t.slice(), [u, v] = [[1, 2], [0, 2], [0, 1]][e]; if (Array.isArray(G.c)) { c[u] = num(G.c[0], 0) * k; c[v] = num(G.c[1], 0) * k; }      // sin c, alrededor de su propio origen
       L = L.flatMap(q => Array.from({ length: n }, (_, i) => { const g = [0, 0, 0]; g[e] = (Math.abs(arco) >= 360 ? i / n : i / (n - 1)) * arco; const B = giro(g); return { A: F.por(B, q.A), t: F.lleva(B, ...q.t.map((x, j) => x - c[j])).map((x, j) => x + c[j]) }; }));
     }
     for (const [si, e] of [[o.espejo, 0], [o.espejoZ, 2]]) if (si === true) L = L.flatMap(q => [q, { A: q.A.map((x, i) => (i / 3 | 0) === e ? -x : x), t: q.t.map((x, i) => i === e ? -x : x) }]);

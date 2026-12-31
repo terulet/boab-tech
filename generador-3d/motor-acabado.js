@@ -175,6 +175,43 @@ function crearAcabado(F) {
   }
 
   /**
+   * Donde dos partes del mismo sólido se tocan solo por una arista o un punto, las separa un pelo: cada arista queda con dos
+   * triángulos justos, como piden los programas de impresión.
+   */
+  function separar(m, hueco = .05) {
+    const P = m.pos, clave = (a, b) => a < b ? a * 67108864 + b : b * 67108864 + a; let T = m.tri;
+    {      // láminas sin grosor: dos caras iguales, espalda con espalda
+      const V = new Map(), fuera = new Set(); for (let t = 0; t < T.length; t += 3) { const k = [T[t], T[t + 1], T[t + 2]].sort((a, b) => a - b).join(), o = V.get(k); if (o === undefined) { V.set(k, t); continue; } const i = [T[o], T[o + 1], T[o + 2]].indexOf(T[t]); if (T[o + (i + 1) % 3] !== T[t + 1]) { fuera.add(t); fuera.add(o); V.delete(k); } }
+      if (fuera.size) { const L = []; for (let t = 0; t < T.length; t += 3) if (!fuera.has(t)) L.push(T[t], T[t + 1], T[t + 2]); T = L; }
+    }
+    const varios = [], E = new Map(), raiz = Int32Array.from({ length: T.length }, (_, i) => i), busca = i => { while (raiz[i] !== i) i = raiz[i] = raiz[raiz[i]]; return i; }, junta = (i, j) => { raiz[busca(i)] = busca(j); }, sigue = i => i % 3 === 2 ? i - 2 : i + 1;
+    for (let i = 0; i < T.length; i++) { const k = clave(T[i], T[sigue(i)]), L = E.get(k); if (L) L.push(i); else E.set(k, [i]); }
+    const cose = (i, j) => { if (T[i] === T[j]) { junta(i, j); junta(sigue(i), sigue(j)); } else { junta(i, sigue(j)); junta(sigue(i), j); } };
+    for (const L of E.values()) {
+      if (L.length === 2) { cose(L[0], L[1]); continue; } if (L.length < 2) continue;
+      // más de dos caras en una arista: se ordenan a su alrededor y se cose cada cuña de material con su otra cara
+      const a = Math.min(T[L[0]], T[sigue(L[0])]) * 3, b = Math.max(T[L[0]], T[sigue(L[0])]) * 3, d = F.unit([P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]]), u = F.unit(F.cruz(d, Math.abs(d[0]) < .8 ? [1, 0, 0] : [0, 1, 0])), v = F.cruz(d, u);
+      const G = L.map(i => { const c = T[sigue(sigue(i))] * 3, w = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]]; return { i, va: T[i] * 3 === a, g: Math.atan2(w[0] * v[0] + w[1] * v[1] + w[2] * v[2], w[0] * u[0] + w[1] * u[1] + w[2] * u[2]) }; }).sort((p, q) => p.g - q.g), libre = new Set(G), pares = [];
+      for (const p of G) if (!p.va && libre.has(p)) { const n = G.indexOf(p); for (let k = 1; k < G.length; k++) { const q = G[(n + k) % G.length]; if (q.va && libre.has(q)) { cose(p.i, q.i); pares.push([p.i, q.i]); libre.delete(p); libre.delete(q); break; } } }
+      if (pares.length > 1) varios.push(pares);
+    }
+    const nuevo = new Map(), usos = new Map(), pos = [], tri = [], N = [], de = [];
+    for (let i = 0; i < T.length; i++) { const r = busca(i); let n = nuevo.get(r); if (n === undefined) { nuevo.set(r, n = pos.length / 3); pos.push(P[T[i] * 3], P[T[i] * 3 + 1], P[T[i] * 3 + 2]); N.push(0, 0, 0); de.push(T[i]); usos.set(T[i], (usos.get(T[i]) || 0) + 1); } tri.push(n); }
+    for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [tri[t] * 3, tri[t + 1] * 3, tri[t + 2] * 3], n = F.cruz([pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]], [pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]]); for (const q of [a, b, c]) for (let e = 0; e < 3; e++) N[q + e] += n[e]; }
+    for (let i = 0; i < de.length; i++) if (usos.get(de[i]) > 1) { const n = F.unit([N[i * 3], N[i * 3 + 1], N[i * 3 + 2]]); for (let e = 0; e < 3; e++) pos[i * 3 + e] -= (n[e] || 0) * hueco * (1 + (i % 7) * .1); }
+    // si las dos cuñas comparten también los extremos, a una se le mete un punto en medio de la arista
+    const medio = new Map(); for (const pares of varios) { const ya = new Set(); for (const [p, q] of pares) { const a = tri[p], b = tri[sigue(p)], k = clave(a, b); if (!ya.has(k)) { ya.add(k); continue; } const n = F.unit([0, 1, 2].map(e => N[a * 3 + e] + N[b * 3 + e])), m = pos.length / 3; for (let e = 0; e < 3; e++) pos.push((pos[a * 3 + e] + pos[b * 3 + e]) / 2 - (n[e] || 0) * hueco * (1 + ya.size)); medio.set(p, m); medio.set(q, m); } }
+    if (medio.size) {
+      const L = []; for (let t = 0; t < tri.length; t += 3) {
+        const v = [tri[t], tri[t + 1], tri[t + 2]], M = [medio.get(t), medio.get(t + 1), medio.get(t + 2)], n = M.filter(m => m !== undefined).length; if (!n) { L.push(...v); continue; } if (n === 3) { L.push(v[0], M[0], M[2], M[0], v[1], M[1], M[2], M[1], v[2], M[0], M[1], M[2]); continue; }
+        const g = n === 1 ? M.findIndex(m => m !== undefined) : (M.findIndex(m => m === undefined) + 1) % 3, [a, b, c] = [0, 1, 2].map(k => v[(g + k) % 3]), m = M[g], o = M[(g + 1) % 3]; if (n === 1) L.push(a, m, c, m, b, c); else L.push(m, b, o, a, m, o, a, o, c);
+      }
+      return { pos: Float32Array.from(pos), tri: Uint32Array.from(L) };
+    }
+    return { pos: Float32Array.from(pos), tri: Uint32Array.from(tri) };
+  }
+
+  /**
    * Quita triángulos mientras la superficie no se aparte más de `e`. Va juntando aristas con el error cuadrático
    * de los planos originales, así las aristas vivas y lo plano salen exactos.
    */
@@ -614,11 +651,11 @@ function crearAcabado(F) {
       const plana = c.tipo === "dibujo" || c.tipo === "linea" || c.tipo === "texto", e = E[c.eje] ?? (plana ? 2 : 1), a = [C[e], C[e + 3]], tam = Math.max(1, num(c.tam, 24)), color = F.leerColor(c.color), m = c.material ? materialDe({ material: F.limpiaMaterial(c.material) }) : null, pone = num(c.cantidad, .5), r = { tipo: c.tipo, e, tam, color, fuerza: lim(num(c.fuerza, 1), 0, 1), cantidad: lim(pone, 0, 1), ancho: lim(num(c.ancho, .5), .01, .99), de: num(c.de, a[0]), a: num(c.a, a[1]), rug: c.rug === undefined ? m && m.rug : lim(num(c.rug, .5), .04, 1), metal: c.metal === undefined ? m && m.metal : lim(num(c.metal, 0), 0, 1), blando: lim(num(c.borde, .06), 0, 1), lado: Math.sign(num(c.lado, 0)) };
       // dibujos planos: se proyectan sobre la pieza a lo largo de su eje
       if (plana) {
-        const o = Array.isArray(c.c) ? [num(c.c[0], 0), num(c.c[1], 0)] : [0, 0], cerrado = c.cerrado === true, P = (Array.isArray(c.puntos) ? c.puntos : []).filter(par).map(k => [k[0] + o[0], k[1] + o[1]]); r.blando = num(c.borde, 0);
+        const u = e === 0 ? 2 : 0, w = e === 1 ? 2 : 1, o = [u, w].map((k, i) => (C[k] + C[k + 3]) / 2 + num(Array.isArray(c.c) && c.c[i], 0)), cerrado = c.cerrado === true, P = (Array.isArray(c.puntos) ? c.puntos : []).filter(par).map(k => [k[0] + o[0], k[1] + o[1]]); r.blando = num(c.borde, 0);
         if (c.tipo === "texto") { const alto = Math.max(2, num(c.alto, 40)), g = num(c.grueso, alto * .17), T = F.trazosDe(c.texto, alto - g, g).L.map(L => L.map(k => [k[0] * (r.lado < 0 ? -1 : 1) + o[0], (e === 1 ? 1 : -1) * k[1] + o[1]])); if (!T.length) return null; const f = F.aLineas(T); r.f = (x, y) => f(x, y) - g / 2; }
         else if (c.tipo === "linea") { if (P.length < 2) return null; const Q = c.curvo === false ? P : F.refinar(P, cerrado, 60, 5, 2), L = cerrado ? [...Q, Q[0]] : Q, g = Math.max(.5, num(c.grueso, 4)) / 2, t = num(c.puntada, 0), f = F.aLineas(t > 0 ? cortar(L, t, num(c.hueco, t * .6)) : [L]); r.f = (x, y) => f(x, y) - g; }
         else { if (P.length < 3) return null; r.f = F.contorno([c.curvo === false ? P : F.refinar(P, true, 42, 5, 2), ...(Array.isArray(c.agujeros) ? c.agujeros : []).map(h => (Array.isArray(h) ? h : []).filter(par).map(k => [k[0] + o[0], k[1] + o[1]])).filter(h => h.length > 2)]); }
-        const u = e === 0 ? 2 : 0, w = e === 1 ? 2 : 1, f = r.f; r.f = (x, y, z) => { const q = [x, y, z]; return f(q[u], q[w]); };
+        const f = r.f; r.f = (x, y, z) => { const q = [x, y, z]; return f(q[u], q[w]); };
       }
       return r;
     }).filter(c => c && (c.color || c.rug !== null)); if (!p.capas.length) p.capas = null; return p.capas;
@@ -832,6 +869,6 @@ function crearAcabado(F) {
   /** Lo transparente y lo que da luz van aparte: necesitan su propio material. */
   function claseDe(partes, c) { const S = c.ids.filter(i => !partes[i].resta), todas = f => S.every(i => partes[i].def && f(partes[i])); return todas(p => p.material === "cristal" && p.def.transparente === true) ? "cristal" : todas(p => p.def.luz === true) ? "luz" : ""; }
 
-  return { MATERIALES, materialDe, fusionDe, conchas, campo, cercanas, contornear, simplificar, sinMigas, pasoDe, pasosDe, pisan, suave, dueno: () => DUENO, crearConchas, mallar, tapar, islas, empaquetar, llevar, determinante, cajaDe, mirarDesde, fotoDeTrabajo, limpiarFotos, rejillaUnion, altura, sangrar, acabar, manchas };
+  return { MATERIALES, materialDe, fusionDe, conchas, campo, cercanas, contornear, simplificar, sinMigas, separar, pasoDe, pasosDe, pisan, suave, dueno: () => DUENO, crearConchas, mallar, tapar, islas, empaquetar, llevar, determinante, cajaDe, mirarDesde, fotoDeTrabajo, limpiarFotos, rejillaUnion, altura, sangrar, acabar, manchas };
 }
 if (typeof module !== "undefined") module.exports = crearAcabado;

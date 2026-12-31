@@ -65,25 +65,23 @@ function crearFormas() {
 
   /** Distancia exacta con signo a un contorno cerrado (el primero) con agujeros (los demás). Cada celda recuerda los segmentos que le pueden tocar. */
   function contorno(polis) {
-    const S = [];
-    polis.forEach((poli, k) => {
-      const P = sinRepetir(poli), n = P.length, sg = (area2(P) > 0) === (k === 0) ? 1 : -1; if (n < 3) return;
-      const N = P.map((p, i) => { const q = P[(i + 1) % n], l = hip(q[0] - p[0], q[1] - p[1]); return [sg * (q[1] - p[1]) / l, -sg * (q[0] - p[0]) / l]; });
-      P.forEach((p, i) => { const q = P[(i + 1) % n], a = N[(i - 1 + n) % n], b = N[(i + 1) % n], e = [q[0] - p[0], q[1] - p[1]]; S.push([p[0], p[1], e[0], e[1], e[0] ** 2 + e[1] ** 2, N[i][0], N[i][1], a[0] + N[i][0], a[1] + N[i][1], b[0] + N[i][0], b[1] + N[i][1]]); });
-    });
+    const S = []; for (const poli of polis) { const P = sinRepetir(poli), n = P.length; if (n < 3) continue; P.forEach((p, i) => { const q = P[(i + 1) % n], e = q[0] - p[0], f = q[1] - p[1]; S.push([p[0], p[1], e, f, e * e + f * f]); }); }
     if (!S.length) return () => 1e3;
     const xs = S.map(s => s[0]), ys = S.map(s => s[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), M = Math.max(8, Math.max(w, h) * .1), x0 = Math.min(...xs) - M, y0 = Math.min(...ys) - M;
     const c = Math.max(w + 2 * M, h + 2 * M) / 56, nx = Math.ceil((w + 2 * M) / c), ny = Math.ceil((h + 2 * M) / c), celdas = new Array(nx * ny);
     const dist = (s, x, y) => { const wx = x - s[0], wy = y - s[1], t = lim((wx * s[2] + wy * s[3]) / s[4], 0, 1); return hip(wx - s[2] * t, wy - s[3] * t); };
-    const llena = (i, j) => { const x = x0 + (i + .5) * c, y = y0 + (j + .5) * c, D = S.map(s => dist(s, x, y)), m = Math.min(...D) + c * 1.4143; return celdas[j * nx + i] = S.filter((_, k) => D[k] <= m); };
+    // de cada casilla: las aristas que pueden ser la más cercana, si su centro está dentro y si la cruza alguna arista
+    const llena = (i, j) => { const x = x0 + (i + .5) * c, y = y0 + (j + .5) * c, D = S.map(s => dist(s, x, y)), m = Math.min(...D); let n = 0; for (const s of S) if ((s[1] > y) !== (s[1] + s[3] > y) && x < s[0] + s[2] * (y - s[1]) / s[3]) n ^= 1; return celdas[j * nx + i] = { L: S.filter((_, k) => D[k] <= m + c * 1.4143), dentro: n, cruza: m <= c * .7072, x, y }; };
     return (x, y) => {
-      const i = lim(Math.floor((x - x0) / c), 0, nx - 1), j = lim(Math.floor((y - y0) / c), 0, ny - 1), L = celdas[j * nx + i] || llena(i, j);
-      let m = INF, sg = 1;
+      const i = Math.floor((x - x0) / c), j = Math.floor((y - y0) / c), fuera = i < 0 || j < 0 || i >= nx || j >= ny, a = lim(i, 0, nx - 1), b = lim(j, 0, ny - 1), q = celdas[b * nx + a] || llena(a, b), L = q.L; let m = INF, n = fuera ? 0 : q.dentro;
+      if (!q.cruza || fuera) { for (let k = 0; k < L.length; k++) { const s = L[k], wx = x - s[0], wy = y - s[1], t = (wx * s[2] + wy * s[3]) / s[4], u = t < 0 ? 0 : t > 1 ? 1 : t, dx = wx - s[2] * u, dy = wy - s[3] * u, d = dx * dx + dy * dy; if (d < m) m = d; } return n ? -Math.sqrt(m) : Math.sqrt(m); }
+      // ¿cuántas aristas hay entre el centro de la casilla y este punto? Vale también para contornos que se cruzan
+      const gx = x - q.x, gy = y - q.y;
       for (let k = 0; k < L.length; k++) {
-        const s = L[k], wx = x - s[0], wy = y - s[1], t = (wx * s[2] + wy * s[3]) / s[4], q = t < 0 ? 0 : t > 1 ? 1 : t, dx = wx - s[2] * q, dy = wy - s[3] * q, d = dx * dx + dy * dy;
-        if (d < m) { m = d; sg = t <= 0 ? dx * s[7] + dy * s[8] : t >= 1 ? dx * s[9] + dy * s[10] : dx * s[5] + dy * s[6]; }
+        const s = L[k], wx = x - s[0], wy = y - s[1], t = (wx * s[2] + wy * s[3]) / s[4], u = t < 0 ? 0 : t > 1 ? 1 : t, dx = wx - s[2] * u, dy = wy - s[3] * u, d = dx * dx + dy * dy; if (d < m) m = d;
+        const cx = q.x - s[0], cy = q.y - s[1], p = gy * cx - gx * cy; if (p >= 0 !== (p - gy * s[2] + gx * s[3] >= 0) && s[2] * wy - s[3] * wx >= 0 !== (s[2] * cy - s[3] * cx >= 0)) n ^= 1;
       }
-      return sg < 0 ? -Math.sqrt(m) : Math.sqrt(m);
+      return n ? -Math.sqrt(m) : Math.sqrt(m);
     };
   }
 
@@ -202,7 +200,7 @@ function crearFormas() {
   // Letras de trazo en una rejilla de 4 × 6 con la y hacia arriba: trazos separados por espacio y puntos por raya; ~ los curva y @ los cierra.
   const LETRAS = { A: "0,0|2,6|4,0 .7,2|3.3,2", B: "0,0|0,6 ~0,6|1.2,6|2.4,6|3.5,5.4|3.5,3.8|2.4,3.2|1.2,3.2|0,3.2 ~1.2,3.2|2.4,3.2|3.9,2.5|3.9,.8|2.6,0|1.3,0|0,0", C: "~3.9,4.8|2.9,5.9|1.3,5.8|.1,4.2|.1,1.8|1.3,.2|2.9,.1|3.9,1.2", D: "0,0|0,6 ~0,6|1,6|2,6|3.8,4.7|3.8,1.3|2,0|1,0|0,0", E: "3.6,6|0,6|0,0|3.6,0 0,3.1|2.9,3.1", F: "3.6,6|0,6|0,0 0,3.1|2.9,3.1", G: "~3.9,4.8|2.9,5.9|1.3,5.8|.1,4.2|.1,1.8|1.3,.2|2.8,.1|3.9,1.1 3.9,1.1|3.9,2.8|2.4,2.8", H: "0,0|0,6 4,0|4,6 0,3.1|4,3.1", I: "1,0|1,6", J: "~3,6|3,3.8|3,1.6|2.3,.2|1,.1|0,1.3", K: "0,0|0,6 3.8,6|0,2.5 1.3,3.7|4,0", L: "0,6|0,0|3.5,0", M: "0,0|0,6|2.3,2.2|4.6,6|4.6,0", N: "0,0|0,6|4,0|4,6", O: "@~2,6|.4,5|0,3|.4,1|2,0|3.6,1|4,3|3.6,5", P: "0,0|0,6 ~0,6|1.3,6|2.6,6|3.8,5.2|3.8,3.6|2.6,2.8|1.3,2.8|0,2.8", Q: "@~2,6|.4,5|0,3|.4,1|2,0|3.6,1|4,3|3.6,5 2.6,1.6|4.2,-.3", R: "0,0|0,6 ~0,6|1.3,6|2.6,6|3.8,5.2|3.8,3.7|2.6,2.9|1.3,2.9|0,2.9 2.1,2.9|4,0", S: "~3.7,5|2.6,6|1,5.8|.2,4.7|.9,3.5|3,2.7|3.8,1.5|2.9,.2|1.2,0|.1,1.1", T: "0,6|4,6 2,6|2,0", U: "~0,6|0,3.8|0,1.7|.9,.2|3.1,.2|4,1.7|4,3.8|4,6", V: "0,6|2,0|4,6", W: "0,6|1.3,0|2.6,4.4|3.9,0|5.2,6", X: "0,0|4,6 0,6|4,0", Y: "0,6|2,2.9|4,6 2,2.9|2,0", Z: "0,6|4,6|0,0|4,0",
     0: "@~2,6|.4,5|0,3|.4,1|2,0|3.6,1|4,3|3.6,5", 1: ".3,4.7|1.8,6|1.8,0", 2: "~.1,4.7|1,5.9|2.8,5.9|3.7,4.6|3,3.1|.1,0 .1,0|3.9,0", 3: "~.2,5|1.3,6|3,5.8|3.6,4.5|2.8,3.3|1.6,3.1 ~1.6,3.1|3.2,2.9|3.9,1.6|3,.2|1.2,0|.1,1.1", 4: "2.9,0|2.9,6|0,1.6|4,1.6", 5: "3.5,6|.6,6|.3,3.2 ~.3,3.2|1.9,3.8|3.5,3.1|3.8,1.6|2.8,.2|1.2,0|.1,1", 6: "~3.4,5.6|2,6|.6,5|0,3|.1,1.5|1.2,.1|2.8,.1|3.8,1.3|3.6,2.9|2.3,3.7|.9,3.2|.1,2", 7: "0,6|3.9,6|1.3,0", 8: "@~2,3.2|.6,3.9|.5,5.2|2,6|3.5,5.2|3.4,3.9 @~2,3.2|.3,2.3|.2,.9|2,0|3.8,.9|3.7,2.3", 9: "~.6,.4|2,0|3.4,1|4,3|3.9,4.5|2.8,5.9|1.2,5.9|.2,4.7|.4,3.1|1.7,2.3|3.1,2.8|3.9,4",
-    ".": ".5,.1|.5,.15", ",": ".7,.3|.3,-.9", ":": ".5,.9|.5,.95 .5,3.7|.5,3.75", "!": ".5,6|.5,1.9 .5,.1|.5,.15", "¡": ".5,0|.5,4.1 .5,5.9|.5,5.95", "?": "~0,4.8|.9,5.9|2.5,5.9|3.3,4.7|2.7,3.5|1.6,2.8|1.6,1.8 1.6,.1|1.6,.15", "¿": "~3.3,1.2|2.4,.1|.8,.1|0,1.3|.6,2.5|1.7,3.2|1.7,4.2 1.7,5.9|1.7,5.95", "-": "0,3|2.4,3", "+": "0,3|3,3 1.5,1.5|1.5,4.5", "/": "0,-.3|2.8,6.3", "'": ".4,6|.4,4.6", '"': ".2,6|.2,4.6 1.4,6|1.4,4.6", "&": "~4,0|.9,4|1,5.6|2.2,6|3,5|2.2,3.7|.4,2.2|.2,.9|1.4,0|2.9,.4|4,2.3", "%": "0,0|4,6 @~.8,6|.1,5.2|.8,4.4|1.5,5.2 @~3.2,1.6|2.5,.8|3.2,0|3.9,.8", "#": ".9,0|1.4,6 2.7,0|3.2,6 0,2|4,2 .2,4|4.2,4", "(": "~1.4,6.5|.3,4.7|.3,1.3|1.4,-.5", ")": "~0,6.5|1.1,4.7|1.1,1.3|0,-.5", "$": "~3.7,5|2.6,5.8|1,5.6|.2,4.6|.9,3.5|3,2.7|3.8,1.6|2.9,.4|1.2,.2|.1,1.1 2,6.6|2,-.6", "€": "~3.9,4.9|2.9,5.9|1.6,5.7|.7,4.2|.7,1.8|1.6,.3|2.9,.1|3.9,1.1 0,3.6|2.8,3.6 0,2.4|2.6,2.4", "=": "0,3.9|3,3.9 0,2.1|3,2.1", "<": "3,5|0,3|3,1", ">": "0,5|3,3|0,1", "*": "1.5,3|1.5,6 .2,3.7|2.8,5.3 2.8,3.7|.2,5.3", "°": "@~1,6|.2,5.2|1,4.4|1.8,5.2" };
+    ".": ".5,.1|.5,.15", ",": ".7,.3|.3,-.9", ":": ".5,.9|.5,.95 .5,3.7|.5,3.75", "!": ".5,6|.5,1.9 .5,.1|.5,.15", "\u00a1": ".5,0|.5,4.1 .5,5.9|.5,5.95", "?": "~0,4.8|.9,5.9|2.5,5.9|3.3,4.7|2.7,3.5|1.6,2.8|1.6,1.8 1.6,.1|1.6,.15", "\u00bf": "~3.3,1.2|2.4,.1|.8,.1|0,1.3|.6,2.5|1.7,3.2|1.7,4.2 1.7,5.9|1.7,5.95", "-": "0,3|2.4,3", "+": "0,3|3,3 1.5,1.5|1.5,4.5", "/": "0,-.3|2.8,6.3", "'": ".4,6|.4,4.6", '"': ".2,6|.2,4.6 1.4,6|1.4,4.6", "&": "~4,0|.9,4|1,5.6|2.2,6|3,5|2.2,3.7|.4,2.2|.2,.9|1.4,0|2.9,.4|4,2.3", "%": "0,0|4,6 @~.8,6|.1,5.2|.8,4.4|1.5,5.2 @~3.2,1.6|2.5,.8|3.2,0|3.9,.8", "#": ".9,0|1.4,6 2.7,0|3.2,6 0,2|4,2 .2,4|4.2,4", "(": "~1.4,6.5|.3,4.7|.3,1.3|1.4,-.5", ")": "~0,6.5|1.1,4.7|1.1,1.3|0,-.5", "$": "~3.7,5|2.6,5.8|1,5.6|.2,4.6|.9,3.5|3,2.7|3.8,1.6|2.9,.4|1.2,.2|.1,1.1 2,6.6|2,-.6", "\u20ac": "~3.9,4.9|2.9,5.9|1.6,5.7|.7,4.2|.7,1.8|1.6,.3|2.9,.1|3.9,1.1 0,3.6|2.8,3.6 0,2.4|2.6,2.4", "=": "0,3.9|3,3.9 0,2.1|3,2.1", "<": "3,5|0,3|3,1", ">": "0,5|3,3|0,1", "*": "1.5,3|1.5,6 .2,3.7|2.8,5.3 2.8,3.7|.2,5.3", "°": "@~1,6|.2,5.2|1,4.4|1.8,5.2" };
   const ACENTO = { "\u0301": "1.7,7.2|2.7,8.1", "\u0300": "2.3,7.2|1.3,8.1", "\u0308": "1,7.5|1,7.55 3,7.5|3,7.55", "\u0303": "~.6,7.3|1.3,7.9|2.7,7.3|3.4,7.9", "\u0302": ".9,7.2|2,8.1|3.1,7.2", "\u0327": "~2.2,0|2.5,-.7|1.7,-1.2" };
   /** Un texto como líneas en el plano: { L: [[[x, y], …]], w, h } con el centro en 0 y la y hacia ARRIBA. alto: el de las mayúsculas. */
   function trazosDe(texto, alto, grueso) {
@@ -231,10 +229,13 @@ function crearFormas() {
     const dentro = (P, [x, y]) => { let s = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) s = !s; return s; };
     const fuera = lazos.filter(P => area2(P) > 0).map(P => [P]); for (const H of lazos.filter(P => area2(P) < 0)) { const m = fuera.filter(q => dentro(q[0], H[0])).sort((a, b) => area2(a[0]) - area2(b[0]))[0]; if (m) m.push(H); } return fuera;
   }
-  /** Distancia en el plano a un montón de líneas. */
+  /** Distancia en el plano a un montón de líneas. Por casillas: en cada una solo se miran las líneas que pueden ser la más cercana. */
   function aLineas(L) {
-    const S = []; for (const P of L) for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], ex = b[0] - a[0], ey = b[1] - a[1]; S.push(a[0], a[1], ex, ey, 1 / (ex * ex + ey * ey || 1)); } const s = Float64Array.from(S);
-    return (x, y) => { let m = INF; for (let i = 0; i < s.length; i += 5) { const X = x - s[i], Y = y - s[i + 1], t = lim((X * s[i + 2] + Y * s[i + 3]) * s[i + 4], 0, 1), a = X - s[i + 2] * t, b = Y - s[i + 3] * t, d = a * a + b * b; if (d < m) m = d; } return Math.sqrt(m); };
+    const S = []; for (const P of L) for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], ex = b[0] - a[0], ey = b[1] - a[1]; S.push([a[0], a[1], ex, ey, 1 / (ex * ex + ey * ey || 1)]); } if (!S.length) return () => 1e3;
+    const lejos = (s, x, y) => { const X = x - s[0], Y = y - s[1], t = lim((X * s[2] + Y * s[3]) * s[4], 0, 1), a = X - s[2] * t, b = Y - s[3] * t; return a * a + b * b; };
+    const xs = S.flatMap(s => [s[0], s[0] + s[2]]), ys = S.flatMap(s => [s[1], s[1] + s[3]]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), M = Math.max(4, Math.min(w, h) * .3, Math.max(w, h) * .04), x0 = Math.min(...xs) - M, y0 = Math.min(...ys) - M, c = Math.max(w + 2 * M, h + 2 * M) / Math.min(160, 8 + S.length), nx = Math.ceil((w + 2 * M) / c), ny = Math.ceil((h + 2 * M) / c), celdas = new Array(nx * ny);
+    const llena = q => { const x = x0 + (q % nx + .5) * c, y = y0 + ((q / nx | 0) + .5) * c, D = S.map(s => Math.sqrt(lejos(s, x, y))), m = Math.min(...D) + c * 1.4143; return celdas[q] = S.filter((_, k) => D[k] <= m); };
+    return (x, y) => { const i = Math.floor((x - x0) / c), j = Math.floor((y - y0) / c), q = j * nx + i, K = i < 0 || j < 0 || i >= nx || j >= ny ? S : celdas[q] || llena(q); let m = INF; for (let k = 0; k < K.length; k++) { const d = lejos(K[k], x, y); if (d < m) m = d; } return Math.sqrt(m); };
   }
 
   /* ───── Las formas ───── */

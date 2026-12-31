@@ -1323,7 +1323,7 @@ function crearMotor(F, A, E) {
   }
   /** Una sola malla cerrada con todo unido, para imprimir. */
   function unirTodo(partes) {
-    const ids = partes.map((_, i) => i), h = Math.max(3.6, A.pasoDe(partes, ids, 2)), m = A.sinMigas(A.contornear(partes, ids, h, A.pasosDe(partes, ids, h, 700000)), .0004), s = A.simplificar(m, .3), pos = s.pos, tri = s.tri;
+    const ids = partes.map((_, i) => i), h = Math.max(3.6, A.pasoDe(partes, ids, 2)), m = A.sinMigas(A.contornear(partes, ids, h, A.pasosDe(partes, ids, h, 260000)), .0004), s = A.separar(A.simplificar(m, .3)), pos = s.pos, tri = s.tri;
     for (let i = 1; i < pos.length; i += 3) pos[i] *= -1; for (let i = 0; i < tri.length; i += 3) { const a = tri[i]; tri[i] = tri[i + 1]; tri[i + 1] = a; }
     return { pos, tri, cerrado: cerrada(tri) };
   }
