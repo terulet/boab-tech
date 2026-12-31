@@ -20,8 +20,8 @@ export function escalera(max, cambia) {
 }
 // ---- bucle con calidad automática. tick(dt) mueve el juego; pinta() dibuja; talla(ancho, alto, densidad) ajusta el lienzo
 // est.alCalidad(n) avisa de cada cambio de nivel (sombras, partículas...); ESCALA es la resolución de cada nivel: es lo último que se toca
-const ESCALA = [1, 1, .94, .9, .84, .76, .65, .55];
-export function bucle({ tick, pinta, talla, maxDensidad = tactil ? 1.7 : 1.5 }) {
+const ESCALA = tactil ? [1, .85, .8, .76, .71, .65, .55, .47] : [1, 1, .94, .9, .84, .76, .65, .55];
+export function bucle({ tick, pinta, talla, maxDensidad = tactil ? 2 : 1.5 }) {
   let calidad = 1, ultimo = 0, congela = 0, camara = 1, camaraT = 0; const est = { get calidad() { return calidad; }, get nivel() { return esc.nivel; }, get ahorro() { return esc.ahorro; }, pon(n) { esc.pon(n); } }, esc = escalera(ESCALA.length - 1, n => { est.alCalidad?.(n); if (ESCALA[n] !== calidad) { calidad = ESCALA[n]; ajusta(); } });
   const ajusta = () => talla(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, maxDensidad) * calidad);
   addEventListener('resize', ajusta); ajusta();

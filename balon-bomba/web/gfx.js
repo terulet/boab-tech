@@ -1,5 +1,5 @@
 // Dibujo base: posproceso con brillo, cielo y luz por estadio, partículas, escombros y marcas permanentes en el suelo.
-import * as T from './three.module.min.js'; import { tex, detalle } from './malla.js';
+import * as T from './three.module.min.js'; import { tex, detalle, vivas } from './malla.js';
 export const U = { t: { value: 0 }, sol: { value: new T.Vector3(.5, .7, .4) }, solc: { value: new T.Color(3, 3, 3) }, nie: { value: new T.Color(.5, .5, .5) }, amb: { value: new T.Color(.4, .45, .5) }, gr: { value: new T.Vector4(.6, 1, 1.1, 0) }, kf: { value: 1 } };   // gr: brillo, exposición, saturación, viraje frío
 export const RUIDO = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -30,7 +30,7 @@ export function mat(o = {}, suc = .25, extra = '') {
 const FO = {}; export const fotos = {};
 export const pideFoto = n => FO[n] ??= Promise.all([tex('t_' + n + '_c.webp', 1, 1), tex('t_' + n + '_n.webp', 0, 1)]).then(t => { t.forEach(q => q.anisotropy = 8); return fotos[n] = t; }).catch(e => { delete FO[n]; throw e; });
 export const pideCielo = i => i > 3 ? null : FO['cielo' + i] ??= tex('cielo' + i + '.webp').then(t => { t.wrapS = T.RepeatWrapping; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return fotos['cielo' + i] = t; }).catch(e => { delete FO['cielo' + i]; throw e; });
-export function sueltaFotos(no) { for (const n in fotos) if (!no.has(n)) { [fotos[n]].flat().forEach(t => t.dispose()); delete fotos[n]; delete FO[n]; } }
+export function sueltaFotos(no) { for (const n in fotos) if (!no.has(n)) { [fotos[n]].flat().forEach(t => { vivas.delete(t); t.dispose(); }); delete fotos[n]; delete FO[n]; } }
 // material con foto proyectada por la cara que mire: sirve para cualquier geometría sin coordenadas. loc: la foto viaja con la pieza
 export function matF(n, o = {}, tile = 4, rel = 1, loc = 0) {
   const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0, vertexColors: true, ...o }), [c, r] = fotos[n];

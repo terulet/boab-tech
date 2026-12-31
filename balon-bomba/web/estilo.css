@@ -146,3 +146,12 @@ h2:focus,#capa>:focus{outline:0}.carga{padding:0 20px;text-align:center}.lenta{m
 
 @media (orientation:landscape) and (max-height:480px){.fin .exts{display:flex;gap:6px}.fin .exts .ext{flex:1;padding:3px 7px;gap:5px;font-size:15px;justify-content:center}.fin .exts .ext span{display:none}.fin .exts .ext b{margin:0;font-size:16px}.fin .exts .ext:only-child span{display:block}.floc .arr{right:auto;width:44vw;font-size:clamp(28px,6vw,50px)}}
 @media (orientation:portrait) and (max-height:600px){.fin .prox,.pan.fin .bts small{display:none!important}.pan.fin .res:not(.mi){max-height:calc(100vh - 150px)}}
+button.sup{border:0;width:100%;color:inherit;background:#ffffff14;padding:8px 10px;min-height:44px;cursor:pointer;font-family:inherit}.sup em{display:block;font-style:normal;color:var(--ama);font-size:14px;margin-top:2px}.sup.be svg{background:linear-gradient(#8fe9ff,#2a6cff)}
+body.grande #capa :is(small,p,.ayu,.reg,.mot,.enc span,.sup span,.sup em,.lo,.cart small){font-size:18px!important;line-height:1.2}body.grande #guia{font-size:20px!important}
+@media (max-width:350px){.cab h2{font-size:21px;overflow-wrap:normal;hyphens:auto}.lo{flex-wrap:wrap}.lo>*{min-width:0}}
+@media (orientation:landscape) and (max-height:340px){.pan.osc:not(.lista){justify-content:safe center!important;overflow:auto}.pan .pie h1{font-size:34px!important;margin:0}.pan .pie .ayu{margin:0}.pan .pie .b.c{padding:5px 14px;min-height:44px}.ini{overflow:auto}.ini .pie{gap:4px}.ini .tar{min-height:50px}}
+.dosb{display:contents}@media (orientation:landscape) and (max-height:480px){.dosb{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}.dosb .b{font-size:17px;padding:4px 10px;min-height:44px}.dosb .b svg{display:none}.gar .pie{max-height:100vh;overflow-y:auto}.gar .sup{font-size:15px}.gar .habi{line-height:1.1}}
+@media (max-width:350px){.lo{font-size:16px;gap:8px;padding:10px;flex-wrap:nowrap}.lo svg{flex:none}}@media (orientation:landscape) and (max-height:480px){.pes .b{font-size:16px;padding:4px 6px}body.grande #capa .ini small{font-size:15px!important}}
+.f3{grid-template-columns:repeat(3,minmax(0,1fr))}@media (orientation:landscape) and (max-height:480px){.gar .pie .pes .b.c{font-size:17px;padding:4px 2px}}@media (max-width:350px){h3{font-size:20px;gap:6px}}
+@media (max-width:350px){.lista h3{flex-wrap:nowrap;font-size:18px}.lista h3 span{font-size:24px}}
+@media (max-width:350px){.est h2{font-size:23px}}
