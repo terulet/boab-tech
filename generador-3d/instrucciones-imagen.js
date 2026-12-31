@@ -47,7 +47,7 @@ EJES DEL OBJETO (no los de la foto). Imagina el plano técnico de su costado, re
 - Personaje, mueble, botella, casco: la cara delantera es la de z positiva, con x de izquierda a derecha de quien lo mira. "simetria":"x" con "ejeX":500 (o su centro).
 - "simetria":"no" solo si de verdad no la tiene.
 
-PUNTOS. En "puntos" da de 14 a 26 sitios fáciles de reconocer, con nombre corto y su [x,y,z]: centros de ruedas (en la cara exterior), puntas, esquinas, remates, ojos, extremos de barras, contacto con el suelo. Repártelos por todo el objeto y a distintas profundidades, y mete los dos de cada pareja si se ven (retrovisor de cada lado). En "fotos", para cada foto y en su orden, "puntos" da el [u,v] de los que se VEN en ella, leídos con cuidado en su cuadrícula. Mínimo 8 por foto. No adivines los tapados. Es lo más importante: de su precisión depende todo.
+PUNTOS. En "puntos" da de 14 a 26 sitios fáciles de reconocer, con nombre corto y su [x,y,z]: centros de ruedas (la tuerca del eje, con su z), puntas, esquinas, remates, ojos, extremos de barras, contacto con el suelo. Repártelos por todo el objeto y a distintas profundidades, y mete los dos de cada pareja si se ven (retrovisor de cada lado). En "fotos", para cada foto y en su orden, "puntos" da el [u,v] de los que se VEN en ella, leídos con cuidado en los números de su cuadrícula (los dos ejes usan la misma escala; en una foto apaisada v no llega a 1000). Mínimo 8 por foto. No adivines los tapados. Es lo más importante: de su precisión depende todo.
 "huecos" de cada foto: puntos [u,v] donde se ve el FONDO encerrado por el objeto (entre los radios, dentro de un asa).
 
 FORMAS ("tipo"):
@@ -60,13 +60,13 @@ FORMAS ("tipo"):
 - "torno": c:[x,0,z], perfil:[[y,radio],...]
 - "toro": anillo en el plano xy (como una rueda vista de lado); c, R, r. Una cubierta ancha son dos o tres toros juntos en z
 - "silueta": puntos:[[x,y],...] en el plano xy, z (centro), grosor, abombado (0 plano, 1 redondo): placas, tapas, alas, soportes
-rot:[rx,ry,rz] en grados alrededor de c (rz en el sentido del reloj; ry lleva el frente a la derecha; rx, el frente hacia abajo).
+rot:[rx,ry,rz] en grados alrededor de c (rz en el sentido del reloj; ry lleva el frente a la derecha; rx, el frente hacia abajo). Los tamaños r son los de la pieza antes de girar. Una barra inclinada es más fácil con capsula o tubo.
 En todas: "nombre", "color" (#rrggbb, tono medio), fusion (0-6 piezas duras, 10-25 blando, por defecto 12).
-Para no repetir: espejoZ:true copia al otro lado de z=0 (con "simetria":"z"); espejo:true copia al otro lado de ejeX (con "x"); repite:{"n":6,"paso":[dx,dy,dz]} en fila (aletas, muelles, lamas); radial:{"n":5,"c":[x,y]} alrededor de un eje en z (radios). resta:true vacía.
+Para no repetir: espejoZ:true copia al otro lado de z=0 (con "simetria":"z"); espejo:true copia al otro lado de ejeX (con "x"); repite:{"n":6,"paso":[dx,dy,dz]} en fila (aletas, muelles, lamas); radial:{"n":5,"c":[x,y]} alrededor de un eje en z (radios). El paso va en los ejes del objeto, aunque la pieza esté girada. repite y radial se pueden combinar con un espejo. resta:true vacía.
 unico:true en lo que SOLO está en un lado (un escape, la cadena): así no toma el color del lado contrario.
 
 CÓMO HACERLO BIEN
-1. Primero las medidas grandes, luego las piezas. Entre 25 y 75 partes, todas las que den relieve. Lo dibujado en la superficie ya lo pone la foto.
+1. Primero las medidas grandes, luego las piezas. Entre 25 y 90 entradas en "partes" (las copias no cuentan), todas las que den relieve. Lo dibujado en la superficie ya lo pone la foto.
 2. Construye también lo que no se ve: el otro costado, la parte de atrás, lo de debajo.
 3. Cada pieza debe tocar a otra; nada suelto en el aire. Barras de radio 5 o más.
 4. Comprueba cada pieza: si la proyectas en la foto, tiene que caer encima de la que copia y no salirse de la silueta. Usa los puntos de referencia como regla.
