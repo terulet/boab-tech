@@ -129,7 +129,7 @@ async function rehacer(it, { plano = it.plano, rapido = false, miradas } = {}) {
 
 /** Ejecuta el código de un modelo, aislado y con límite de tiempo. Devuelve { plano, medidas, avisos }. */
 function ejecutarCodigo(codigo, valores = {}) {
-  const L = codigo.split("\n"), donde = n => n > 1 && n <= L.length + 1 ? ` (línea ${n - 1}: ${L[n - 2].trim().slice(0, 140)})` : "", url = URL.createObjectURL(new Blob([`const __correr = taller => { const { pieza, medida, grupo, movil, esqueleto, modelo, azar, radioEn, enPiel } = taller; {\n${codigo}\n} };
+  const L = codigo.split("\n"), donde = n => n > 1 && n <= L.length + 1 ? ` (línea ${n - 1}: ${L[n - 2].trim().slice(0, 140)})` : "", url = URL.createObjectURL(new Blob([`const __correr = taller => { const { pieza, medida, grupo, movil, esqueleto, modelo, azar, radioEn, enPiel, enModelo } = taller; {\n${codigo}\n} };
 const F = (${crearFormas})(), T = (${crearTaller})(F);
 onmessage = e => { try { postMessage(T.ejecutar(__correr, e.data)); } catch (x) { postMessage({ fallo: String(x && x.message || x), pila: String(x && x.stack || "") }); } };`], { type: "text/javascript" }));
   return new Promise((bien, mal) => {
@@ -139,10 +139,12 @@ onmessage = e => { try { postMessage(T.ejecutar(__correr, e.data)); } catch (x) 
     w.postMessage(valores);
   });
 }
+/** Una pieza con lo que se le ha cambiado a mano: el color elegido manda sobre sus tonos al azar, también en lo que se reparte. */
+const retocada = (p, q) => ({ ...p, ...q, ...(q.color && { tonos: undefined, ...(p.esparce && { esparce: { ...p.esparce, tonos: undefined } }) }), ...(p.siembra?.de && { siembra: { ...p.siembra, de: retocada(p.siembra.de, q) } }) });
 /** Del código, los controles y los retoques a mano al plano que entiende el motor. */
 async function prepararPlano(it, r) {
   r ||= await ejecutarCodigo(it.codigo, it.valores); it.medidas = r.medidas; it.avisos = r.avisos; if (r.plano.alto_cm && !it.altoFijo) it.alto = r.plano.alto_cm;
-  const R = it.retoques || {}; it.plano = Object.keys(R).length ? { ...r.plano, partes: r.plano.partes.map(p => { const q = R[p.nombre || p.tipo]; return !q ? p : q.quita ? null : { ...p, ...q }; }) } : r.plano; if (it === actual) pintarPanel();
+  const R = it.retoques || {}; it.plano = Object.keys(R).length ? { ...r.plano, partes: r.plano.partes.map(p => { const q = R[p.nombre || p.tipo]; return !q ? p : q.quita ? null : retocada(p, q); }) } : r.plano; if (it === actual) pintarPanel();
 }
 /** Mientras la IA escribe, enseña lo que ya se puede construir. hacer: devuelve el plano que haya hasta ahora, o nada. */
 let adelantando = false;
@@ -179,7 +181,7 @@ function elegir(i) {
 async function retocar(cambio) {
   const it = actual, e = elegida; if (!libre(it) || !e) return; guardarVersion(it); if (cambio.color && it.aspecto) cambio.aMano = true; e.vista = true; const p = it.plano.partes[e.i]; if (cambio.quita) elegir(-1);
   if (it.tipo === "texto") { const n = p.nombre || p.tipo; it.retoques = { ...it.retoques, [n]: cambio.quita ? cambio : { ...it.retoques?.[n], ...cambio } }; await prepararPlano(it); }
-  else it.plano = { ...it.plano, partes: it.plano.partes.map((q, i) => i !== e.i ? q : cambio.quita ? null : { ...q, ...cambio, ...(cambio.color && { pintar: true }) }) };
+  else { const P = it.plano.partes, raiz = p.deEsparce ? P.findIndex(q => q && !q.deEsparce && (q.siembra || q.sobre) && q.nombre === p.nombre) : e.i; it.plano = { ...it.plano, partes: P.map((q, i) => i !== (raiz < 0 ? e.i : raiz) ? q : cambio.quita ? null : retocada(q, { ...cambio, ...(cambio.color && { pintar: true }) })) }; }      // tocar un mechón cambia todos los suyos
   pintarCola(); guardarCola(); await rehacerAviso();
 }
 $("colorPieza").onchange = () => retocar({ color: $("colorPieza").value }); $("materialPieza").onchange = () => { if ($("materialPieza").value) retocar({ material: $("materialPieza").value }); };

@@ -68,7 +68,7 @@ function crearAcabado(F) {
     // una placa que asoma casi tangente a otra pieza: las dos mallas se cruzarían en zigzag. En una sola concha, el borde sale exacto
     const lado = p => Math.max(p.caja[3] - p.caja[0], p.caja[4] - p.caja[1], p.caja[5] - p.caja[2]), mira = (f, x, y, z) => F.unit([f(x + .5, y, z) - f(x - .5, y, z), f(x, y + .5, z) - f(x, y - .5, z), f(x, y, z + .5) - f(x, y, z - .5)]); let pares = 0;
     const roza = (i, j) => { const s = puntos(i), f = partes[i].d, g = partes[j].d; let m = 0, bien = 0; for (let q = 0; q < s.length && m < 160; q += 3) { const x = s[q], y = s[q + 1], z = s[q + 2]; if (Math.abs(g(x, y, z)) > 2.5) continue; const a = mira(f, x, y, z), b = mira(g, x, y, z); m++; if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > .8) bien++; } return m > 5 && bien > m * .45; };
-    const chapa = p => !p.resta && p.material !== "cristal" && lado(p) > 56 && !(p.detalle > 1), duro = p => materialDe(p).metal > .5, tono = p => p.color || [0, 0, 0], iguales = (p, q) => duro(p) && duro(q) && Math.max(...tono(p).map((v, e) => Math.abs(v - tono(q)[e]))) < 60;
+    const chapa = p => !p.resta && !p.raiz && p.material !== "cristal" && lado(p) > 56 && !(p.detalle > 1), duro = p => materialDe(p).metal > .5, tono = p => p.color || [0, 0, 0], iguales = (p, q) => duro(p) && duro(q) && Math.max(...tono(p).map((v, e) => Math.abs(v - tono(q)[e]))) < 60;
     for (let j = 0; j < n && pares < 90; j++) { const p = partes[j]; if (!chapa(p)) continue; for (let i = 0; i < n; i++) { const q = partes[i]; if (i === j || !chapa(q) || lado(q) < lado(p) || (lado(q) === lado(p) && i > j) || grupo(q) !== grupo(p) || busca(i) === busca(j) || iguales(p, q) || !con(p, q) || !con(q, p) || !pisan(p.caja, q.caja, 0) || !roza(j, i)) continue; raiz[busca(j)] = busca(i); if (++pares > 90) break; } }
     const L = new Map();
     for (let i = 0; i < n; i++) if (!partes[i].resta) { const r = busca(i); if (!L.has(r)) L.set(r, []); L.get(r).push(i); }
@@ -114,14 +114,24 @@ function crearAcabado(F) {
    * así un agujerito o una chapa delgada salen limpios sin afinar toda la concha. Una pieza puede traer "cerca(caja, margen)":
    * devuelve { d, salto, paso } contando solo lo que hay por ahí.
    */
+  /** ¿Pasa cerca de ahí un filo? Donde un vaciado corta casi al ras (el borde de un cuenco), la pared se afina hasta nada y pide una rejilla más fina. */
+  function hayFilo(partes, L, x, y, z, R) {
+    const S = L.filter(i => !partes[i].resta), f = campo(partes, S), mira = (g, P) => { const e = .4, G = [g(P[0] + e, P[1], P[2]) - g(P[0] - e, P[1], P[2]), g(P[0], P[1] + e, P[2]) - g(P[0], P[1] - e, P[2]), g(P[0], P[1], P[2] + e) - g(P[0], P[1], P[2] - e)], l = hip(G[0], G[1], G[2]) || 1; return [G.map(v => v / l), l / (2 * e)]; };
+    for (const i of L) {
+      if (!partes[i].resta) continue; const g = partes[i].d; if (Math.abs(g(x, y, z)) > R * 1.5 || Math.abs(f(x, y, z)) > R * 1.5) continue; let P = [x, y, z], A, B;
+      for (let k = 0; k < 7; k++) { A = mira(f, P); const a = f(...P) / A[1]; P = P.map((v, e) => v - A[0][e] * a); B = mira(g, P); const b = g(...P) / B[1]; P = P.map((v, e) => v - B[0][e] * b); }
+      if (hip(P[0] - x, P[1] - y, P[2] - z) < R * 1.15 && Math.abs(f(...P)) < 1 && Math.abs(g(...P)) < 1 && A[0][0] * B[0][0] + A[0][1] * B[0][1] + A[0][2] * B[0][2] > .35) return true;
+    }
+    return false;
+  }
   function contornear(partes, ids, h, pasos = null) {
     const c = [INF, INF, INF, -INF, -INF, -INF]; for (const i of ids) if (!partes[i].resta) for (let e = 0; e < 3; e++) { c[e] = Math.min(c[e], partes[i].caja[e]); c[e + 3] = Math.max(c[e + 3], partes[i].caja[e + 3]); }
-    const B = 8, W = B + 1, NIV = pasos ? 2 : 0, o = [0, 1, 2].map(e => c[e] - 2.37 * h), nb = [0, 1, 2].map(e => Math.ceil((c[e + 3] - o[e] + 2 * h) / h / B)), M = [new Map(), new Map(), new Map()], clave = (i, j, k) => (k * 1024 + j) * 1024 + i, solo = ids.some(i => partes[i].cerca);
+    const B = 8, W = B + 1, NIV = pasos ? 2 : 0, o = [0, 1, 2].map(e => c[e] - 2.37 * h), nb = [0, 1, 2].map(e => Math.ceil((c[e + 3] - o[e] + 2 * h) / h / B)), M = [new Map(), new Map(), new Map()], clave = (i, j, k) => (k * 1024 + j) * 1024 + i, solo = ids.some(i => partes[i].cerca), vaciada = !solo && ids.some(i => partes[i].resta);
     const pide = (n, i, j, k) => { const q = clave(i, j, k); let b = M[n].get(q); if (!b) M[n].set(q, b = { v: null, f: null, c: null, partido: false, i, j, k }); return b; };
     const mirar = (n, i, j, k, de) => {
       const h1 = h / (1 << n), R = B / 2 * h1 * Math.sqrt(3), x = o[0] + (i + .5) * B * h1, y = o[1] + (j + .5) * B * h1, z = o[2] + (k + .5) * B * h1, L = cercanas(partes, de, [x, y, z, x, y, z], R + 2); if (!L.some(i => !partes[i].resta)) return;
       const Q = solo && L.map(i => ({ ...partes[i], ...partes[i].cerca([x, y, z, x, y, z], R + 2) })), f = solo ? campo(Q, Q.map((_, i) => i)) : campo(partes, L), saltos = L.map((i, k) => solo ? Q[k].salto : saltoDe(partes[i])), H = Math.max(...saltos); if (Math.abs(f(x, y, z)) > R * H + 2) return;
-      if (n < NIV && L.some((i, k) => h1 > (solo ? Q[k].paso : pasos.get(i)) * 1.25 && Math.abs((solo ? Q[k] : partes[i]).d(x, y, z)) < R * saltos[k] + 1)) { pide(n, i, j, k).partido = true; for (let q = 0; q < 8; q++) mirar(n + 1, i * 2 + (q & 1), j * 2 + (q >> 1 & 1), k * 2 + (q >> 2), L); return; }
+      if (n < NIV && (L.some((i, k) => h1 > (solo ? Q[k].paso : pasos.get(i)) * 1.25 && Math.abs((solo ? Q[k] : partes[i]).d(x, y, z)) < R * saltos[k] + 1) || (vaciada && h1 > 1.2 && L.some(i => partes[i].resta) && hayFilo(partes, L, x, y, z, R)))) { pide(n, i, j, k).partido = true; for (let q = 0; q < 8; q++) mirar(n + 1, i * 2 + (q & 1), j * 2 + (q >> 1 & 1), k * 2 + (q >> 2), L); return; }
       const v = new Float32Array(W * W * W); let mas = false, menos = false;
       // por octavos: los que la superficie no toca solo necesitan el signo
       for (let s = 0; s < 8; s++) {
@@ -336,15 +346,19 @@ function crearAcabado(F) {
     L.forEach((c, k) => {
       const p = c.sola >= 0 ? partes[c.sola] : null; c.k = k; c.A = p ? p.A : I3; c.t = p ? p.t : O3; c.gira = determinante(c.A) < 0; c.clave = p ? "p" + p.de + (c.gira && letras(p) ? "e" : "") : "c" + k;
       let m = moldes.get(c.clave); if (!m) moldes.set(c.clave, m = { clave: c.clave, copias: [], una: p && p.una, de: p ? p.de : -1, ids: c.ids, partes: p ? [{ ...p, d: p.una.d, caja: p.una.caja, resta: false }] : partes, lista: p ? [0] : c.ids });
-      m.copias.push(c); c.molde = m;
+      m.copias.push(c); c.molde = m; m.siembra = !!(p && p.raiz);
     });
     return { lista: L, moldes: [...moldes.values()] };
   }
-  /** Hace o aligera la malla de cada molde para un error `e` y la lleva a todas sus copias. */
-  function mallar(C, e, calidad = 1) {
+  const REDONDAS = new Set(["elipsoide", "esfera", "toro", "cilindro", "aro", "capsula", "neumatico", "caja", "engranaje", "tornillo"]);
+  /** Hace o aligera la malla de cada molde para un error `eb` (`es`, lo sembrado: hojas, mechones…) y la lleva a todas sus copias. */
+  function mallar(C, eb, calidad = 1, es = eb) {
     for (const m of C.moldes) {
+      const e = m.siembra ? es : eb;
       const fino = Math.max(...m.lista.map(i => m.partes[i].detalle || 1)) > 1 ? Math.max(...m.lista.map(i => m.partes[i].detalle || 1)) : Math.min(1, ...m.lista.map(i => m.partes[i].detalle || 1));      // ojos y caras, con más lados; lo que pide menos, con menos
-      if (m.una && m.una.malla) { if (m.e !== e) { m.malla = F.soldar(m.una.malla(e / fino)); if (e > 2.4 && m.malla.tri.length > 180) m.malla = simplificar(m.malla, e * .4 / Math.min(fino, 2)); m.e = e; } continue; }
+      if (m.una && m.una.malla) {      // lo de una sola curva, con más lados, que es donde se notan las caras; lo largo se trocea fino y se quita lo que sobra
+        if (m.e !== e) { const p = m.partes[m.lista[0]], bola = REDONDAS.has(p.def && p.def.tipo); m.malla = F.soldar(m.una.malla(e * (bola ? .45 : .6) / fino)); if (!bola || e > 2.4) m.malla = simplificar(m.malla, e * (bola || e > 2.4 ? .4 : .26) / Math.min(fino, 2), m.siembra ? 30 : 60); m.e = e; } continue;
+      }
       if (!m.densa) { const h = pasoDe(m.partes, m.lista, calidad); m.densa = sinMigas(contornear(m.partes, m.lista, h, pasosDe(m.partes, m.lista, h, 80000 * calidad))); m.malla = m.densa; m.e = 0; }
       if (m.e < e) { m.malla = simplificar(m.malla, e * .55 / Math.min(fino, 2)); m.e = e; }
     }
@@ -676,6 +690,13 @@ function crearAcabado(F) {
   }
   const peluda = p => { const g = materialDe(p).grano; return !!g && g[0] === "pelo"; };
   /** Por dónde va el pelo en cada vértice de una isla: a lo largo de la pieza que lo lleva, mezclado con las que se funden con ella. */
+  /** Las hebras de un mechón, que van de la raíz a la punta y allí se juntan. Deja en HM la altura (media 0), por dónde va el punto (0, raíz; 1, punta) y lo lejos que está del hueco entre dos puntas (0, dentro; 1, fuera). */
+  const HM = [0, 0, 1];
+  function hebraDe(p, x, y, z) {
+    const [t, a, hueco = 1] = p.una.recorre(x, y, z), T = tablas().liso, c = Math.cos(a), s = Math.sin(a), k = (p.de || 0) * 7.31 % 50; HM[1] = t; HM[2] = hueco;
+    return HM[0] = (toma(T, c * 8 + 15.3 + k, s * 8 + 19.1, t * 5 + k) * .6 + toma(T, c * 17 + 21.7, s * 17 + 40.3 + k, t * 8) * .5 * suave(1, .55, t)) * suave(-.1, .2, t) * suave(1.15, .7, t);
+  }
+  const esMechon = p => !!(p.def && p.def.mechon && p.una && p.una.recorre && peluda(p));
   function peinar(m, s) {
     const P = m.malla.pos, N = s.nor, n = s.v.length, U = new Float32Array(n * 3), L = (m.lista.length > 1 ? cercanas(m.partes, m.lista, s.caja, 14) : m.lista).filter(i => !m.partes[i].resta).map(i => {
       const p = m.partes[i], c = p.una.caja, l = [0, 1, 2].map(e => c[e + 3] - c[e]), pedida = { x: 0, y: 1, z: 2 }[p.def && p.def.veta], k = pedida ?? (l[1] > Math.max(l[0], l[2]) * .87 ? 1 : l[0] >= l[2] ? 0 : 2), fija = [0, 1, 2].map(e => e === k ? 1 : 0); return { p, k: p.caja, guia: pedida === undefined && p.una.guia || (() => fija) };
@@ -703,7 +724,7 @@ function crearAcabado(F) {
   function leerCapas(p) {
     if (p.capas !== undefined) return p.capas; const D = p.def && p.def.capas; if (!Array.isArray(D) || !D.length) return p.capas = null; const E = { x: 0, y: 1, z: 2 }, C = p.una ? p.una.caja : p.caja, par = v => Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1]);
     p.capas = D.slice(0, 12).filter(c => c && typeof c === "object").map(c => {
-      const plana = c.tipo === "dibujo" || c.tipo === "linea" || c.tipo === "texto", largo = c.eje === "largo" && !plana && !!(p.una && p.una.recorre), e = largo ? 3 : E[c.eje] ?? (plana ? 2 : 1), a = largo ? [0, 1] : [C[e], C[e + 3]], tam = Math.max(1, num(c.tam, 24)), color = F.leerColor(c.color), m = c.material ? materialDe({ material: F.limpiaMaterial(c.material) }) : null, pone = num(c.cantidad, .5), r = { tipo: c.tipo, e, tam, color, fuerza: lim(num(c.fuerza, 1), 0, 1), cantidad: lim(pone, 0, 1), ancho: lim(num(c.ancho, .5), .01, .99), de: num(c.de, a[0]), a: num(c.a, a[1]), rug: c.rug === undefined ? m && m.rug : lim(num(c.rug, .5), .04, 1), metal: c.metal === undefined ? m && m.metal : lim(num(c.metal, 0), 0, 1), blando: lim(num(c.borde, .06), 0, 1), lado: largo ? 0 : Math.sign(num(c.lado, 0)) };
+      const plana = c.tipo === "dibujo" || c.tipo === "linea" || c.tipo === "texto", largo = c.eje === "largo" && !plana && !!(p.una && p.una.recorre), e = largo ? 3 : E[c.eje] ?? (plana ? 2 : 1), a = largo ? [0, 1] : [C[e], C[e + 3]], tam = Math.max(1, num(c.tam, 24)), color = F.leerColor(c.color), m = c.material ? materialDe({ material: F.limpiaMaterial(c.material) }) : null, pone = num(c.cantidad, .5), r = { tipo: c.tipo, e, tam, color, fuerza: lim(num(c.fuerza, 1), 0, 1), cantidad: lim(pone, 0, 1), ancho: lim(num(c.ancho, .5), .01, .99), de: num(c.de, a[0]), a: num(c.a, a[1]), rug: c.rug === undefined ? m && m.rug : lim(num(c.rug, .5), .04, 1), metal: c.metal === undefined ? m && m.metal : lim(num(c.metal, 0), 0, 1), blando: lim(num(c.borde, .06), 0, 1), lado: largo || Array.isArray(c.lado) ? 0 : Math.sign(num(c.lado, 0)), mira: Array.isArray(c.lado) ? F.unit([0, 1, 2].map(i => num(c.lado[i], 0))) : null };
       if (largo) { const u = p.una, T = u.mide; r.de *= T; r.a *= T; if (u.ronda && r.tipo === "rayas") r.tam = T / Math.max(1, Math.round(T / tam)); const vuelta = num(c.espiral, 0) * r.tam / TAU; r.por = (x, y, z) => { const q = u.recorre(x, y, z); return q[0] * T + q[1] * vuelta; }; }
       if (c.tipo === "costura") {      // puntadas junto a los dos bordes de una cinta
         const u = p.una; if (!u || p.def.tipo !== "cinta") return null; const g = Math.max(.6, num(c.grueso, 2)) / 2, m = num(c.margen, 4), t = Math.max(1, num(c.puntada, 9)), h = Math.max(.5, num(c.hueco, t * .6)), n = Math.max(1, Math.round(u.mide / (t + h))), paso = u.mide / n;
@@ -727,7 +748,7 @@ function crearAcabado(F) {
   function cortar(L, t, h) { const sal = []; let P = [L[0]], falta = t, pinta = true; for (let i = 1; i < L.length; i++) { let a = L[i - 1]; const b = L[i]; let d = hip(b[0] - a[0], b[1] - a[1]); while (d > falta) { const k = falta / d, m = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; if (pinta) { P.push(m); sal.push(P); } P = [m]; pinta = !pinta; d -= falta; a = m; falta = pinta ? t : h; } falta -= d; if (pinta) P.push(b); } if (pinta && P.length > 1) sal.push(P); return sal; }
   /** n: hacia dónde mira la superficie en ese punto; px: lo que mide un píxel de la textura, para que los bordes salgan suaves. */
   function tapaCapa(c, x, y, z, cur, rin, n, px) {
-    const v = c.por ? c.por(x, y, z) : c.e === 0 ? x : c.e === 1 ? y : z, T = tablas(), b = Math.max(c.blando, px * .7 / c.tam); if (c.lado && n[c.e] * c.lado < .15) return 0;
+    const v = c.por ? c.por(x, y, z) : c.e === 0 ? x : c.e === 1 ? y : z, T = tablas(), b = Math.max(c.blando, px * .7 / c.tam); if ((c.lado && n[c.e] * c.lado < .15) || (c.mira && n[0] * c.mira[0] + n[1] * c.mira[1] + n[2] * c.mira[2] < .15)) return 0;
     if (c.f) { const m = Math.max(c.blando, px * .6); return c.fuerza * suave(m, -m, c.f(x, y, z, n)); }
     if (c.tipo === "degradado") return c.fuerza * suave(c.de, c.a, v);
     if (c.tipo === "banda") { const m = px * .6, a = Math.min(c.de, c.a), d = Math.max(c.de, c.a); return c.fuerza * suave(a - m, a + m, v) * suave(d + m, d - m, v); }
@@ -800,27 +821,41 @@ function crearAcabado(F) {
 
     /** quiero: triángulos (0, todos; negativo, los que pida). ligera: la versión de móvil, que con cientos de piezas no puede bajar tanto. */
     const nivel = (quiero, T, ligera) => {
-      let e = o.fino || .16, hay, claro = o.avance ? 4 : 1; if (ligera) quiero = lim(quiero + 28 * (C.moldes.length - 40), quiero, quiero * 3);
+      let e = o.fino || .16, es = e, hay, claro = o.avance ? 4 : 1; if (ligera) quiero = lim(quiero + 28 * (C.moldes.length - 40), quiero, quiero * 3);
+      const deSiembra = q => C.lista.reduce((s, c) => s + (c.molde.siembra ? q(c) : 0), 0), sube = (n, cabe, mas = 2.6) => lim(Math.pow(n / Math.max(1, cabe), 1.1), 1.1, mas);
+      let peorB = INF, peorS = INF;      // cuando ya no baja más, no se insiste
       for (;;) {
-        const todos = mallar(C, e, o.calidad); if (quiero < 0 && e < .48 && todos > 170000) { e = .5; continue; } hay = tapar(partes, C);
-        if (!quiero || hay <= (quiero > 0 ? quiero * 1.02 : 40000) || (quiero < 0 && e >= .48 && hay <= 90000) || (o.tope && e > o.tope)) break;
-        if (quiero < 0) { if (e > 60) break; e *= lim(Math.pow(hay / (e < .48 ? 40000 : 90000), 1.1), 1.1, Math.max(1.1, e < .48 ? .5 / e : 2.6)); continue; } const sube = lim(Math.pow(hay / quiero, 1.1), 1.1, 2.6); if (o.tope) { e *= sube; continue; }
-        if (e > 2.4 && claro < 4) { claro = aclarar(partes, C, claro + 1) ? claro + 1 : 4; continue; }      // antes que deformar lo grande, menos hojas
-        if (e >= 16 || (ligera && e >= 6 && hay <= 19500)) break; e = e < 6 ? Math.min(6, e * sube) : e * 1.25;
+        const todos = mallar(C, e, o.calidad, es), todosS = deSiembra(c => c.tri.length / 3); if (quiero < 0 && ((e < .48 && todos - todosS > 170000) || (es < .48 && todosS > 170000))) { if (todos - todosS > 170000) e = .5; if (todosS > 170000) es = .5; continue; }
+        const cupoS = (quiero < 0 ? 70000 : quiero * .5) * 1.5; if (quiero && es < 2.2 && todosS > cupoS && !(o.tope && es > o.tope)) { es = Math.min(2.2, Math.max(.5, es * sube(todosS, cupoS))); continue; } hay = tapar(partes, C); if (!quiero) break;      // mirar lo que se tapa es lo lento: antes, que lo sembrado ande cerca de su cupo
+        // lo sembrado (mil mechones, mil hojas) tiene su propio cupo: si no, se lleva los triángulos y lo redondo se queda con caras planas
+        const hs = deSiembra(c => c.vistos), hb = hay - hs;
+        if (quiero < 0) { const cb = e < .48 ? 40000 : 110000, cs = 70000; const masB = hb > cb && e < 60 && !(e > 2.4 && hb > peorB * .98), masS = hs > cs && es < 60 && !(es > 2.4 && hs > peorS * .98); peorB = hb; peorS = hs; if (!masB && !masS) break; if (masB) e *= sube(hb, cb, Math.max(1.1, e < .48 ? .5 / e : 2.6)); if (masS) es = Math.max(.5, es * sube(hs, cs)); continue; }
+        if (hay <= quiero * 1.02 || (o.tope && Math.max(e, es) > o.tope)) break; const cs = Math.min(hs, Math.max(quiero * .45, quiero - hb)), cb = quiero - cs, masS = hs > cs * 1.02, masB = hb > cb * 1.02 || !masS;
+        if (o.tope) { if (masB) e *= sube(hb, cb); if (masS) es *= sube(hs, cs); continue; }
+        if (masS && es > 2.4 && claro < 4) { claro = aclarar(partes, C, claro + 1) ? claro + 1 : 4; continue; }      // antes que deformar lo grande, menos hojas
+        if (Math.max(masB ? e : 0, masS ? es : 0) >= 16 || (ligera && Math.min(masB ? e : 99, masS ? es : 99) >= 6 && hay <= 19500)) break; const pon = (e, n, cabe) => e < 6 ? Math.min(6, e * sube(n, cabe)) : e * 1.25; if (masB) e = pon(e, hb, cb); if (masS) es = pon(es, hs, cs);
       }
       marca("nivel");
-      const M0 = T > 3000 ? 3 : 2, R = [], donde = [], lejos = e > .8;
+      const M0 = T > 3000 ? 3 : 2, R = [], donde = [], errorDe = m => m.siembra ? es : e;
       for (const m of C.moldes) {
         const nt = m.malla.tri.length / 3, vale = new Uint8Array(nt); for (const c of m.copias) for (let i = 0; i < nt; i++) if (!c.tapa[i]) vale[i] = 1;
         const P = m.malla.pos; m.islas = islas(m.malla, vale); m.f = campo(m.partes, m.lista);
         for (const s of m.islas) {
           s.caja = [INF, INF, INF, -INF, -INF, -INF]; for (const i of s.v) for (let k = 0; k < 3; k++) { const x = P[i * 3 + k]; if (x < s.caja[k]) s.caja[k] = x; if (x > s.caja[k + 3]) s.caja[k + 3] = x; }
-          const cerca = m.lista.length > 1 ? cercanas(m.partes, m.lista, s.caja, 6 + e) : m.lista, f = s.f = cerca.length === m.lista.length ? m.f : campo(m.partes, cerca), nn = s.nor = new Float32Array(s.v.length * 3), N = s.N;
-          s.t.forEach((q, k) => { const ids = [s.tri[k * 3], s.tri[k * 3 + 1], s.tri[k * 3 + 2]]; for (let j = 0; j < 3; j++) { const A = s.v[ids[j]] * 3, B = s.v[ids[(j + 1) % 3]] * 3, D = s.v[ids[(j + 2) % 3]] * 3, u = [P[B] - P[A], P[B + 1] - P[A + 1], P[B + 2] - P[A + 2]], v = [P[D] - P[A], P[D + 1] - P[A + 1], P[D + 2] - P[A + 2]], g = Math.acos(lim((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1), -1, 1)); for (let i = 0; i < 3; i++) nn[ids[j] * 3 + i] += N[q * 3 + i] * g; } });
+          const cerca = m.lista.length > 1 ? cercanas(m.partes, m.lista, s.caja, 6 + errorDe(m)) : m.lista, f = s.f = cerca.length === m.lista.length ? m.f : campo(m.partes, cerca), nn = s.nor = new Float32Array(s.v.length * 3), N = s.N, llano = new Float32Array(s.v.length * 4);
+          s.t.forEach((q, k) => { const ids = [s.tri[k * 3], s.tri[k * 3 + 1], s.tri[k * 3 + 2]]; for (let j = 0; j < 3; j++) { const A = s.v[ids[j]] * 3, B = s.v[ids[(j + 1) % 3]] * 3, D = s.v[ids[(j + 2) % 3]] * 3, u = [P[B] - P[A], P[B + 1] - P[A + 1], P[B + 2] - P[A + 2]], v = [P[D] - P[A], P[D + 1] - P[A + 1], P[D + 2] - P[A + 2]], g = Math.acos(lim((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1), -1, 1)); for (let i = 0; i < 3; i++) nn[ids[j] * 3 + i] += N[q * 3 + i] * g; const l = Math.hypot(...F.cruz(u, v)); for (let i = 0; i < 3; i++) llano[ids[j] * 4 + i] += N[q * 3 + i] * l; llano[ids[j] * 4 + 3] += l; } });
           for (let j = 0; j < s.v.length; j++) {
             const n = F.unit([nn[j * 3], nn[j * 3 + 1], nn[j * 3 + 2]]), i = s.v[j] * 3, x = P[i], y = P[i + 1], z = P[i + 2], h = .3, a = f(x + h, y - h, z - h), b = f(x - h, y - h, z + h), c = f(x - h, y + h, z - h), d = f(x + h, y + h, z + h), g = F.unit([a - b - c + d, -a - b + c + d, -a + b - c + d]);
-            nn.set(g[0] * n[0] + g[1] * n[1] + g[2] * n[2] > .8 ? g : n, j * 3);
+            // en un canto redondeado manda la cara grande que llega a él: así lo liso se ve liso, sin vetas, y del canto se encarga el relieve
+            const o = g[0] * n[0] + g[1] * n[1] + g[2] * n[2] > .8 ? g : n, l = llano[j * 4 + 3], q = [0, 1, 2].map(k => llano[j * 4 + k]), u = Math.hypot(...q), va = suave(.95, .985, u / (l || 1)) * suave(.9945, .975, (o[0] * q[0] + o[1] * q[1] + o[2] * q[2]) / (u || 1));
+            nn.set(va > 0 ? F.unit(o.map((x, k) => x * (1 - va) + q[k] / u * va)) : o, j * 3);
           }
+          // un triángulo muy fino junto a un canto puede quedar torcido, y un metal ahí reflejaría negro: la inclinación buena es la de la forma
+          if (s.t.length < 5) s.t.forEach((q, k) => {
+            const ids = [s.tri[k * 3], s.tri[k * 3 + 1], s.tri[k * 3 + 2]], V = ids.map(j => [0, 1, 2].map(i => P[s.v[j] * 3 + i])), L = Math.max(...[0, 1, 2].map(j => Math.hypot(...V[j].map((x, i) => x - V[(j + 1) % 3][i])))), S2 = Math.hypot(...F.cruz(V[1].map((x, i) => x - V[0][i]), V[2].map((x, i) => x - V[0][i]))); if (S2 / L > 2.5) return;
+            const [x, y, z] = [0, 1, 2].map(i => (V[0][i] + V[1][i] + V[2][i]) / 3), h = .2, a = f(x + h, y - h, z - h), b = f(x - h, y - h, z + h), c = f(x - h, y + h, z - h), d = f(x + h, y + h, z + h), g = F.unit([a - b - c + d, -a - b + c + d, -a + b - c + d]); if (g[0] * N[q * 3] + g[1] * N[q * 3 + 1] + g[2] * N[q * 3 + 2] > .8) return;
+            for (const j of ids) nn.set(g, j * 3);
+          });
           s.flu = cerca.some(i => peluda(m.partes[i])) ? peinar(m, s) : null;
         }
       }
@@ -828,7 +863,7 @@ function crearAcabado(F) {
       // cuánta textura merece cada trozo: lo que la foto enseña, toda; lo que nadie ha visto, menos
       for (const l of lienzos) { const P = l.m.malla.pos, TT = l.m.malla.tri; l.sitios = l.m.islas.map((s, i) => {
         let a = 0, b = 0; if (vistas.length) for (let k = 0, paso = Math.max(1, s.t.length / 40 | 0); k < s.t.length; k += paso) { const q = s.t[k], A = TT[q * 3] * 3, B = TT[q * 3 + 1] * 3, D = TT[q * 3 + 2] * 3, x = (P[A] + P[B] + P[D]) / 3, y = (P[A + 1] + P[B + 1] + P[D + 1]) / 3, z = (P[A + 2] + P[B + 2] + P[D + 2]) / 3; b++; s.f(x, y, z); const dueno = l.jefe.sola < 0 ? DUENO : l.jefe.sola; for (const c of l.mira.slice(0, 3)) if (mirar(...F.lleva(c.A, x, y, z).map((v, k) => v + c.t[k]), ...F.lleva(c.A, s.N[q * 3], s.N[q * 3 + 1], s.N[q * 3 + 2]), M.de[dueno + 1]) > .15) { a++; break; } }
-        const peso = vistas.length ? .55 + .45 * Math.min(1, a / b * 2.2) : 1; R.push([s.w * peso, s.h * peso]); donde.push([l, i]); return { peso, visto: a / b }; }); }
+        const peso = (vistas.length ? .55 + .45 * Math.min(1, a / b * 2.2) : 1) * (l.m.siembra && !o.avance ? lim(Math.sqrt(l.m.copias.length) * .7, 1, 1.9) : 1); /* un mechón que se ve veinte veces merece más textura */ R.push([s.w * peso, s.h * peso]); donde.push([l, i]); return { peso, visto: a / b }; }); }
       const caben = (k, W, H) => empaquetar(R.map(r => [Math.ceil(r[0] * k) + 2 * M0 + 1, Math.ceil(r[1] * k) + 2 * M0 + 1]), W, H), area = R.reduce((s, r) => s + r[0] * r[1], 0), tope = esc * (o.nitidez || 1.3);
       let W = T, H = T, k = 0, P2 = null; const busca = (W, H) => { let a = 0, b = Math.min(tope, Math.sqrt(W * H / area) * 1.02), p = null; const q = caben(b, W, H); if (q) return [b, q]; for (let i = 0; i < 9; i++) { const c = (a + b) / 2, r = caben(c, W, H); if (r) { a = c; p = r; } else b = c; } return [a, p]; };
       for (;;) { [k, P2] = busca(W, H); if (!P2) { if (W >= 4096) throw new Error("El modelo tiene demasiadas piezas para esta textura."); W *= 2; H *= 2; continue; } if (k < tope || W <= 512) break; const [w, h] = W === H ? [W, H / 2] : [W / 2, H], r = busca(w, h); if (r[0] < tope) break; W = w; H = h; }
@@ -848,7 +883,7 @@ function crearAcabado(F) {
       };
       for (const l of lienzos) l.m.islas.forEach((s, i) => {
         const q = l.sitios[i], P = l.m.malla.pos, V = s.v, S = s.nor, f = l.m.lista.length > 3 ? (x, y, z) => s.f(x, y, z) : s.f, { A, t: t0 } = l.jefe, sola = l.jefe.sola, p0 = sola >= 0 ? partes[sola] : null, [E1x, E1y, E1z] = q.E1, [E2x, E2y, E2z] = q.E2;
-        const lados = [0, 1, 2].map(e => l.m.partes[l.m.lista[0]].caja[e + 3] - l.m.partes[l.m.lista[0]].caja[e]), larga = { x: 0, y: 1, z: 2 }[l.m.partes[l.m.lista[0]].def && l.m.partes[l.m.lista[0]].def.veta] ?? lados.indexOf(Math.max(...lados)), corta = [0, 1, 2].filter(e => e !== larga).sort((a, b) => lados[b] - lados[a])[0], veta = (a, b, c) => Math.abs(larga === 0 ? a : larga === 1 ? b : c) > .8 ? corta : larga, pasoTex = nw / W * q.k, eps = Math.max(.12, .3 / pasoTex), mira = l.mira, unSimetrico = eje >= 0 && mira.length < 2;
+        const lados = [0, 1, 2].map(e => l.m.partes[l.m.lista[0]].caja[e + 3] - l.m.partes[l.m.lista[0]].caja[e]), larga = { x: 0, y: 1, z: 2 }[l.m.partes[l.m.lista[0]].def && l.m.partes[l.m.lista[0]].def.veta] ?? lados.indexOf(Math.max(...lados)), corta = [0, 1, 2].filter(e => e !== larga).sort((a, b) => lados[b] - lados[a])[0], testa = l.m.lista.length === 1 && /^(caja|cilindro|silueta|torno|aro|engranaje)$/.test((l.m.partes[l.m.lista[0]].def || {}).tipo), veta = (a, b, c) => testa && Math.abs(larga === 0 ? a : larga === 1 ? b : c) > .8 ? corta : larga, pasoTex = nw / W * q.k, eps = Math.max(.12, .3 / pasoTex), mira = l.mira, unSimetrico = eje >= 0 && mira.length < 2;
         // lo fundido se mide en los ejes del plano; sus capas de color, en los de cada pieza
         const suyo = p0 ? (p, x, y, z) => [x, y, z] : (p, x, y, z) => { const { A, t } = p; x -= t[0]; y -= t[1]; z -= t[2]; return [A[0] * x + A[3] * y + A[6] * z, A[1] * x + A[4] * y + A[7] * z, A[2] * x + A[5] * y + A[8] * z]; }, giraA = ({ A }, a, b, c) => [A[0] * a + A[3] * b + A[6] * c, A[1] * a + A[4] * b + A[7] * c, A[2] * a + A[5] * b + A[8] * c];
         // el pelo en un punto de un triángulo: por dónde va (u) y su través (c)
@@ -871,11 +906,13 @@ function crearAcabado(F) {
           const mat = materialDe(partes[dueno]), g = mat.grano, fibra = veta(nx, ny, nz); let rug = mat.rug, ox = gx, oy = gy, oz = gz; Q[6] = gx * tx + gy * ty + gz * tz; Q[7] = gx * bx + gy * by + gz * bz;
           const wx = A[0] * x + A[1] * y + A[2] * z + t0[0], wy = A[3] * x + A[4] * y + A[5] * z + t0[1], wz = A[6] * x + A[7] * y + A[8] * z + t0[2], vx = A[0] * gx + A[1] * gy + A[2] * gz, vy = A[3] * gx + A[4] * gy + A[5] * gz, vz = A[6] * gx + A[7] * gy + A[8] * gz;
           if (g && g[0] === "pelo" && flu) {
-            peina(a, b, c, w0, w1, w2, nx, ny, nz); const tam = Math.max(g[1], 2.6 / pasoTex), d = tam / 7, h0 = hebras(tam, x, y, z, ...U), hu = (hebras(tam, x + U[3] * d, y + U[4] * d, z + U[5] * d, ...U) - h0) * g[2] * Math.min(1, g[1] / tam) * 1.6; ox -= U[3] * hu; oy -= U[4] * hu; oz -= U[5] * hu; rug += h0 * g[3] * .5; altos[o >> 2] = h0;
+            peina(a, b, c, w0, w1, w2, nx, ny, nz); const tam = Math.max(g[1], 2.6 / pasoTex), d = tam / 7, h0 = hebras(tam, x, y, z, ...U); let hu = (hebras(tam, x + U[3] * d, y + U[4] * d, z + U[5] * d, ...U) - h0) * g[2] * Math.min(1, g[1] / tam) * 1.6; rug += h0 * g[3] * .5; altos[o >> 2] = h0;
+            if (esMechon(partes[dueno])) { const p = partes[dueno], r = p.def.ancho_ ||= Math.max(...p.def.secciones.map(k => +k[3] || 0)), d = Math.max(.5, r * .07), a0 = hebraDe(p, ...suyo(p, x, y, z)); hu += (hebraDe(p, ...suyo(p, x + U[3] * d, y + U[4] * d, z + U[5] * d)) - a0) * .75 * suave(.98, .5, HM[1]); rug += .1; }
+            ox -= U[3] * hu; oy -= U[4] * hu; oz -= U[5] * hu;
           } else if (g) {
-            const tam = Math.max(g[1], 2.6 / pasoTex), cara = Math.abs(gx) > Math.abs(gy) ? Math.abs(gx) > Math.abs(gz) ? 0 : 2 : Math.abs(gy) > Math.abs(gz) ? 1 : 2, d = tam / 7, h0 = altura(g[0], tam, x, y, z, fibra, cara), m = g[2] * Math.min(1, g[1] / tam);
+            const tam = Math.max(g[1], 2.6 / pasoTex), cara = Math.abs(gx) > Math.abs(gy) ? Math.abs(gx) > Math.abs(gz) ? 0 : 2 : Math.abs(gy) > Math.abs(gz) ? 1 : 2, d = tam / 7, h0 = altura(g[0], tam, x, y, z, fibra, cara), fina = mat.metal > .5 ? lim((mat.rug - .1) / .24, 0, 1) : 1, m = g[2] * Math.min(1, g[1] / tam) * fina; /* un metal pulido es liso de verdad */
             if (m) { const hu = (altura(g[0], tam, x + tx * d, y + ty * d, z + tz * d, fibra, cara) - h0) * m * 1.6, hv = (altura(g[0], tam, x + bx * d, y + by * d, z + bz * d, fibra, cara) - h0) * m * 1.6; ox -= tx * hu + bx * hv; oy -= ty * hu + by * hv; oz -= tz * hu + bz * hv; }
-            rug += h0 * g[3] * .5;
+            rug += h0 * g[3] * .5 * fina;
           }
           // lo oscuro y fino de la foto suele ser una junta o un surco: se hunde
           if (mat.relieve && vistas.length) for (const v of vistas) {
@@ -900,10 +937,10 @@ function crearAcabado(F) {
         });
         for (const [o, s] of canto) apunta(o, s);
         // color
-        const RGB = [0, 0, 0], tinte = (a, b, c, w0, w1, w2, o) => {
+        const suError = errorDe(l.m), lejos = suError > .8, RGB = [0, 0, 0], tinte = (a, b, c, w0, w1, w2, o) => {
           const ia = V[a] * 3, ib = V[b] * 3, ic = V[c] * 3; let x = P[ia] * w0 + P[ib] * w1 + P[ic] * w2, y = P[ia + 1] * w0 + P[ib + 1] * w1 + P[ic + 1] * w2, z = P[ia + 2] * w0 + P[ib + 2] * w1 + P[ic + 2] * w2;
           let nx = S[a * 3] * w0 + S[b * 3] * w1 + S[c * 3] * w2, ny = S[a * 3 + 1] * w0 + S[b * 3 + 1] * w1 + S[c * 3 + 1] * w2, nz = S[a * 3 + 2] * w0 + S[b * 3 + 2] * w1 + S[c * 3 + 2] * w2; const h = hip(nx, ny, nz) || 1; nx /= h; ny /= h; nz /= h;
-          let dueno = sola; if (!p0 || lejos) { const d = f(x, y, z); if (!p0) dueno = M.manda[DUENO]; if (lejos) { const m = lim(d, -e * 4, e * 4); x -= nx * m; y -= ny * m; z -= nz * m; } }
+          let dueno = sola; if (!p0 || lejos) { const d = f(x, y, z); if (!p0) dueno = M.manda[DUENO]; if (lejos) { const m = lim(d, -suError * 4, suError * 4); x -= nx * m; y -= ny * m; z -= nz * m; } }
           const p = partes[dueno], de = M.de[dueno + 1], tinta = p.pintar && p.color, to = tinta || tonos[de - 1], tl = Lt[de - 1], pinta = e => (tinta[e] + 6) * Math.exp(lim(logC[acum[e] | 0] - tl[e], -.7, .3)) - 6; let r = 0, g = 0, l2 = 0, queda = 1; const pon = w => { w *= queda; if (tinta) { r += pinta(0) * w; g += pinta(1) * w; l2 += pinta(2) * w; } else { r += acum[0] * w; g += acum[1] * w; l2 += acum[2] * w; } queda -= w; };      // repintada: el color nuevo con los detalles de la foto
           let wx = 0, wy = 0, wz = 0, vx = 0, vy = 0, vz = 0;
           for (let j = 0; j < mira.length && queda > .03; j++) {
@@ -926,7 +963,7 @@ function crearAcabado(F) {
               const [lx, ly, lz] = suyo(p, x, y, z), ln = p0 ? [nx, ny, nz] : giraA(p, nx, ny, nz); for (const c of cp) if (c.color) { const w = tapaCapa(c, lx, ly, lz, cur, rin, ln, 1 / q.k); if (w > 0) { c0 += (c.color[0] - c0) * w; c1 += (c.color[1] - c1) * w; c2 += (c.color[2] - c2) * w; } }
             }
             // lo más oscuro de un color no tira a gris: gana su propio tono, y en lo casi blanco, uno cálido
-            const mm = m * (1 - w), mx = Math.max(c0, c1, c2, 1), cal = lim(.4 + (c0 - c2) / 20, 0, 1) * Math.min(c0, c1, c2) / mx;
+            const mm = (esMechon(p) ? m * .5 + hebraDe(p, ...suyo(p, x, y, z)) * .24 + (HM[1] - .7) * .26 - (1 - HM[2]) * .34 * suave(.08, .3, HM[1]) : m) * (1 - w), mx = Math.max(c0, c1, c2, 1), cal = lim(.4 + (c0 - c2) / 20, 0, 1) * Math.min(c0, c1, c2) / mx;
             r += Math.max(0, (c0 + 6) * Math.exp(mm * (.8 + 1.1 * (mx - c0) / mx) + k0) - 6) * queda; g += Math.max(0, (c1 + 6) * Math.exp(mm * (.8 + 1.1 * (mx - c1) / mx + .25 * cal) + k1) - 6) * queda; l2 += Math.max(0, (c2 + 6) * Math.exp(mm * (.8 + 1.1 * (mx - c2) / mx + .55 * cal) + k2) - 6) * queda;
           }
           RGB[0] = r; RGB[1] = g; RGB[2] = l2; return queda;
