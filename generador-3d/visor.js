@@ -81,7 +81,8 @@ function crearVisor(lienzo) {
       vec4 c = r * vec4(-1.0, -.0275, -.572, .022) + vec4(1.0, .0425, 1.04, -.04); float a4 = min(c.x * c.x, exp2(-9.28 * nv)) * c.x + c.y; vec2 ab = vec2(-1.04, 1.04) * a4 + c.zw;
       float oe = clamp(pow(nv + ao, exp2(-16.0 * r - 1.0)) - 1.0 + ao, 0.0, 1.0);
       dif *= 1.0 - .24 * max(n.y, 0.0);      // lo que mira al cielo recibe todas las luces a la vez: sin esto, un césped se quema
-      vec3 luz = dif * difusa(n) * ao + reflejo(R, r) * (f0 * ab.x + ab.y) * oe;
+      vec3 rebota = max(vec3(ao), ((ao * (2.0404 * dif - .3324) + (-4.7951 * dif + .6417)) * ao + (2.7552 * dif + .6903)) * ao);      // en los rincones de lo claro rebota la luz: no se ven sucios
+      vec3 luz = dif * difusa(n) * rebota + reflejo(R, r) * (f0 * ab.x + ab.y) * oe;
       float nl = max(dot(n, sol), 0.0), s = nl > 0.0 ? tapada(vl, .0022) * smoothstep(0.0, .15, dot(normalize(vn), sol)) : 0.0;
       if (s > 0.0) { vec3 h = normalize(sol + v); float nh = max(dot(n, h), 0.0), a = r * r, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * d * d), k = a * .5, V = .25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); vec3 F = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0); luz += (dif / 3.14159 + min(D * V, 12.0) * F) * nl * s * vec3(1.42, 1.37, 1.3); }
       luz += b * brilla + brilla * .06;
@@ -155,9 +156,10 @@ function crearVisor(lienzo) {
     }
     return cual < 0 ? null : { pieza: malla.g.pz ? malla.g.pz[T ? T[cual] : cual] : -1, punto: ojo.map((o, e) => o + d[e] * mejor) };
   }
-  /** La misma vista con el modelo llenando el recuadro: devuelve zoom, dx y dy. ocupa: qué parte del ancho o del alto llena. */
+  /** La misma vista con el modelo llenando el recuadro: devuelve zoom, dx y dy. ocupa: qué parte del ancho o del alto llena. zona: solo esa caja del modelo. */
   function encajar(v, ocupa = .92) {
-    if (!malla) return v; const P = malla.g.pos, n = P.length / 3, salto = Math.max(1, Math.floor(n / 6000)); let q = { ...v, zoom: 1, dx: 0, dy: 0 };
+    if (!malla) return v; const c = v.zona; let P = malla.g.pos; if (c) { const Q = []; for (let i = 0; i < P.length; i += 3) if (P[i] >= c[0] && P[i] <= c[3] && P[i + 1] >= c[1] && P[i + 1] <= c[4] && P[i + 2] >= c[2] && P[i + 2] <= c[5]) Q.push(P[i], P[i + 1], P[i + 2]); if (Q.length > 30) P = Q; }
+    const n = P.length / 3, salto = Math.max(1, Math.floor(n / 6000)); let q = { ...v, zoom: 1, dx: 0, dy: 0 };
     for (let k = 0; k < 2; k++) {
       const { X, Y, Z, sx, sy, ojo } = camara(q); let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
       for (let i = 0; i < n; i += salto) { const x = P[i * 3] - ojo[0], y = P[i * 3 + 1] - ojo[1], z = P[i * 3 + 2] - ojo[2], h = -(x * Z[0] + y * Z[1] + z * Z[2]); if (h <= 0) continue; const u = (x * X[0] + y * X[1] + z * X[2]) / h * sx + q.dx, w = (x * Y[0] + y * Y[1] + z * Y[2]) / h * sy + q.dy; if (u < a) a = u; if (u > c) c = u; if (w < b) b = w; if (w > d) d = w; }

@@ -474,7 +474,7 @@ const liana = (n, az, giro, y1, g) => {
     return [x,y,z,g*(1-.5*t)];
   }), ...mad("#5e4a2c")});
   pieza({nombre:"hojas de la enredadera "+n, tipo:"silueta", c:[0,0,3], puntos:[[0,-13],[9,-9],[13,1],[5,4],[0,16],[-5,4],[-13,1],[-9,-9]], grosor:4, abombado:.6, color:verdes[2], material:"cuero",
-    esparce:{sobre:"enredadera "+n, n:62, hacia:[0,-1,0], giro:50, varia:[.65,1.3], tonos:["#4a7a34","#5f9440","#3b6a35","#7aa548"]}});
+    esparce:{sobre:"enredadera "+n, n:62, hacia:[0,1,0], giro:50, varia:[.65,1.3], tonos:["#4a7a34","#5f9440","#3b6a35","#7aa548"]}});
 };
 liana(1, -98, -34, alto-165, 8);
 liana(2, -142, 26, alto-215, 7);
@@ -597,9 +597,9 @@ pieza({nombre:"piedra apagada", tipo:"elipsoide", c:[0,0,17], r:[21,21,12], deta
 // Hiedra que sale del boquete y trepa por el costado
 const hiedra = (id, n, zona, lado) => {
   const e = {sobre:"torso", zona, lado, abre:70};
-  pieza({nombre:\`tallos de hiedra \${id}\`, tipo:"tubo", puntos:[[-6,-28,0,3.5],[4,-9,3,3.5],[-4,10,3,3],[5,28,0,3]], color:"#4a5f2b", material:"madera", esparce:{...e, n:Math.ceil(n/3), hacia:[0,1,0], giro:40, varia:[.8,1.2]}});
+  pieza({nombre:\`tallos de hiedra \${id}\`, tipo:"tubo", puntos:[[-6,-28,0,3.5],[4,-9,3,3.5],[-4,10,3,3],[5,28,0,3]], color:"#4a5f2b", material:"madera", esparce:{...e, n:Math.ceil(n/3), hacia:[0,-1,0], giro:40, varia:[.8,1.2]}});
   pieza({nombre:\`hojas de hiedra \${id}\`, tipo:"silueta", c:[0,0,3], puntos:[[0,-8],[10,-12],[17,-2],[9,3],[8,12],[0,23],[-8,12],[-9,3],[-17,-2],[-10,-12]], grosor:4, abombado:.4, rot:[20,0,0], color:"#5f8a35", material:"tela",
-    esparce:{...e, n, hacia:[0,-1,0], giro:50, varia:[.65,1.2], tonos:["#5f8a35","#76a042","#48702a","#8bb04e"]}});
+    esparce:{...e, n, hacia:[0,1,0], giro:50, varia:[.65,1.2], tonos:["#5f8a35","#76a042","#48702a","#8bb04e"]}});
 };
 hiedra("del vientre", 26, [-W*.9,P+114,0,-W*.42,P+222,F*1.4], [-.6,0,1]);
 hiedra("del costado", 15, [-W*1.05,P+242,0,-W*.6,P+302,F*1.4], [-.7,0,1]);
@@ -728,7 +728,7 @@ pieza({nombre:"bola de la antena", tipo:"elipsoide", c:[-K*1.02,yo+K*1.02,-24], 
 pieza({nombre:"antena rota", tipo:"tubo", curvo:false, puntos:[[K*1.02,yo+K*.26,-8,7],[K*1.08,yo+K*.46,-12,5.5],[K*1.2,yo+K*.52,-10,4]], ...hierro});
 pieza({nombre:"manto de musgo del casco", tipo:"elipsoide", c:[K*.53,Y0+K*1.4,-K*.06], r:[K*.46,K*.34,K*.58], rot:[0,0,-42], ...musgo(VERDES[0])});
 pieza({nombre:"almohadillas del casco", tipo:"elipsoide", c:[0,0,2], r:[11,11,7], color:VERDES[1], material:"tela", esparce:{sobre:"manto de musgo del casco", n:34, lado:[.75,1,0], abre:62, giro:80, varia:[.6,1.4], tonos:VERDES}});
-pieza({nombre:"brotes del casco", ...brizna, esparce:{sobre:"manto de musgo del casco", n:9, lado:[.6,1,0], abre:50, hacia:[0,-1,0], giro:70, varia:[.5,.8], tonos:BROTES}});
+pieza({nombre:"brotes del casco", ...brizna, esparce:{sobre:"manto de musgo del casco", n:9, lado:[.6,1,0], abre:50, hacia:[0,1,0], giro:70, varia:[.5,.8], tonos:BROTES}});
 
 // ── Hombros con su jardín ──
 const FLORES = [["#fbf5e6","#f3dc86","#f0ab2c",8,6.5],["#ee82ab","#b63d72","#f4c23c",5,11],["#f8d04c","#ee8f2c","#8a4416",6,9]]; // pétalo, su base, corazón, cuántos pétalos y su medio ancho
@@ -766,9 +766,9 @@ const hombro = (lado, h, R, s, matas, ramo, lenguas) => {
     }
   });
   pieza({nombre:\`almohadillas de musgo \${lado}\`, tipo:"elipsoide", c:[0,0,2], r:[11,11,8], color:VERDES[1], material:"tela", esparce:{sobre:manto, n:s>0?130:100, lado:[0,1,0], abre:80, giro:90, varia:[.6,1.4], tonos:VERDES}});
-  pieza({nombre:\`hojas tiernas \${lado}\`, tipo:"elipsoide", c:[0,9,9], r:[8,15,4], rot:[38,0,0], color:"#7fae45", material:"tela", esparce:{sobre:manto, n:44, lado:[0,1,0], abre:82, hacia:[0,-1,0], giro:60, varia:[.8,1.35], tonos:["#7fae45","#93bf55","#649638"]}});
+  pieza({nombre:\`hojas tiernas \${lado}\`, tipo:"elipsoide", c:[0,9,9], r:[8,15,4], rot:[38,0,0], color:"#7fae45", material:"tela", esparce:{sobre:manto, n:44, lado:[0,1,0], abre:82, hacia:[0,1,0], giro:60, varia:[.8,1.35], tonos:["#7fae45","#93bf55","#649638"]}});
   pieza({nombre:\`florecillas \${lado}\`, tipo:"capsula", a:[0,0,0], b:[0,0,17], ra:4, rb:7.5, color:"#fff7e0", material:"tela", esparce:{sobre:manto, n:24, lado:[0,1,0], abre:80, giro:40, varia:[.7,1.15], tonos:["#fff7e0","#f7c4d6","#ffe38c"]}});
-  pieza({nombre:\`helechos \${lado}\`, ...brizna, esparce:{sobre:manto, n:s>0?36:28, lado:[0,1,0], abre:72, hacia:[0,-1,0], giro:70, varia:[.7,1.3], tonos:BROTES}});
+  pieza({nombre:\`helechos \${lado}\`, ...brizna, esparce:{sobre:manto, n:s>0?36:28, lado:[0,1,0], abre:72, hacia:[0,1,0], giro:70, varia:[.7,1.3], tonos:BROTES}});
   lenguas.forEach(([a],i) => pieza({nombre:\`almohadillas de la lengua \${lado} \${i+1}\`, tipo:"elipsoide", c:[0,0,2], r:[10,10,7], color:VERDES[1], material:"tela",
     esparce:{sobre:\`lengua de musgo \${lado} \${i+1}\`, n:14, lado:[Math.cos(a/G)*s,.3,Math.sin(a/G)], abre:95, giro:90, varia:[.6,1.3], tonos:VERDES}}));
 };
@@ -853,7 +853,7 @@ grupo({c:pD, rot:[0,-12,10]}, () => {
 });
 pieza({nombre:"almohadillas del puño", tipo:"elipsoide", c:[0,0,3], r:[13,13,9], color:VERDES[0], material:"tela", esparce:{sobre:"mata de musgo del puño", n:64, lado:[1,.7,0], abre:80, giro:90, varia:[.6,1.5], tonos:UMBRIA}});
 pieza({nombre:"musgo suelto del puño", tipo:"elipsoide", c:[0,0,1], r:[11,11,6], color:UMBRIA[0], material:"tela", esparce:{sobre:"puño: placa lateral", n:18, lado:[1,.4,0], abre:55, zona:[pD[0]+U*.4,pD[1]+U*.14,pD[2]-U*.7,pD[0]+U*1.4,pD[1]+U*.6,pD[2]+U*.7], giro:90, varia:[.5,1.4], tonos:UMBRIA}});
-pieza({nombre:"brotes del puño", ...brizna, esparce:{sobre:"mata de musgo del puño", n:16, lado:[.8,1,0], abre:60, hacia:[0,-1,0], giro:70, varia:[.6,1.1], tonos:BROTES}});
+pieza({nombre:"brotes del puño", ...brizna, esparce:{sobre:"mata de musgo del puño", n:16, lado:[.8,1,0], abre:60, hacia:[0,1,0], giro:70, varia:[.6,1.1], tonos:BROTES}});
 
 // ── Brazo fino ──
 pieza({nombre:"núcleo del brazo izquierdo", tipo:"tubo", puntos:[[...hI,38],[...cI,29],[...mI,23]], ...hierro});

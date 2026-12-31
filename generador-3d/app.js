@@ -82,13 +82,13 @@ addEventListener("keydown", e => { if (e.key === "Escape") { if (elegida) elegir
 async function graficaLista() { for (let i = 0; i < 60 && visor.ok && visor.perdido(); i++) await new Promise(r => setTimeout(r, 500)); }
 const SEIS = { fotos: [[0, .06], [.75, .3], [Math.PI / 2, .06], [Math.PI, .06], [0, 1.35], [Math.PI + .75, .3]], texto: [[0, .06], [.7, .28], [Math.PI / 2, .06], [Math.PI, .06], [.5, 1.1], [.7, .2, 1.9]] };
 /**
- * Fotografía un modelo desde varios sitios, aunque en pantalla haya otro. vistas: [giro, alza, zoom, dx, dy]. El modelo llena cada recuadro, que es más
- * ancho o más alto según lo que se vea. Devuelve un lienzo.
+ * Fotografía un modelo desde varios sitios, aunque en pantalla haya otro. vistas: [giro, alza, zoom, dx, dy, zona]. El modelo, o la caja zona, llena cada
+ * recuadro, que es más ancho o más alto según lo que se vea. Devuelve un lienzo.
  */
 function fotografiar(m, vistas, extra = {}, L = vistas.length > 1 ? 560 : 512, columnas = 3) {
   const c0 = lienzoNuevo(2, 2, "#fff"); if (!visor.ok) return c0; const antes = visor.malla?.g; if (antes !== m) visor.cargar(m); const t = visor.malla.tam, ancho = Math.max(t[0], t[2]), k = vistas.length > 1 ? Math.max(.62, Math.min(1.5, ancho / Math.max(t[1], ancho * .3))) : 1;
   const w = Math.round(L * Math.sqrt(k)), h = Math.round(L / Math.sqrt(k)), n = Math.min(columnas, vistas.length), c = lienzoNuevo(w * n, h * Math.ceil(vistas.length / n), "#fff"), g = c.getContext("2d"); lienzo.width = w; lienzo.height = h;
-  vistas.forEach(([giro, alza, zoom = 1, dx = 0, dy = 0], i) => { visor.pintar({ modo: "final", suelo: true, fondo: [.925, .93, .93], ...extra, ...visor.encajar({ giro, alza, zoom, dx, dy, w, h }) }); g.drawImage(lienzo, i % n * w, Math.floor(i / n) * h); });
+  vistas.forEach(([giro, alza, zoom = 1, dx = 0, dy = 0, zona], i) => { visor.pintar({ modo: "final", suelo: true, fondo: [.925, .93, .93], ...extra, ...visor.encajar({ giro, alza, zoom, dx, dy, w, h, zona }) }); g.drawImage(lienzo, i % n * w, Math.floor(i / n) * h); });
   if (!antes) visor.vaciar(); else if (antes !== m) visor.cargar(antes); dibujar(performance.now()); return c;
 }
 const retratar = m => { try { return visor.ok ? fotografiar(m, [[.6, .22]], {}, 160).toDataURL("image/jpeg", .85) : null; } catch { return null; } };
@@ -127,7 +127,7 @@ async function rehacer(it, { plano = it.plano, rapido = false, miradas } = {}) {
 
 /** Ejecuta el código de un modelo, aislado y con límite de tiempo. Devuelve { plano, medidas, avisos }. */
 function ejecutarCodigo(codigo, valores = {}) {
-  const L = codigo.split("\n"), donde = n => n > 1 && n <= L.length + 1 ? ` (línea ${n - 1}: ${L[n - 2].trim().slice(0, 140)})` : "", url = URL.createObjectURL(new Blob([`const __correr = taller => { const { pieza, medida, grupo, movil, esqueleto, modelo, azar, radioEn } = taller; {\n${codigo}\n} };
+  const L = codigo.split("\n"), donde = n => n > 1 && n <= L.length + 1 ? ` (línea ${n - 1}: ${L[n - 2].trim().slice(0, 140)})` : "", url = URL.createObjectURL(new Blob([`const __correr = taller => { const { pieza, medida, grupo, movil, esqueleto, modelo, azar, radioEn, enPiel } = taller; {\n${codigo}\n} };
 const F = (${crearFormas})(), T = (${crearTaller})(F);
 onmessage = e => { try { postMessage(T.ejecutar(__correr, e.data)); } catch (x) { postMessage({ fallo: String(x && x.message || x), pila: String(x && x.stack || "") }); } };`], { type: "text/javascript" }));
   return new Promise((bien, mal) => {
@@ -314,7 +314,7 @@ async function rehacerAviso() {
 
 /* ───── Entrada de fotos y de ideas ───── */
 
-const base = () => ({ id: Date.now() + Math.random(), alto: 20, versiones: [], hecho: {}, estado: "espera", detalle: "En cola", motor: 2 });
+const base = () => ({ id: Date.now() + Math.random(), alto: 20, versiones: [], hecho: {}, estado: "espera", detalle: "En cola", motor: 2, habla: 2 });
 /** Abre los archivos que se puedan; los que no, se apuntan en fallos. */
 async function abrirTodas(lista, fallos) { const sal = []; for (const a of lista) { const url = URL.createObjectURL(a); try { sal.push({ ...await prepararFoto(url), nombre: a.name.replace(/\.\w+$/, "") || "Imagen" }); } catch (e) { fallos.push(`${a.name}: ${e.message}`); } finally { URL.revokeObjectURL(url); } } return sal; }
 function topeTomas(lista, sitio, fallos) { const n = Math.max(0, MAX_TOMAS - sitio); if (lista.length > n) fallos.push(`Se usan hasta ${sitio + n} tomas por objeto; las demás no se han añadido.`); return lista.slice(0, n); }
@@ -328,7 +328,7 @@ async function recibir(lista, juntas) {
 const alElegir = (id, f) => { $(id).onchange = e => { const l = [...e.target.files]; e.target.value = ""; if (l.length) f(l); }; };
 alElegir("fotoFrente", l => recibir(l, true)); alElegir("fotoVarios", l => recibir(l, false));
 alElegir("fotoMas", async l => { const it = actual, fallos = []; if (!it?.fotos) return; const nuevas = await abrirTodas(topeTomas(l, it.tomas.length + 1, fallos), fallos); if (nuevas.length && cola.includes(it) && it !== enMarcha) { it.tomas.push(...nuevas); desdeCero(it); } if (fallos.length) decir(fallos.join("\n"), true); });   // con más información, se rehace solo
-function desdeCero(it) { if (it.plano || it.codigo) guardarVersion(it); Object.assign(it, { hecho: {}, metodo: null, plano: null, ia: null, modelo: it.tipo === "texto" ? null : it.modelo, motor: 2, codigo: null, retoques: {}, valores: {} }); if (it.modelo) it.modelo.previo = true; encolar(it); guardarCola(); }
+function desdeCero(it) { if (it.plano || it.codigo) guardarVersion(it); Object.assign(it, { hecho: {}, metodo: null, plano: null, ia: null, modelo: it.tipo === "texto" ? null : it.modelo, motor: 2, habla: 2, codigo: null, retoques: {}, valores: {} }); if (it.modelo) it.modelo.previo = true; encolar(it); guardarCola(); }
 const zona = $("zona"), soloImagenes = l => [...(l || [])].filter(f => f.type.startsWith("image/"));
 zona.ondragover = e => { e.preventDefault(); zona.classList.add("encima"); }; zona.ondragleave = () => zona.classList.remove("encima"); zona.ondrop = e => { e.preventDefault(); zona.classList.remove("encima"); const f = soloImagenes(e.dataTransfer.files); if (f.length) recibir(f, true); };
 addEventListener("paste", e => { const f = soloImagenes(e.clipboardData?.files); if (f.length && modo === "imagen") recibir(f, true); });
@@ -371,7 +371,7 @@ function cambiarModo(m) {
 const LEEME = {
   "modelo.glb": "Para juegos y programas (Blender, Unity, Godot, Roblox, Three.js). Lleva color, relieve, materiales, piezas móviles y animaciones.",
   "modelo-movil.glb": "El mismo, ligero: menos triángulos y texturas de 1024.",
-  "modelo.usdz": "Para el iPhone: ábrelo en Archivos y míralo en tu habitación con realidad aumentada.",
+  "modelo.usdz": "Para el iPhone: ábrelo en Archivos y míralo en tu habitación con realidad aumentada. Los personajes se mueven (con la animación que tengas elegida al descargar o, si no hay, con una rutina) y las tapas y puertas se abren.",
   "modelo-impresion.stl": "Para imprimir en 3D, en milímetros y de una sola pieza.",
   "cubos.vox": "Los cubos, para cambiarlos uno a uno en MagicaVoxel (gratis).",
   "ladrillos.ldr": "Para montarlo de verdad paso a paso: ábrelo en un programa de ladrillos como LeoCAD (gratis). Lo que quede volando puede necesitar un apoyo.",
@@ -388,7 +388,7 @@ const enGris = (m, canal) => { const w = m.nw || m.tw, h = m.nh || m.th, p = new
 async function paquete(it) {
   if (it.tipo === "texto" && !it.plano) await prepararPlano(it); let m; try { m = await esculpir(it, it.plano, { archivos: true, aparte: true }); } catch (e) { if (!it.modelo || it.modelo.previo) throw e; m = it.modelo; }      // sin memoria para lo demás, salen al menos los archivos principales
   const k = it.alto / 100 / m.alto, im = await imagenesDe(m), nombre = it.nombre || "modelo", an = m.huesos ? esqueleto.fotogramas(m.huesos) : [], b = m.bloques, sal = { "modelo.glb": archivos.glb(m, im, k, nombre, an) };
-  for (const n of m.niveles || []) sal["modelo-movil.glb"] = archivos.glb(n, await imagenesDe(n), k, nombre, an); sal["modelo.usdz"] = archivos.usdz(m, im, k);
+  for (const n of m.niveles || []) sal["modelo-movil.glb"] = archivos.glb(n, await imagenesDe(n), k, nombre, an); sal["modelo.usdz"] = archivos.usdz(m, im, k, m.huesos ? esqueleto.rutina(m.huesos, it === actual ? $("animacion").value : "") : { ruedas: it === actual && $("moverPiezas").checked });
   const e = m.entera, mm = +$("impresion").value || 100; sal["modelo-impresion.stl"] = e ? archivos.stl(e.pos, e.tri, mm / altoDe(e.pos)) : archivos.stl(m.pos, m.idx, mm / m.alto);
   if (b?.tipo === "cubos") sal["cubos.vox"] = archivos.vox(b); else if (b) { sal["ladrillos.ldr"] = archivos.ldr(b, nombre); sal["ladrillos-lista.txt"] = archivos.listaDeLadrillos(b, nombre); }
   if (visor.ok) { await graficaLista(); sal["imagen.png"] = new Uint8Array(await (await aBlob(fotografiar(m, [[vista.giro, vista.alza]], {}, 1200), "image/png")).arrayBuffer()); }
@@ -412,7 +412,16 @@ $("descargarTodo").onclick = async () => {
 /* ───── La cola se guarda en este navegador ───── */
 
 const almacen = (modoTx, f) => new Promise((bien, mal) => { const a = indexedDB.open("generador3d", 1); a.onupgradeneeded = () => a.result.createObjectStore("datos"); a.onerror = () => mal(a.error); a.onsuccess = () => { const q = f(a.result.transaction("datos", modoTx).objectStore("datos")); q.onsuccess = () => { a.result.close(); bien(q.result); }; q.onerror = () => { a.result.close(); mal(q.error); }; }; });
-const SE_GUARDA = ["id", "tipo", "nombre", "estado", "detalle", "hecho", "ia", "alto", "altoFijo", "versiones", "mini", "motor", "correccion", "tolerancia", "metodo", "pedido", "codigo", "valores", "retoques", "estilo", "tallas", "aspecto"];
+const SE_GUARDA = ["id", "tipo", "nombre", "estado", "detalle", "hecho", "ia", "alto", "altoFijo", "versiones", "mini", "motor", "correccion", "tolerancia", "metodo", "pedido", "codigo", "valores", "retoques", "estilo", "tallas", "aspecto", "habla"];
+/** Antes, el «hacia» de lo repartido apuntaba al revés de lo que decía la guía. El código de entonces se pasa al sentido de ahora: el modelo sale igual. */
+function alDia(c) {
+  const cierra = (i, a, b) => { let n = 0; for (; i < c.length; i++) { if (c[i] === a) n++; else if (c[i] === b && !--n) return i; } return -1; }; let sale = "", i = 0;
+  for (const m of c.matchAll(/\besparce\s*:\s*\{/g)) {
+    const a = m.index + m[0].length - 1, b = cierra(a, "{", "}"), h = b > 0 && c.slice(a, b).search(/\bhacia\s*:\s*\[/); if (!(h > 0)) continue;
+    const p = c.indexOf("[", a + h), q = cierra(p, "[", "]"); if (q < 0 || q > b || p < i) continue; const v = c.slice(p + 1, q).split(",").map(Number); sale += c.slice(i, p) + (v.length === 3 && v.every(Number.isFinite) ? "[" + v.map(x => x ? -x : 0).join(", ") + "]" : c.slice(p, q + 1) + ".map(v => -v)"); i = q + 1;
+  }
+  return sale + c.slice(i);
+}
 function guardarCola() {
   const datos = cola.filter(x => x.estado !== "ejemplo").map(it => ({ ...Object.fromEntries(SE_GUARDA.map(k => [k, it[k]])), ...(it.fotos ? { plano: it.plano, tomas: it.tomas.map(({ url, vista, contorno, tolerancia }) => ({ url, vista, contorno, tolerancia })), fotos: { frente: it.fotos.frente.url }, principal: { vista: it.fotos.frente.vista, contorno: it.fotos.frente.contorno } } : {}) }));
   try { almacen("readwrite", s => s.put(datos, "cola")).catch(() => {}); } catch {}
@@ -420,7 +429,7 @@ function guardarCola() {
 async function recuperarCola() {
   let datos; try { datos = await almacen("readonly", s => s.get("cola")); } catch {}
   for (const d of datos || []) try {
-    const it = { ...base(), ...d, tipo: d.tipo || "imagen" };
+    const it = { ...base(), ...d, tipo: d.tipo || "imagen", habla: 2 }; if (d.habla !== 2) { if (d.codigo) it.codigo = alDia(d.codigo); it.versiones = (it.versiones || []).map(v => v.codigo ? { ...v, codigo: alDia(v.codigo) } : v); }
     if (d.fotos) {
       const abre = async (url, m) => ({ ...m, url, lienzo: reducir(await lienzoDe(url), 1280) }); it.fotos = { frente: await abre(d.fotos.frente, { ...d.principal, tolerancia: d.tolerancia }) }; it.tomas = []; for (const t of d.tomas || []) it.tomas.push(await abre(t.url, t));
       if (d.motor !== 2) {      // hecho con el motor anterior: se conserva, y con «Hacer de nuevo» sale mejor

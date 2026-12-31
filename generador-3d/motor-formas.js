@@ -193,9 +193,10 @@ function crearFormas() {
   /** Relieve de verdad en la superficie (campo «relieve»): { tipo: roca | bultos | corteza | grietas, tam, alto }. */
   function conRelieve(p, u) {
     const r = p.relieve; if (!r || typeof r !== "object") return u; const h = lim(num(r.alto, 8), 0, 200); if (!(h > .2)) return u; const t = Math.max(6, num(r.tam, 60)), f = u.d, k = r.tipo || "bultos", s = num(r.semilla, 1) * 17.3, C = u.caja, L = [0, 1, 2].map(e => C[e + 3] - C[e]), largo = { x: 0, y: 1, z: 2 }[r.eje] ?? L.indexOf(Math.max(...L));
-    const g = k === "roca" ? (x, y, z) => { const c = 1 - Math.min(1, celdas(x, y, z) * 1.15); return -c * c + .35 * ruido(x * 2.1, y * 2.1, z * 2.1); } : k === "grietas" ? (x, y, z) => { const c = celdas(x + .25 * ruido(x * 2, y * 2, z * 2), y, z); return c < .13 ? -1 + c / .13 : 0; }
+    const torcida = (k === "cuerda" || k === "trenza") && u.recorre, cabos = lim(num(r.cabos, 3) | 0, 2, 8), vez = torcida && (u.ronda ? u.mide / Math.max(1, Math.round(u.mide / t)) : t);
+    const g = torcida ? (x, y, z) => { const [n, a] = u.recorre((x - s) * t, (y - s) * t, (z - s) * t); let q; if (k === "cuerda") q = n * u.mide / vez + a / TAU * cabos; else { const l = Math.sin(a); q = n * u.mide / vez + Math.abs(l) * .8 + (l > 0 ? .5 : 0); } q = (q - Math.floor(q)) * 2 - 1; const v = q * q; return k === "cuerda" ? -v * v * .35 - v * .65 : -Math.max(v * v * .4 + v * .6, 1 - Math.min(1, Math.abs(Math.sin(a)) * 5)); } : k === "roca" ? (x, y, z) => { const c = 1 - Math.min(1, celdas(x, y, z) * 1.15); return -c * c + .35 * ruido(x * 2.1, y * 2.1, z * 2.1); } : k === "grietas" ? (x, y, z) => { const c = celdas(x + .25 * ruido(x * 2, y * 2, z * 2), y, z); return c < .13 ? -1 + c / .13 : 0; }
       : k === "corteza" ? (x, y, z) => { const q = [x, y, z]; q[largo] *= .16; const c = celdas(q[0] + .3 * ruido(x * .7, y * .7, z * .7), q[1], q[2]); return -(1 - Math.min(1, c * 1.7)) + .25 * ruido(x * 2.5, y * 2.5, z * 2.5); } : (x, y, z) => ruido(x, y, z) * .75 + ruido(x * 2.2 + 5, y * 2.2, z * 2.2) * .35;
-    return { d: (x, y, z) => { const v = f(x, y, z); if (v > h * 3 || v < -h * 3) return v; return v - h * g(x / t + s, y / t + s, z / t + s); }, malla: null, fino: Math.min(u.fino || 4, k === "bultos" ? t / 3 : t / 5), caja: C.map((v, i) => i < 3 ? v - h : v + h), salto: Math.max(u.salto || 0, 2) };
+    return { d: (x, y, z) => { const v = f(x, y, z); if (v > h * 3 || v < -h * 3) return v; return v - h * g(x / t + s, y / t + s, z / t + s); }, guia: u.guia, recorre: u.recorre, punto: u.punto, mide: u.mide, ronda: u.ronda, malla: null, fino: Math.min(u.fino || 4, k === "bultos" ? t / 3 : torcida ? Math.max(1.5, t / 6) : t / 5), caja: C.map((v, i) => i < 3 ? v - h : v + h), salto: Math.max(u.salto || 0, 2) };
   }
   // Letras de trazo en una rejilla de 4 × 6 con la y hacia arriba: trazos separados por espacio y puntos por raya; ~ los curva y @ los cierra.
   const LETRAS = { A: "0,0|2,6|4,0 .7,2|3.3,2", B: "0,0|0,6 ~0,6|1.2,6|2.4,6|3.5,5.4|3.5,3.8|2.4,3.2|1.2,3.2|0,3.2 ~1.2,3.2|2.4,3.2|3.9,2.5|3.9,.8|2.6,0|1.3,0|0,0", C: "~3.9,4.8|2.9,5.9|1.3,5.8|.1,4.2|.1,1.8|1.3,.2|2.9,.1|3.9,1.2", D: "0,0|0,6 ~0,6|1,6|2,6|3.8,4.7|3.8,1.3|2,0|1,0|0,0", E: "3.6,6|0,6|0,0|3.6,0 0,3.1|2.9,3.1", F: "3.6,6|0,6|0,0 0,3.1|2.9,3.1", G: "~3.9,4.8|2.9,5.9|1.3,5.8|.1,4.2|.1,1.8|1.3,.2|2.8,.1|3.9,1.1 3.9,1.1|3.9,2.8|2.4,2.8", H: "0,0|0,6 4,0|4,6 0,3.1|4,3.1", I: "1,0|1,6", J: "~3,6|3,3.8|3,1.6|2.3,.2|1,.1|0,1.3", K: "0,0|0,6 3.8,6|0,2.5 1.3,3.7|4,0", L: "0,6|0,0|3.5,0", M: "0,0|0,6|2.3,2.2|4.6,6|4.6,0", N: "0,0|0,6|4,0|4,6", O: "@~2,6|.4,5|0,3|.4,1|2,0|3.6,1|4,3|3.6,5", P: "0,0|0,6 ~0,6|1.3,6|2.6,6|3.8,5.2|3.8,3.6|2.6,2.8|1.3,2.8|0,2.8", Q: "@~2,6|.4,5|0,3|.4,1|2,0|3.6,1|4,3|3.6,5 2.6,1.6|4.2,-.3", R: "0,0|0,6 ~0,6|1.3,6|2.6,6|3.8,5.2|3.8,3.7|2.6,2.9|1.3,2.9|0,2.9 2.1,2.9|4,0", S: "~3.7,5|2.6,6|1,5.8|.2,4.7|.9,3.5|3,2.7|3.8,1.5|2.9,.2|1.2,0|.1,1.1", T: "0,6|4,6 2,6|2,0", U: "~0,6|0,3.8|0,1.7|.9,.2|3.1,.2|4,1.7|4,3.8|4,6", V: "0,6|2,0|4,6", W: "0,6|1.3,0|2.6,4.4|3.9,0|5.2,6", X: "0,0|4,6 0,6|4,0", Y: "0,6|2,2.9|4,6 2,2.9|2,0", Z: "0,6|4,6|0,0|4,0",
@@ -254,8 +255,10 @@ function crearFormas() {
   }
 
   /** Cadena de cápsulas con radio que cambia. pts: [x, y, z, r, medio ancho]. ancho: el mayor medio ancho plano en z (cinta), 0 si es redonda. */
-  function cadena(pts, ancho, comba, C, rz2, zc) {
-    const n = pts.length - 1, L = new Float64Array(n * 11), G = [], POR = 5; let ultimo = 0;
+  function cadena(pts, ancho, comba, C, rz2, zc, suave) {
+    const n = pts.length - 1, L = new Float64Array(n * 11), G = [], POR = 5, K = suave && !ancho ? new Float64Array(n * 2) : null; let ultimo = 0;
+    // el grosor pasa de un tramo al siguiente sin escalón: si no, un mechón sale con anillos
+    if (K) { const l = Array.from({ length: n }, (_, i) => Math.hypot(...[0, 1, 2].map(e => pts[i + 1][e] - pts[i][e])) || 1e-6), s = l.map((v, i) => (pts[i + 1][3] - pts[i][3]) / v), m = i => i <= 0 ? s[0] : i >= n ? s[n - 1] : s[i - 1] * s[i] <= 0 ? 0 : (s[i - 1] * l[i] + s[i] * l[i - 1]) / (l[i - 1] + l[i]); for (let i = 0; i < n; i++) { const d = s[i] * l[i]; K[i * 2] = m(i) * l[i] - d; K[i * 2 + 1] = d - m(i + 1) * l[i]; } }
     for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; L.set([a[0], a[1], a[2], a[3], e[0], e[1], e[2], b[3] - a[3], 1 / ((ancho ? e[0] ** 2 + e[1] ** 2 : e[0] ** 2 + e[1] ** 2 + e[2] ** 2) || 1), a[4] || 0, (b[4] || 0) - (a[4] || 0)], i * 11); }
     for (let i = 0; i < n; i += POR) { const P = pts.slice(i, Math.min(n, i + POR) + 1), c = [0, 1, 2].map(e => P.reduce((s, p) => s + p[e], 0) / P.length); G.push(...c, Math.max(...P.map(p => hip(p[0] - c[0], p[1] - c[1], p[2] - c[2]))) + Math.max(...P.map(p => p[3])) + ancho); }
     const g = Float64Array.from(G), ng = g.length / 4;
@@ -264,7 +267,7 @@ function crearFormas() {
       for (let i = k * POR * 11, fin = Math.min(n, (k + 1) * POR) * 11; i < fin; i += 11) {
         const X = x - L[i], Y = y - L[i + 1]; let Z = z - L[i + 2], t = (X * L[i + 4] + Y * L[i + 5] + (ancho ? 0 : Z * L[i + 6])) * L[i + 8]; t = t < 0 ? 0 : t > 1 ? 1 : t; Z -= L[i + 6] * t;
         if (ancho) { Z = (Z < 0 ? -Z : Z) - L[i + 9] - L[i + 10] * t; if (Z < 0) Z = 0; }
-        const a = X - L[i + 4] * t, b = Y - L[i + 5] * t, v = Math.sqrt(a * a + b * b + Z * Z) - L[i + 3] - L[i + 7] * t; if (v < m) m = v;
+        const a = X - L[i + 4] * t, b = Y - L[i + 5] * t; let v = Math.sqrt(a * a + b * b + Z * Z) - L[i + 3] - L[i + 7] * t; if (K) { const q = i / 11 * 2; v -= t * (1 - t) * (K[q] * (1 - t) + K[q + 1] * t); } if (v < m) m = v;
       }
       return m;
     };
@@ -312,14 +315,121 @@ function crearFormas() {
   /** Dientes de un engranaje en el plano xy. */
   const rueda = (n, R, hondo) => { const P = []; for (let i = 0; i < n; i++) for (const [f, r] of [[.02, R - hondo], [.24, R - hondo], [.38, R], [.62, R], [.76, R - hondo]]) { const a = (i + f) / n * TAU; P.push([Math.cos(a) * r, Math.sin(a) * r]); } return P; };
 
-  /** Devuelve { d(x, y, z), caja, malla(error), fino } o null si faltan datos. */
-  function forma(p) { const u = formaLisa(p); return u && conRelieve(p, u); }
+  /* ───── A lo largo de una pieza ───── */
+
+  /** Punto y dirección a una fracción (0 a 1) de una línea de puntos. */
+  function puntoEn(P, f) {
+    const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + hip(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2])); const s = lim(f, 0, 1) * L[P.length - 1]; let i = 1; while (i < P.length - 1 && L[i] < s) i++;
+    const a = P[i - 1], b = P[i], t = (s - L[i - 1]) / (L[i] - L[i - 1] || 1); return [[0, 1, 2].map(e => a[e] + (b[e] - a[e]) * t), unit([0, 1, 2].map(e => b[e] - a[e]))];
+  }
+  /** Mide a lo largo de una línea de puntos: [fracción del largo, vuelta alrededor en radianes (0 mira a z)]. Y su largo total. */
+  function recorrido(P) {
+    const n = P.length - 1, L = [0], D = [], U = []; for (let i = 0; i < n; i++) { const e = [0, 1, 2].map(k => P[i + 1][k] - P[i][k]), l = hip(...e); L.push(L[i] + l); D.push(l ? e.map(v => v / l) : D[i - 1] || [1, 0, 0]); }
+    // en cada punto, la dirección media y un marco que gira lo justo: así nada salta al pasar de un tramo al siguiente
+    const V = P.map((_, i) => unit([0, 1, 2].map(e => (D[i - 1] || D[i])[e] + (D[i] || D[i - 1])[e]))); let u = Math.abs(D[0][2]) < .9 ? [0, 0, 1] : [1, 0, 0]; for (const d of V) { const k = u[0] * d[0] + u[1] * d[1] + u[2] * d[2]; u = unit(u.map((v, e) => v - d[e] * k)); U.push(u); } const T = L[n] || 1;
+    return { mide: T, punto: f => puntoEn(P, f), recorre: (x, y, z) => {
+      let m = INF, k = 0; for (let i = 0; i < n; i++) { const a = P[i], d = D[i], X = x - a[0], Y = y - a[1], Z = z - a[2], s = lim(X * d[0] + Y * d[1] + Z * d[2], 0, L[i + 1] - L[i]), q = (X - d[0] * s) ** 2 + (Y - d[1] * s) ** 2 + (Z - d[2] * s) ** 2; if (q < m) { m = q; k = i; } }
+      const a = P[k], b = P[k + 1], p = V[k], q = V[k + 1], f = (x - a[0]) * p[0] + (y - a[1]) * p[1] + (z - a[2]) * p[2], g = (x - b[0]) * q[0] + (y - b[1]) * q[1] + (z - b[2]) * q[2], t = f <= 0 ? 0 : g >= 0 ? 1 : f / (f - g), d = unit([0, 1, 2].map(e => p[e] + (q[e] - p[e]) * t)), u = [0, 1, 2].map(e => U[k][e] + (U[k + 1][e] - U[k][e]) * t), v = cruz(d, u), X = x - a[0] - (b[0] - a[0]) * t, Y = y - a[1] - (b[1] - a[1]) * t, Z = z - a[2] - (b[2] - a[2]) * t;
+      return [(L[k] + (L[k + 1] - L[k]) * t) / T, Math.atan2(X * v[0] + Y * v[1] + Z * v[2], X * u[0] + Y * u[1] + Z * u[2])];
+    } };
+  }
+  /** Lo mismo para lo que va derecho por un eje: un cilindro, un torno, una caja. */
+  function derecho(u, e) {
+    const C = u.caja, a = C[e], l = C[e + 3] - a || 1, [i, j] = e === 0 ? [2, 1] : e === 1 ? [2, 0] : [1, 0], ci = (C[i] + C[i + 3]) / 2, cj = (C[j] + C[j + 3]) / 2, s = e === 1 ? -1 : 1;      // de abajo arriba, de izquierda a derecha y de atrás adelante
+    return { mide: l, punto: f => { const c = [0, 0, 0], d = [0, 0, 0]; c[e] = a + l * (s < 0 ? 1 - f : f); c[i] = ci; c[j] = cj; d[e] = s; return [c, d]; }, recorre: (x, y, z) => { const q = [x, y, z], t = (q[e] - a) / l; return [s < 0 ? 1 - t : t, Math.atan2(q[j] - cj, q[i] - ci)]; } };
+  }
+
+  /* ───── Mechones y cintas ───── */
+
+  /** Un mechón de pelo: nace en el origen un poco hundido, crece hacia +y y la punta, fina, se despega hacia z. */
+  function mechon(p) {
+    const q = { ...p }, L = Math.max(6, num(p.largo, 60)), w = Math.max(2, num(p.ancho, L * .32)) / 2, g = Math.max(2, num(p.grueso, w * 1.15)) / 2, v = num(p.levanta, g * 1.5), r = num(p.riza, 0); for (const k of ["largo", "ancho", "grueso", "levanta", "riza"]) delete q[k];
+    return { ...q, ...(p.fusion === undefined && { fusion: lim(g * 1.2, 3, 12) }), mechon: L, tipo: "cuerpo", eje: "y", cuadrado: 0, secciones: [[-.12, .34, .5, -1], [.12, .8, .92, -.45], [.36, 1, 1, -.05, .16], [.62, .74, .8, 0, .5], [.84, .38, .46, 0, .82], [1, .07, .12, 0, 1]].map(([t, a, b, z, s = 0]) => [L * t, t > 0 ? r * t * t : 0, g * z + v * s, Math.max(MIN, w * a), Math.max(MIN, g * b)]) };
+  }
+  /**
+   * Por dónde va una cinta, punto a punto: [x, y, z, medio ancho, nx, ny, nz, lo que caen sus bordes]. Suelta en el aire, la cara plana mira
+   * hacia «cara» o, si es un anillo, hacia fuera. Pegada a otra pieza, la hace ceñir().
+   */
+  function marcosDe(p) {
+    if (Array.isArray(p.marcos)) return p.marcos; const w = Math.max(MIN, num(p.ancho, 20) / 2), cierra = p.cerrado === true; let P = (p.puntos || []).filter(Array.isArray).map(k => [num(k[0], 0), num(k[1], 0), num(k[2], 0), Math.max(MIN, num(k[3], w))]); if (P.length < 2) return null;
+    if (p.curvo !== false && P.length > 2) P = refinar(P, cierra, 181, 6, 3); const c = [0, 1, 2].map(e => P.reduce((s, k) => s + k[e], 0) / P.length), cara = Array.isArray(p.cara) ? unit(v3(p.cara, 0)) : null;
+    return P.map((k, i) => { const n = P.length, a = P[cierra ? (i + n - 1) % n : Math.max(0, i - 1)], b = P[cierra ? (i + 1) % n : Math.min(n - 1, i + 1)], T = unit([0, 1, 2].map(e => b[e] - a[e])); let N = cara || (cierra ? [0, 1, 2].map(e => k[e] - c[e]) : [0, 0, 1]), q = N[0] * T[0] + N[1] * T[1] + N[2] * T[2]; N = N.map((v, e) => v - T[e] * q); if (hip(...N) < 1e-3) { N = Math.abs(T[1]) < .9 ? [0, -1, 0] : [1, 0, 0]; q = N[0] * T[0] + N[1] * T[1] + N[2] * T[2]; N = N.map((v, e) => v - T[e] * q); } return [...k, ...unit(N), 0]; });
+  }
+  function cinta(p) {
+    const M = marcosDe(p); if (!M || M.length < 2) return null; const g = Math.max(MIN, num(p.grosor, 5)) / 2, cierra = p.cerrado === true, n = M.length, tr = cierra ? n : n - 1, o = Math.min(g * .9, 1.6), POR = 5, A = 20, L = new Float64Array(tr * A), S = [0], G = [];
+    for (let i = 0; i < tr; i++) { const a = M[i], b = M[(i + 1) % n], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = hip(...e) || 1e-6; S.push(S[i] + l); L.set([a[0], a[1], a[2], e[0] / l, e[1] / l, e[2] / l, l, a[3], b[3] - a[3], a[4], a[5], a[6], b[4] - a[4], b[5] - a[5], b[6] - a[6], a[7] || 0, (b[7] || 0) - (a[7] || 0)], i * A); }
+    const alto = Math.max(...M.map(k => hip(k[3], g + (k[7] || 0)))) + g; for (let i = 0; i < tr; i += POR) { const P = []; for (let j = i; j <= Math.min(tr, i + POR); j++) P.push(M[j % n]); const c = [0, 1, 2].map(e => P.reduce((s, k) => s + k[e], 0) / P.length); G.push([...c, Math.max(...P.map(k => hip(k[0] - c[0], k[1] - c[1], k[2] - c[2]))) + alto]); }
+    // en el tramo i: distancia, y si se pide, a qué altura del grosor, a lo ancho y a lo largo cae el punto
+    const uno = (i, x, y, z, sal) => {
+      const j = i * A, X = x - L[j], Y = y - L[j + 1], Z = z - L[j + 2], tx = L[j + 3], ty = L[j + 4], tz = L[j + 5], l = L[j + 6], s0 = X * tx + Y * ty + Z * tz, s = s0 < 0 ? 0 : s0 > l ? l : s0, t = s / l; let nx = L[j + 9] + L[j + 12] * t, ny = L[j + 10] + L[j + 13] * t, nz = L[j + 11] + L[j + 14] * t; const m = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= m; ny /= m; nz /= m;
+      const w = L[j + 7] + L[j + 8] * t, b = X * (ty * nz - tz * ny) + Y * (tz * nx - tx * nz) + Z * (tx * ny - ty * nx), k = Math.min(1.4, Math.abs(b) / w), a = (X - tx * s) * nx + (Y - ty * s) * ny + (Z - tz * s) * nz + (L[j + 15] + L[j + 16] * t) * k * k, u = Math.abs(a) - g + o, v = Math.abs(b) - w + o, q = Math.abs(s0 - s);
+      if (sal) { sal[0] = S[i] + s; sal[1] = b; sal[2] = a; sal[3] = w; } const U = u > 0 ? u : 0, V = v > 0 ? v : 0; return U || V || q ? Math.sqrt(U * U + V * V + q * q) - o : Math.max(u, v) - o;
+    };
+    let ultimo = 0; const ng = G.length, busca = (x, y, z) => {
+      let m = INF, q = 0; const mira = k => { for (let i = k * POR, fin = Math.min(tr, i + POR); i < fin; i++) { const v = uno(i, x, y, z); if (v < m) { m = v; q = i; ultimo = k; } } };
+      const u = ultimo; mira(u); for (let k = 0; k < ng; k++) { if (k === u) continue; const c = G[k], a = x - c[0], b = y - c[1], d = z - c[2], lejos = m + c[3]; if (lejos <= 0 || a * a + b * b + d * d > lejos * lejos) continue; mira(k); } return [m, q];
+    }, sal = [0, 0, 0, 1];
+    const malla = er => {
+      // menos secciones donde va derecha
+      const vale = new Uint8Array(n), fin = cierra ? n : n - 1, parte = (a, b) => { const P = M[a], Q = M[b % n], e = [0, 1, 2].map(i => Q[i] - P[i]), l = e[0] ** 2 + e[1] ** 2 + e[2] ** 2 || 1; let m = 0, k = -1; for (let i = a + 1; i < b; i++) { const c = M[i], t = lim(((c[0] - P[0]) * e[0] + (c[1] - P[1]) * e[1] + (c[2] - P[2]) * e[2]) / l, 0, 1), r = hip(...[0, 1, 2].map(j => c[j] - P[j] - e[j] * t)) + Math.abs(c[3] - P[3] - (Q[3] - P[3]) * t) + hip(...[4, 5, 6].map(j => c[j] - P[j] - (Q[j] - P[j]) * t)) * c[3] * .6; if (r > m) { m = r; k = i; } } if (m > er * .5) { vale[k] = 1; parte(a, k); parte(k, b); } }; vale[0] = 1; if (cierra) { const h = n >> 1; vale[h] = 1; parte(0, h); parte(h, n); } else { vale[fin] = 1; parte(0, fin); }
+      const K = Math.max(...M.map(k => k[7] || 0)) > er * .4 ? 4 : 1, q = er < o * 1.2 ? 2 : 1, an = [];
+      for (let i = 0; i < n; i++) {
+        if (!vale[i]) continue; const k = M[i], a = M[cierra ? (i + n - 1) % n : Math.max(0, i - 1)], b = M[cierra ? (i + 1) % n : Math.min(n - 1, i + 1)], T = unit([0, 1, 2].map(e => b[e] - a[e])), h = k[4] * T[0] + k[5] * T[1] + k[6] * T[2], N = unit([0, 1, 2].map(e => k[4 + e] - T[e] * h)), B = cruz(T, N), w = Math.max(k[3], o * 1.05), c = k[7] || 0, R = [];
+        const pon = (v, a) => { const d = a - c * Math.min(1.96, (v / w) ** 2); R.push([0, 1, 2].map(e => k[e] + B[e] * v + N[e] * d)); };
+        for (let j = 0; j <= K; j++) pon((w - o) * (1 - 2 * j / K), g); for (let j = 1; j < q; j++) pon(-w + o - o * Math.sin(j / q * Math.PI / 2), g - o + o * Math.cos(j / q * Math.PI / 2)); pon(-w, g - o); pon(-w, o - g); for (let j = 1; j < q; j++) pon(-w + o - o * Math.cos(j / q * Math.PI / 2), o - g - o * Math.sin(j / q * Math.PI / 2));
+        for (let j = 0; j <= K; j++) pon((w - o) * (2 * j / K - 1), -g); for (let j = 1; j < q; j++) pon(w - o + o * Math.sin(j / q * Math.PI / 2), o - g - o + o * (1 - Math.cos(j / q * Math.PI / 2))); pon(w, o - g); pon(w, g - o); for (let j = 1; j < q; j++) pon(w - o + o * Math.cos(j / q * Math.PI / 2), g - o + o * Math.sin(j / q * Math.PI / 2)); an.push(R);
+      }
+      return piel(an, cierra);
+    };
+    return { d: (x, y, z) => busca(x, y, z)[0], malla, fino: Math.min(g * 2, ...M.map(k => k[3])), salto: 1.4, guia: (x, y, z) => { const j = busca(x, y, z)[1] * A; return [L[j + 3], L[j + 4], L[j + 5]]; }, mide: S[tr], ronda: cierra, punto: f => puntoEn(cierra ? [...M, M[0]] : M, f), recorre: (x, y, z) => { uno(busca(x, y, z)[1], x, y, z, sal); return [sal[0] / S[tr], sal[2] >= 0 ? 0 : Math.PI, sal[1], sal[3], sal[2]]; }, caja: [0, 1, 2].map(e => Math.min(...M.map(k => k[e])) - alto).concat([0, 1, 2].map(e => Math.max(...M.map(k => k[e])) + alto)) };
+  }
+  /** Reparte los puntos de una línea a distancias iguales; lo que no es posición va detrás. */
+  function parejo(P, paso, cierra) {
+    const Q = cierra ? [...P, P[0]] : P, L = [0]; for (let i = 1; i < Q.length; i++) L.push(L[i - 1] + hip(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1], Q[i][2] - Q[i - 1][2])); const T = L[Q.length - 1], n = Math.max(cierra ? 8 : 2, Math.min(260, Math.ceil(T / paso)));
+    let j = 1; return Array.from({ length: cierra ? n : n + 1 }, (_, i) => { const s = T * i / n; while (j < Q.length - 1 && L[j] < s) j++; const t = lim((s - L[j - 1]) / (L[j] - L[j - 1] || 1), 0, 1); return Q[j].map((v, e) => Q[j - 1][e] + (v - Q[j - 1][e]) * t); });
+  }
+  /**
+   * Una cinta que se ciñe sola. d: distancia a lo que rodea; P: camino que se pide, [x, y, z, medio ancho], o un aro ya tenso con sus normales
+   * ([…, nx, ny, nz]). Cae hasta la superficie, se tensa como una correa de verdad (salta por encima de los huecos) y se ladea con lo que pisa.
+   */
+  function cenir(d, P, { cierra = false, grosor = 5, alza = 0, tensa = true, curvo = true, aro = false } = {}) {
+    const h = .7, grad = (x, y, z) => [(d(x + h, y, z) - d(x - h, y, z)) / (2 * h), (d(x, y + h, z) - d(x, y - h, z)) / (2 * h), (d(x, y, z + h) - d(x, y, z - h)) / (2 * h)], wm = Math.max(...P.map(k => k[3])), paso = lim(wm * .45, 3, 9);
+    const baja = k => { let [x, y, z] = k, g = [0, -1, 0]; for (let i = 0; i < 40; i++) { const v = d(x, y, z), G = grad(x, y, z), m = G[0] ** 2 + G[1] ** 2 + G[2] ** 2; if (m < 1e-6) break; g = G; if (Math.abs(v) < .03) break; let q = v / Math.max(m, .08); const l = Math.sqrt(m) * Math.abs(q), tope = Math.max(3, Math.abs(v)); if (l > tope) q *= tope / l; x -= G[0] * q * .95; y -= G[1] * q * .95; z -= G[2] * q * .95; } return [x, y, z, k[3], ...unit(g)]; };
+    let S; if (aro) S = P; else { S = parejo(curvo && P.length > 2 ? refinar(P, cierra, 181, 6, 3) : P, paso, cierra).map(baja); S = parejo(S, paso, cierra).map(baja); }
+    const n = S.length, ant = i => cierra ? (i + n - 1) % n : Math.max(0, i - 1), sig = i => cierra ? (i + 1) % n : Math.min(n - 1, i + 1);
+    if (!aro) for (let v = 0; v < 14; v++) S = S.map((k, i) => !cierra && (!i || i === n - 1) ? k : [0, 1, 2].map(e => k[e] * .4 + (S[ant(i)][e] + S[sig(i)][e]) * .3).concat(k[3])).map(baja);
+    const alisa = (V, k, veces) => { for (let v = 0; v < veces; v++) { const W = V.map((a, i) => { const p = V[ant(i)], q = V[sig(i)]; return k ? unit([0, 1, 2].map(e => a[e] * 2 + p[e] + q[e])) : (a * 2 + p + q) / 4; }); V = W; } return V; };
+    let N = alisa(S.map(k => k.slice(4, 7)), true, aro ? 2 : 5); const H = new Float64Array(n), en = i => [0, 1, 2].map(e => S[i][e] + N[i][e] * H[i]);
+    if (tensa && !aro) for (let v = 0; v < 300; v++) { let cambia = 0; for (let i = cierra ? 0 : 1; i < (cierra ? n : n - 1); i++) { const a = en(ant(i)), b = en(sig(i)), q = Math.max(0, [0, 1, 2].reduce((s, e) => s + ((a[e] + b[e]) / 2 - S[i][e]) * N[i][e], 0)), w = Math.max(0, H[i] + (q - H[i]) * 1.5); cambia = Math.max(cambia, Math.abs(w - H[i])); H[i] = w; } if (cambia < .01) break; }
+    const C = S.map((_, i) => en(i)); N = alisa(N, true, H.some(v => v > 1) ? 4 : 1);
+    // cómo está la superficie a los dos lados: la cinta se ladea y, si hace falta, deja caer los bordes
+    const suelo = (Q, m, tope) => { let t = 0; while (t < 2 * tope) { const v = d(Q[0] - m[0] * (t - tope), Q[1] - m[1] * (t - tope), Q[2] - m[2] * (t - tope)); if (v < .04) return tope - t; t += Math.max(.25, v * .8); } return -tope; };
+    let ladeo = [], sube = [], cae = []; const T = S.map((_, i) => unit([0, 1, 2].map(e => C[sig(i)][e] - C[ant(i)][e]))); N = N.map((m, i) => { const q = m[0] * T[i][0] + m[1] * T[i][1] + m[2] * T[i][2]; return unit(m.map((v, e) => v - T[i][e] * q)); });
+    C.forEach((c, i) => { const w = S[i][3], B = cruz(T[i], N[i]), l = w * .86, tope = w * .9 + 3, a = suelo(c.map((v, e) => v + B[e] * l), N[i], tope), b = suelo(c.map((v, e) => v - B[e] * l), N[i], tope), m = suelo(c, N[i], tope), k = lim((a - b) / 2, -w * .7, w * .7), medio = (a + b) / 2; ladeo.push(Math.atan2(k, l)); sube.push(Math.max(m, medio, 0)); cae.push(lim((Math.max(m, 0) - medio) / .74, 0, w * .55)); });
+    ladeo = alisa(ladeo, false, 3); sube = alisa(sube, false, 2); cae = alisa(cae, false, 3);
+    return C.map((c, i) => { const B = cruz(T[i], N[i]), a = Math.cos(ladeo[i]), b = Math.sin(ladeo[i]), m = N[i].map((v, e) => v * a - B[e] * b), s = sube[i] + alza + grosor / 2 - .8; return [...c.map((v, e) => v + N[i][e] * s), S[i][3], ...m, cae[i]]; });
+  }
+  /** Un aro alrededor de algo, por el plano que pasa por c y tiene el eje W: se busca la superficie de fuera adentro y se tensa. Para ceñir(). */
+  function lazo(d, c, W, R, ancho, tensa = true) {
+    W = unit(W); const U = unit(cruz(Math.abs(W[1]) < .9 ? [0, 1, 0] : [1, 0, 0], W)), V = cruz(W, U), n = 144; let K = [];
+    for (let i = 0; i < n; i++) { const g = i / n * TAU, a = Math.cos(g), b = Math.sin(g), D = [0, 1, 2].map(e => U[e] * a + V[e] * b); let r = R; while (r > 0) { const v = d(c[0] + D[0] * r, c[1] + D[1] * r, c[2] + D[2] * r); if (v < .04) break; r -= Math.max(.25, v * .8); } if (r > 0) K.push([a * r, b * r]); }
+    if (K.length < 12) return null;
+    if (tensa) { const Q = K.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]), gira = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), media = L => { const s = []; for (const p of L) { while (s.length > 1 && gira(s[s.length - 2], s[s.length - 1], p) <= 0) s.pop(); s.push(p); } s.pop(); return s; }; K = [...media(Q), ...media(Q.reverse())]; }
+    const giro = K.reduce((s, k, i) => { const q = K[(i + 1) % K.length]; return s + hip(q[0] - k[0], q[1] - k[1]); }, 0), P = parejo(K.map(k => [k[0], k[1], 0]), lim(Math.min(ancho * .3, giro / 60), 1.5, 9), true), m = P.length;
+    return P.map((k, i) => { const a = P[(i + m - 1) % m], b = P[(i + 1) % m], x = b[1] - a[1], y = a[0] - b[0], l = hip(x, y) || 1; return [...[0, 1, 2].map(e => c[e] + U[e] * k[0] + V[e] * k[1]), ancho / 2, ...[0, 1, 2].map(e => (U[e] * x + V[e] * y) / l)]; });
+  }
+
+  /** Devuelve { d(x, y, z), caja, malla(error), fino, recorre } o null si faltan datos. */
+  function forma(p) {
+    let u = p.tipo === "mechon" ? formaLisa(mechon(p)) : p.tipo === "cinta" ? cinta(p) : formaLisa(p); if (!u) return null;
+    if (!u.recorre) { const l = [0, 1, 2].map(e => u.caja[e + 3] - u.caja[e]), e = p.tipo === "torno" || p.tipo === "cilindro" ? 1 : l.indexOf(Math.max(...l)); u = { ...u, ...derecho(u, e) }; } return conRelieve(p, u);
+  }
   function formaLisa(p) {
     // cinta con el ancho en x o en y: es la misma pieza con dos ejes cambiados
     if (p.tipo === "tubo" && !p.rz && (p.rx || p.ry)) {
       const e = p.rx ? 0 : 1, cambia = k => { const q = k.slice(); while (q.length < 3) q.push(0); [q[e], q[2]] = [q[2], q[e]]; return q; }, c = Array.isArray(p.centro) ? p.centro : null;
       const u = formaLisa({ ...p, rx: 0, ry: 0, rz: p.rx || p.ry, puntos: (p.puntos || []).filter(Array.isArray).map(cambia), centro: c && (c.length > 2 ? cambia(c) : e ? c : [c[1], c[0]]) }); if (!u) return null;
-      return { ...u, d: e ? (x, y, z) => u.d(x, z, y) : (x, y, z) => u.d(z, y, x), caja: [...cambia(u.caja.slice(0, 3)), ...cambia(u.caja.slice(3))], malla: u.malla && (er => { const m = u.malla(er), P = m.pos, T = m.tri; for (let i = 0; i < P.length; i += 3) { const v = P[i + e]; P[i + e] = P[i + 2]; P[i + 2] = v; } for (let i = 0; i < T.length; i += 3) { const v = T[i]; T[i] = T[i + 1]; T[i + 1] = v; } return m; }) };
+      return { ...u, guia: (x, y, z) => cambia(e ? u.guia(x, z, y) : u.guia(z, y, x)), punto: f => u.punto(f).map(cambia), recorre: (x, y, z) => e ? u.recorre(x, z, y) : u.recorre(z, y, x), d: e ? (x, y, z) => u.d(x, z, y) : (x, y, z) => u.d(z, y, x), caja: [...cambia(u.caja.slice(0, 3)), ...cambia(u.caja.slice(3))], malla: u.malla && (er => { const m = u.malla(er), P = m.pos, T = m.tri; for (let i = 0; i < P.length; i += 3) { const v = P[i + e]; P[i + e] = P[i + 2]; P[i + 2] = v; } for (let i = 0; i < T.length; i += 3) { const v = T[i]; T[i] = T[i + 1]; T[i + 1] = v; } return m; }) };
     }
     switch (p.tipo) {
       case "tubo": case "muelle": {      // rz: medio ancho en z (cinta, guardabarros)
@@ -344,19 +454,20 @@ function crearFormas() {
           });
           return piel(an);
         };
-        const cb = Math.abs(comba) * 1.3;
-        return { d: cadena(pts, ancho, comba, C, rz ** 2, zc), malla: m, fino: Math.min(...pts.map(k => k[3])), caja: [0, 1, 2].map(i => Math.min(...pts.map(k => k[i])) - mx - (i === 2 ? ancho : cb)).concat([0, 1, 2].map(i => Math.max(...pts.map(k => k[i])) + mx + (i === 2 ? ancho : cb))) };
+        const cb = Math.abs(comba) * 1.3, guia = (x, y, z) => { let m = INF, k = 0; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], t = lim(((x - a[0]) * X + (y - a[1]) * Y + (z - a[2]) * Z) / (X * X + Y * Y + Z * Z || 1), 0, 1), d = (x - a[0] - X * t) ** 2 + (y - a[1] - Y * t) ** 2 + (z - a[2] - Z * t) ** 2; if (d < m) { m = d; k = i; } } return unit([0, 1, 2].map(e => pts[k + 1][e] - pts[k][e])); };
+        return { d: cadena(pts, ancho, comba, C, rz ** 2, zc, suave), guia, ...recorrido(pts), ronda: p.cerrado === true, malla: m, fino: Math.min(...pts.map(k => k[3])), caja: [0, 1, 2].map(i => Math.min(...pts.map(k => k[i])) - mx - (i === 2 ? ancho : cb)).concat([0, 1, 2].map(i => Math.max(...pts.map(k => k[i])) + mx + (i === 2 ? ancho : cb))) };
       }
       case "capsula": {
         const a = v3(p.a, 0), b = v3(p.b, 0), ra = Math.max(MIN, num(p.ra, num(p.r, 20))), rb = Math.max(MIN, num(p.rb, ra)), e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = e[0] ** 2 + e[1] ** 2 + e[2] ** 2 || 1, R = Math.max(ra, rb);
         return {
+          guia: () => unit(e), ...(l > 1.01 && recorrido([a, b])),
           d: (x, y, z) => { const X = x - a[0], Y = y - a[1], Z = z - a[2], t = lim((X * e[0] + Y * e[1] + Z * e[2]) / l, 0, 1); return hip(X - e[0] * t, Y - e[1] * t, Z - e[2] * t) - ra - (rb - ra) * t; },
           malla: er => mallaTubo([[...a, ra], l > 1.01 ? [...b, rb] : [b[0] + .01, b[1], b[2], rb]], er), fino: Math.min(ra, rb),
           caja: [0, 1, 2].map(i => Math.min(a[i], b[i]) - R).concat([0, 1, 2].map(i => Math.max(a[i], b[i]) + R))
         };
       }
       case "cuerpo": {     // secciones [x, y, z, medio alto, medio fondo] a lo largo de x; con eje "y", [y, x, z, medio ancho, medio fondo]; con eje "z", [z, x, y, medio ancho, medio alto]
-        const S = (p.secciones || []).filter(k => Array.isArray(k) && k.length > 4).map(k => k.slice(0, 5).map(v => num(v, 0))).sort((a, b) => a[0] - b[0]).filter((k, i, L) => !i || k[0] - L[i - 1][0] > .01);
+        const S0 = (p.secciones || []).filter(k => Array.isArray(k) && k.length > 4), vuelve = S0.length > 1 && num(S0[0][0], 0) > num(S0[S0.length - 1][0], 0), S = S0.map(k => k.slice(0, 5).map(v => num(v, 0))).sort((a, b) => a[0] - b[0]).filter((k, i, L) => !i || k[0] - L[i - 1][0] > .01);
         if (S.length < 2) return null;
         const e = 2 + 6 * lim(num(p.cuadrado, 0), 0, 1), n = S.length, val = [0, 0, 0, 0, 0], ie = 2 / e;
         const pend = (i, j) => i <= 0 || i >= n - 1 ? (S[Math.min(n - 1, i + 1)][j] - S[Math.max(0, i - 1)][j]) / (S[Math.min(n - 1, i + 1)][0] - S[Math.max(0, i - 1)][0] || 1) : (S[i + 1][j] - S[i - 1][j]) / (S[i + 1][0] - S[i - 1][0] || 1);
@@ -390,9 +501,11 @@ function crearFormas() {
         const lim2 = [INF, -INF, INF, -INF]; for (let i = 0; i < n - 1; i++) for (let q = 0; q <= 12; q++) { en(S[i][0] + (S[i + 1][0] - S[i][0]) * q / 12); for (const j of [0, 1]) { lim2[j * 2] = Math.min(lim2[j * 2], val[j + 1] - val[j + 3] - .5); lim2[j * 2 + 1] = Math.max(lim2[j * 2 + 1], val[j + 1] + val[j + 3] + .5); } }
         const y = [lim2[0], lim2[1]], z = [lim2[2], lim2[3]], fino = Math.min(...S.map(k => Math.max(MIN, Math.min(k[3], k[4]))));
         const cambia = (r, f) => { for (let i = 0; i < r.pos.length; i += 3) { const q = f(r.pos[i], r.pos[i + 1], r.pos[i + 2]); r.pos[i] = q[0]; r.pos[i + 1] = q[1]; r.pos[i + 2] = q[2]; } return r; };
-        if (p.eje === "y") return { salto: 2, d: (X, Y, Z) => d(Y, X, Z), malla: er => cambia(m(er), (u, a, b) => [a, u, b]), caja: [y[0], a0, z[0], y[1], a1, z[1]], fino };
-        if (p.eje === "z") return { salto: 2, d: (X, Y, Z) => d(Z, X, Y), malla: er => cambia(m(er), (u, a, b) => [a, b, u]), caja: [y[0], z[0], a0, y[1], z[1], a1], fino };
-        return { salto: 2, d, malla: m, caja: [a0, y[0], z[0], a1, y[1], z[1]], fino };
+        const va = u => { en(lim(u + 3, a0, a1)); const b = val[1], c = val[2], g = vuelve ? -1 : 1; en(lim(u - 3, a0, a1)); return unit([6 * g, (b - val[1]) * g, (c - val[2]) * g]); };      // de la primera sección escrita a la última
+        const va3 = (ida, mete) => ({ mide: a1 - a0, punto: f => { const u = a0 + (a1 - a0) * (vuelve ? 1 - f : f), D = va(u); en(u); return [mete(u, val[1], val[2]), mete(...D)]; }, recorre: (x, y, z) => { const [u, a, b] = ida(x, y, z), t = lim((u - a0) / (a1 - a0), 0, 1); en(lim(u, a0, a1)); return [vuelve ? 1 - t : t, Math.atan2((a - val[1]) / val[3], (b - val[2]) / val[4])]; } });
+        if (p.eje === "y") return { salto: 2, ...va3((x, y, z) => [y, x, z], (u, a, b) => [a, u, b]), guia: (X, Y) => { const g = va(Y); return [g[1], g[0], g[2]]; }, d: (X, Y, Z) => d(Y, X, Z), malla: er => cambia(m(er), (u, a, b) => [a, u, b]), caja: [y[0], a0, z[0], y[1], a1, z[1]], fino };
+        if (p.eje === "z") return { salto: 2, ...va3((x, y, z) => [z, x, y], (u, a, b) => [a, b, u]), guia: (X, Y, Z) => { const g = va(Z); return [g[1], g[2], g[0]]; }, d: (X, Y, Z) => d(Z, X, Y), malla: er => cambia(m(er), (u, a, b) => [a, b, u]), caja: [y[0], z[0], a0, y[1], z[1], a1], fino };
+        return { salto: 2, ...va3((x, y, z) => [x, y, z], (u, a, b) => [u, a, b]), guia: va, d, malla: m, caja: [a0, y[0], z[0], a1, y[1], z[1]], fino };
       }
       case "esfera": case "elipsoide": {
         const c = v3(p.c, 0), r = (Array.isArray(p.r) ? v3(p.r, 50) : [p.r, p.r, p.r].map(n => num(n, 50))).map(n => Math.max(MIN, Math.abs(n))), corto = Math.min(...r) ** 2, q = r.indexOf(Math.min(...r)), [i, j] = [(q + 1) % 3, (q + 2) % 3];
@@ -513,8 +626,8 @@ function crearFormas() {
   /* ───── Del plano de la IA a la lista de piezas, con sus copias ───── */
 
   function leerColor(c) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "").trim());
-    return m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)) : null;
+    let h = String(c || "").trim().replace(/^#/, ""); if (/^[0-9a-f]{3}$/i.test(h)) h = [...h].map(x => x + x).join("");      // también en corto: #c33
+    return /^[0-9a-f]{6}$/i.test(h) ? [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)) : null;
   }
   const limpiaMaterial = m => String(m || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase();
 
@@ -555,7 +668,7 @@ function crearFormas() {
       const W = p.siembra && L.length / p.siembra.t.length;      // lo sembrado recuerda en qué sitio cae cada copia: la versión ligera deja uno de cada varios
       for (const [i, [A, t]] of L.entries()) {
         if (sal.length >= tope) break;
-        const pon = (A, t, espejo) => sal.push({ ...base, par: X || Z, espejo, ...copiar(una, A, t), copia: sal.length - base.de, ...(W && { raiz: p.siembra.t[i / W | 0], turno: p.siembra.j + p.siembra.k * (i / W | 0), sitios: p.siembra.n }) });
+        const pon = (A, t, espejo) => { if (p.tipo === "texto" && determinante(A) < 0) { const w = lleva(A, una.caja[0] + una.caja[3], 0, 0); t = t.map((x, i) => x + w[i]); A = por(A, enX); } sal.push({ ...base, par: X || Z, espejo, ...copiar(una, A, t), copia: sal.length - base.de, ...(W && { raiz: p.siembra.t[i / W | 0], turno: p.siembra.j + p.siembra.k * (i / W | 0), sitios: p.siembra.n }) }); };      // unas letras en espejo se leen igual: dan media vuelta sobre sí mismas
         pon(A, t, dentro && determinante(A) < 0);
         if (X) pon(por(enX, A), [ex - t[0], t[1], t[2]], true);
         if (Z) pon(por(enZ, A), [t[0], t[1], ez - t[2]], true);
@@ -578,18 +691,22 @@ function crearFormas() {
       if (p.radial) { const e = p.radial.eje || "z", c = Array.isArray(p.radial.c) ? p.radial.c.map(v => num(v, 0)) : [0, 0]; q.radial = { ...p.radial, c: e === "y" ? c : e === "x" ? [-c[0], c[1]] : [c[0], -c[1]], arco: num(p.radial.arco, 360) * (e === "y" ? 1 : -1) }; }
       if (Array.isArray(p.capas)) q.capas = p.capas.map(c => c && (c.eje || "y") === "y" ? { ...c, ...(c.de !== undefined && { de: -num(c.de, 0) }), ...(c.a !== undefined && { a: -num(c.a, 0) }) } : c);
       if (Array.isArray(p.capas)) q.capas = q.capas.map(c => c && (Array.isArray(c.puntos) || Array.isArray(c.c)) && (c.eje || "z") !== "y" ? { ...c, ...(Array.isArray(c.puntos) && { puntos: c.puntos.map(y3) }), ...(Array.isArray(c.c) && { c: y3(c.c) }) } : c);      // los dibujos se escriben mirando la cara de frente
-      if (p.esparce) { const e = p.esparce; q.esparce = { ...e, ...(Array.isArray(e.lado) && { lado: y3(e.lado) }), ...(Array.isArray(e.hacia) && { hacia: y3(e.hacia) }), ...(Array.isArray(e.zona) && e.zona.length === 6 && { zona: [e.zona[0], -num(e.zona[4], 1e4), e.zona[2], e.zona[3], -num(e.zona[1], -1e4), e.zona[5]] }) }; }
+      if (Array.isArray(p.capas)) q.capas = q.capas.map(c => c && Number.isFinite(c.lado) && (c.eje || (/^(dibujo|linea|texto)$/.test(c.tipo) ? "z" : "y")) === "y" ? { ...c, lado: -c.lado } : c);
+      if (Array.isArray(p.cara)) q.cara = y3(p.cara); if (p.rodea && typeof p.rodea === "object") q.rodea = { ...p.rodea, ...(p.rodea.eje === "y" && { en: -num(p.rodea.en, 0) }), ...(Array.isArray(p.rodea.inclina) && { inclina: [-num(p.rodea.inclina[0], 0), num(p.rodea.inclina[1], 0), -num(p.rodea.inclina[2], 0)] }) };
+      if (p.esparce) { const e = p.esparce; q.esparce = { ...e, alReves: true, ...(Array.isArray(e.lado) && { lado: y3(e.lado) }), ...(Array.isArray(e.hacia) && { hacia: [-num(e.hacia[0], 0), num(e.hacia[1], 0), -num(e.hacia[2], 0)] }), ...(Array.isArray(e.zona) && e.zona.length === 6 && { zona: [e.zona[0], -num(e.zona[4], 1e4), e.zona[2], e.zona[3], -num(e.zona[1], -1e4), e.zona[5]] }) }; }
+      if (Array.isArray(p.hacia)) q.hacia = y3(p.hacia); for (const n of ["ejes", "arriba"]) if (Array.isArray(p[n])) q[n] = Array.isArray(p[n][0]) ? p[n].map(vuelta) : vuelta(p[n]);
       if (p.pon) q.pon = { A: vuelta(p.pon.A), t: y3(p.pon.t) }; if (Array.isArray(p.local)) q.local = p.local.map(M => ({ A: vuelta(M.A), t: y3(M.t) }));
       if (p.en) q.en = Array.isArray(p.en) ? p.en.map(M => ({ A: vuelta(M.A), t: y3(M.t) })) : { A: vuelta(p.en.A), t: y3(p.en.t) }; return q;
     });
     const moviles = plano.moviles && Object.fromEntries(Object.entries(plano.moviles).map(([n, m]) => [n, m && Array.isArray(m.pivote) ? { ...m, pivote: y3(m.pivote) } : m]));
     return { ...plano, partes, ...(moviles && { moviles }), ...(plano.esqueleto && { esqueleto: Object.fromEntries(Object.entries(plano.esqueleto).map(([n, p]) => [n, y3(p)])) }) };
   }
+  const MIDE_ANCHO = new Set(["neumatico", "texto", "cinta", "mechon"]);
   /** Agranda o encoge un plano entero: todo lo que es una longitud. */
-  const SIN_MEDIDA = new Set(["rot", "n", "dientes", "vueltas", "cuadrado", "abombado", "aplasta", "inclina", "arco", "cantidad", "ancho", "borde", "fuerza", "rug", "metal", "giro", "A", "alto_cm", "semilla", "varia", "abre", "lado", "hacia", "detalle", "eje", "recto"]);
+  const SIN_MEDIDA = new Set(["rot", "n", "dientes", "vueltas", "cuadrado", "abombado", "aplasta", "inclina", "arco", "cantidad", "ancho", "borde", "fuerza", "rug", "metal", "giro", "A", "alto_cm", "semilla", "varia", "abre", "lado", "hacia", "detalle", "eje", "recto", "cara", "espiral", "cabos", "ejes", "arriba", "conj"]);
   function escalar(plano, k) {
-    const va = v => typeof v === "number" ? v * k : Array.isArray(v) ? v.map(va) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, SIN_MEDIDA.has(n) ? x : va(x)])) : v;
-    const partes = plano.partes.map(p => { const q = va(p); if (p && (p.tipo === "neumatico" || p.tipo === "texto") && Number.isFinite(p.ancho)) q.ancho = p.ancho * k; return q; });      // en estas dos, «ancho» es una medida
+    const va = v => typeof v === "number" ? v * k : Array.isArray(v) ? v.map(va) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, SIN_MEDIDA.has(n) || (n === "rodea" && typeof x === "number") || (n === "en" && typeof x === "number" && !/^[xyz]$/.test(v.eje)) || (v.eje === "largo" && (n === "de" || n === "a")) ? x : va(x)])) : v;
+    const partes = plano.partes.map(p => { const q = va(p); if (p && MIDE_ANCHO.has(p.tipo) && Number.isFinite(p.ancho)) q.ancho = p.ancho * k; return q; });      // en estas, «ancho» es una medida
     return { ...plano, partes, ...(plano.moviles && { moviles: va(plano.moviles) }), ...(plano.esqueleto && { esqueleto: va(plano.esqueleto) }), ...(plano.ejeX !== undefined && { ejeX: plano.ejeX * k }), ...(plano.ejeZ !== undefined && { ejeZ: plano.ejeZ * k }) };
   }
 
@@ -611,6 +728,6 @@ function crearFormas() {
   /** ¿Esta pieza se llama así? «escalón» vale también por «escalón 1», «escalón 2»… */
   const seLlama = (nombre, n) => { const a = String(nombre || "").trim().toLowerCase(), b = String(n || "").trim().toLowerCase(); return a === b || (!!b && a.startsWith(b + " ") && /^[\d\s.,-]+$/.test(a.slice(b.length + 1))); };
 
-  return { ruido, trazosDe, aLineas, contorno, forma, copiar, radioEn, seLlama, determinante, leerPartes, darVuelta, escalar, mallaDe, soldar, matriz, lleva, por, refinar, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
+  return { ruido, trazosDe, aLineas, contorno, forma, mechon, cenir, lazo, copiar, radioEn, seLlama, determinante, leerPartes, darVuelta, escalar, mallaDe, soldar, matriz, lleva, por, refinar, orejas, lados, leerColor, limpiaMaterial, num, lim, unit, cruz };
 }
 if (typeof module !== "undefined") module.exports = crearFormas;

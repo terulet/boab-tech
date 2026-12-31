@@ -129,7 +129,7 @@ function paraIA(plano) {
   if (fotos) p.fotos = fotos.map(f => ({ puntos: f.puntos })); return JSON.stringify(corto(p));
 }
 /** Lo que una pieza conserva aunque pase a tener otra forma. */
-const NO_ES_FORMA = new Set(["nombre", "color", "material", "detras", "dibujo", "pintar", "transparente", "luz", "rug", "metal", "detalle", "capas", "relieve", "movil", "espejo", "espejoZ", "unico", "resta", "fusion", "con", "sobre", "n", "foto", "desde", "hacia", "quieta"]);
+const NO_ES_FORMA = new Set(["nombre", "color", "material", "detras", "dibujo", "pintar", "transparente", "luz", "rug", "metal", "detalle", "capas", "relieve", "movil", "espejo", "espejoZ", "unico", "resta", "fusion", "con", "sobre", "n", "foto", "desde", "hacia", "quieta", "cuelga"]);
 /** La IA manda solo los cambios: se aplican sobre el plano. sin: "cambia" para dejar quietas las piezas que ya estaban. */
 function conCambios(plano, r, sin) {
   const p = { ...structuredClone({ ...plano, partes: comoSeEscribio(plano.partes) }) }, lista = x => Array.isArray(x) ? x.filter(Boolean) : [], quita = new Set(sin ? [] : lista(r.quita).map(x => claveDe(x.nombre || x))), cambia = new Map(sin ? [] : lista(r.cambia).filter(x => x.nombre).map(x => [claveDe(x.nombre), x])), puestas = new Map(), i0 = claveDe; delete p.ajustado; let n = quita.size + cambia.size;
@@ -214,7 +214,7 @@ function careo(it, M, i, trozo) {
 }
 async function comparar(it) {
   const M = await material(it), pares = it.modelo.mapas.slice(0, 4).map(m => careo(it, M, m.foto)), una = pares.length === 1, seis = fotografiar(it.modelo, SEIS.fotos);
-  const r = await pedirJSON(it, [M.repaso, M.notas, GUIA_COMPARAR, medido(it), PEGADAS, CAMBIOS_PLANO, M.espacio && CAMBIOS_PUNTOS, "Si no hay nada que mejorar, responde {}.", "JSON actual:\n" + paraIA(it.plano)], caber([...pares.flatMap(p => una ? p : [enUna(p)]), seis, ...M.fotos], maxImagenes), cuentaPiezas);
+  const r = await pedirJSON(it, [M.repaso, M.notas, GUIA_COMPARAR, turno(), medido(it), PEGADAS, CAMBIOS_PLANO, M.espacio && CAMBIOS_PUNTOS, "Si no hay nada que mejorar, responde {}.", "JSON actual:\n" + paraIA(it.plano)], caber([...pares.flatMap(p => una ? p : [enUna(p)]), seis, ...M.fotos], maxImagenes), cuentaPiezas);
   return aplicarCambios(it, r, M.espacio ? .03 : .05);
 }
 /** Pone los cambios; si con todos empeora, se queda solo con las piezas nuevas. */
@@ -283,13 +283,22 @@ async function escribirCodigo(it) {
 async function ponerCodigo(it, codigo, valores = {}) {
   if (it.codigo) guardarVersion(it); it.codigo = codigo; it.valores = valores; it.retoques = {}; await prepararPlano(it, it.nuevo?.codigo === codigo ? it.nuevo : null); it.nuevo = null; const n = it.plano.nombre; if (n) it.nombre = n; dice(it, "Esculpiendo"); await rehacer(it, { rapido: true });
 }
+/** En qué revisión va y si volverá a ver el modelo: así sabe cuánto puede arriesgar. */
+const turno = () => { const [k, n] = marcha.turno || [1, 1]; return k < n ? `Es la revisión ${k} de ${n}: después de tus cambios lo verás otra vez.` : "Es la última revisión: lo que cambies ahora ya no lo volverás a ver, así que no hagas cambios grandes de los que no estés seguro."; };
 /** Las vistas del modelo, de lejos y de cerca, y si tiene algo que se mueve, con todo abierto o andando. nota: lo que se ve en cada imagen. */
 function vistasTexto(it) {
-  const m = it.modelo, L = [fotografiar(m, SEIS.texto)], abre = m.grupos.some(g => g.giro && Math.abs(g.giro) < 360), an = m.huesos && esqueleto.animaciones(m.huesos).find(a => a.nombre === "andar") || null, t = visor.ok && ladosDe(m), ancho = t && Math.max(t[0], t[2]) > t[1] * 1.35, nota = ["La primera imagen tiene seis vistas: arriba, de frente, tres cuartos y de lado; abajo, por detrás, desde arriba y de cerca."];
-  const cerca = ancho ? [[.5, .2, 1.9, .85, 0], [.5, .2, 1.9, -.85, 0]] : [[.4, .14, 1.9, 0, -.85], [.4, .14, 1.9, 0, .85]]; L.push(fotografiar(m, [...cerca, [Math.PI + .6, .2, 1.35], [.6, -.8]], {}, 540, 2)); nota.push(`La segunda, el mismo modelo más de cerca: arriba, ${ancho ? "su mitad izquierda y su mitad derecha" : "su mitad de arriba y su mitad de abajo"}; abajo, por detrás y visto desde debajo del suelo.`);
+  const m = it.modelo, cara = caraDe(m), L = [fotografiar(m, cara ? [...SEIS.texto.slice(0, 5), [.6, -.8]] : SEIS.texto)], abre = m.grupos.some(g => g.giro && Math.abs(g.giro) < 360), an = m.huesos && esqueleto.animaciones(m.huesos).find(a => a.nombre === "andar") || null, t = visor.ok && ladosDe(m), ancho = t && Math.max(t[0], t[2]) > t[1] * 1.35, nota = [`La primera imagen tiene seis vistas: arriba, desde +z, en tres cuartos y desde +x; abajo, desde -z, desde arriba y ${cara ? "desde debajo del suelo" : "de cerca"}.`];
+  const cerca = ancho ? [[.5, .2, 1.9, .85, 0], [.5, .2, 1.9, -.85, 0]] : [[.4, .14, 1.9, 0, cara && !m.huesos.cuatro ? -.1 : -.85], [.4, .14, 1.9, 0, .85]]; const mitades = ancho ? "su mitad izquierda y su mitad derecha" : `su ${cara && !m.huesos.cuatro ? "parte del medio" : "mitad de arriba"} y su mitad de abajo`;
+  L.push(fotografiar(m, cara ? [cara, [Math.PI + .6, .2, 1.35], ...cerca] : [...cerca, [Math.PI + .6, .2, 1.35], [.6, -.8]], {}, 540, 2)); nota.push(`La segunda, el mismo modelo más de cerca: arriba, ${cara ? "la cabeza y por detrás" : mitades}; abajo, ${cara ? mitades : "por detrás y visto desde debajo del suelo"}.`);
   if (abre) { L.push(fotografiar(m, [[.6, .3, .82], [-.7, .15, .82], [.2, .5, 1.5]], { mover: true, tiempo: Math.PI / 1.6 })); nota.push("Otra, con las piezas móviles abiertas del todo: comprueba el eje, el sentido y lo que se ve dentro."); }
   if (an) { L.push(fotografiar(m, [[.6, .15], [Math.PI / 2, .05], [Math.PI + .6, .15]], { pose: esqueleto.matrices(m.huesos, an.f(.25)) })); nota.push("Otra, con el personaje andando: comprueba que nada se abre ni se suelta por las articulaciones."); }
   return { L, nota: nota.join(" ") };
+}
+/** Desde dónde mirar la cabeza de un personaje, un poco ladeada, para que llene el recuadro. null si no tiene. */
+function caraDe(m) {
+  const b = m.huesos ? m.huesos.findIndex(h => h.rol === "cabeza") : -1; if (b < 0 || !m.hj) return null; const P = m.pos, c = [1 / 0, 1 / 0, 1 / 0, -1 / 0, -1 / 0, -1 / 0]; let n = 0;
+  for (let i = 0; i < P.length / 3; i++) { let k = 0, w = 0; for (let e = 0; e < 4; e++) if (m.hw[i * 4 + e] > w) { w = m.hw[i * 4 + e]; k = m.hj[i * 4 + e]; } if (k !== b) continue; n++; for (let e = 0; e < 3; e++) { const v = P[i * 3 + e]; if (v < c[e]) c[e] = v; if (v > c[e + 3]) c[e + 3] = v; } }
+  const F = m.huesos.frente || [0, 0, 1]; return n > 60 ? [Math.atan2(F[0], F[2]) - .4, .08, 1, 0, 0, c] : null;
 }
 /** Lo que mide el modelo en cada eje. */
 function ladosDe(m) { const P = m.pos, a = [1 / 0, 1 / 0, 1 / 0], b = [-1 / 0, -1 / 0, -1 / 0]; for (let i = 0; i < P.length; i++) { const e = i % 3; if (P[i] < a[e]) a[e] = P[i]; if (P[i] > b[e]) b[e] = P[i]; } return b.map((v, e) => v - a[e]); }
@@ -299,7 +308,7 @@ const avisosTexto = it => {
 };
 async function revisarCodigo(it) {
   if (!puedeVer) return false;      // sin ver el modelo no hay nada que revisar
-  const guia = guiaTexto(it), v = vistasTexto(it), t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_REVISION_TEXTO.replace("{VISTAS}", v.nota), avisosTexto(it)].filter(Boolean).join("\n\n") }], puedeVer ? caber(v.L, maxImagenes) : null, cuentaCodigo);
+  const guia = guiaTexto(it), v = vistasTexto(it), t = await pedir(it, [{ role: "user", content: guia }, { role: "assistant", content: enBloque(it.codigo) }, { role: "user", content: [GUIA_REVISION_TEXTO.replace("{TURNO}", turno()).replace("{VISTAS}", v.nota), avisosTexto(it)].filter(Boolean).join("\n\n") }], puedeVer ? caber(v.L, maxImagenes) : null, cuentaCodigo);
   if (!/<<<<|```/.test(t)) return false; const nuevo = await ponerBloques(it, it.codigo, t, guia); if (nuevo.trim() === it.codigo.trim()) return false; await ponerCodigo(it, await probarCodigo(it, nuevo, guia)); return true;
 }
 async function cambiarCodigo(it, cambio) {
@@ -331,7 +340,7 @@ async function procesar(it, cambio) {
   if (it.modelo?.estilo) { dice(it, "Preparando el modelo"); if (texto && !it.plano) await prepararPlano(it); await rehacer(it, { rapido: true }); }      // la IA mira el modelo normal, no el de cubos
   if (cambio) { marcha.n = 1; marcha.piezas = 0; dice(it, "La IA hace el cambio"); await (texto ? cambiarCodigo : cambiarDeFotos)(it, cambio); guardarCola(); }
   else for (const [i, p] of pasos.entries()) {
-    marcha.n = i + 1; marcha.piezas = 0; if (it.hecho[p]) continue; if (/^(comparar2|revisar[23])$/.test(p) && (it.hecho.sinMas || (texto && !puedeVer))) { it.hecho[p] = true; continue; }
+    const igual = pasos.filter(q => q.slice(0, 5) === p.slice(0, 5)); marcha.turno = [igual.indexOf(p) + 1, igual.length]; marcha.n = i + 1; marcha.piezas = 0; if (it.hecho[p]) continue; if (/^(comparar2|revisar[23])$/.test(p) && (it.hecho.sinMas || (texto && !puedeVer))) { it.hecho[p] = true; continue; }
     if (!it.modelo && it.plano) { dice(it, "Preparando lo que ya estaba hecho"); await rehacer(it, { rapido: true }); } if (texto && !it.modelo && it.codigo) { await prepararPlano(it); await rehacer(it, { rapido: true }); }
     dice(it, PASOS[p][0]); await graficaLista(); const espera = ["crear", "escribir", "mirar"].includes(p);
     try { const r = await PASOS[p][1](it, esfuerzo === "maximo" ? 4 : 2); if (/^(comparar|revisar)/.test(p)) it.hecho.sinMas = r === false; }

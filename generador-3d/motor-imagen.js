@@ -1191,7 +1191,8 @@ function crearMotor(F, A, E, S, X) {
 
   /* ───── Piezas pegadas a una superficie ───── */
 
-  const pegada = p => !!p && typeof p === "object" && (Array.isArray(p.foto) || Array.isArray(p.traza) || Array.isArray(p.calco) || Array.isArray(p.desde) || (!!p.esparce && typeof p.esparce === "object"));
+  const cenida = p => p.tipo === "cinta" && !Array.isArray(p.desde) && !(p.esparce && typeof p.esparce === "object") && (!!p.sobre || p.rodea !== undefined || Array.isArray(p.traza));
+  const pegada = p => !!p && typeof p === "object" && (cenida(p) || Array.isArray(p.foto) || Array.isArray(p.traza) || Array.isArray(p.calco) || Array.isArray(p.desde) || (!!p.esparce && typeof p.esparce === "object"));
   /**
    * Coloca las piezas señaladas en una foto o lanzadas contra otra pieza, tocando su superficie y orientadas con ella.
    *   foto: [u, v]          la pieza, escrita alrededor de su origen (z hacia fuera), va donde ese punto de la foto toca el modelo
@@ -1199,10 +1200,11 @@ function crearMotor(F, A, E, S, X) {
    *   calco: [[u, v], …]    un contorno calcado de la foto, hecho placa sobre la superficie: rejillas, chapas, logotipos
    *   desde: [x, y, z]      cae en línea recta desde ese punto, por el eje en que está fuera, hasta tocar
    *   esparce: { sobre, n, … } muchas copias repartidas por la superficie de otra pieza: escamas, hojas, remaches, pelo
+   *   cinta con sobre       una correa que se ciñe a una o varias piezas: por sus puntos, por su traza en la foto o dándoles la vuelta (rodea)
    * sobre: la pieza donde se pega (si no, la primera que encuentre). n: número de la foto. Devuelve { plano, fallos }.
    */
   function pegar(plano, partes, vistas, recto) {
-    const clave = n => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(), fallos = [], porNombre = new Map(), moviles = {}, base = partes.slice(), g = v => Math.round(v * 100) / 100; let todo = null, sale = (plano.partes || []).slice();
+    const clave = n => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(), fallos = [], porNombre = new Map(), moviles = {}, base = partes.slice(), g = v => Math.round(v * 100) / 100, espejoEn = [num(plano.ejeX, 500), 0, num(plano.ejeZ, 0)]; let todo = null, sale = (plano.partes || []).slice();
     const apunta = p => { const k = clave(p.nombre); if (!p.resta) { if (!porNombre.has(k)) porNombre.set(k, []); porNombre.get(k).push(p); } }; partes.forEach(apunta);
     /** Las piezas con ese nombre; «escalón» vale por «escalón 1», «escalón 2»… */
     const llamadas = n => { if (!n) return null; const L = porNombre.get(clave(n)); if (L) return L; const M = [...porNombre].filter(([k]) => F.seLlama(k, clave(n))).flatMap(([, v]) => v); return M.length ? M : null; };
@@ -1215,6 +1217,38 @@ function crearMotor(F, A, E, S, X) {
     const hondura = v => { const t = [0, 0, 0, 0, 0]; let a = INF, b = -INF; for (const p of base) for (let i = 0; i < 8; i++) { v.cam.f(p.caja[i & 1 ? 3 : 0], p.caja[i & 2 ? 4 : 1], p.caja[i & 4 ? 5 : 2], t); a = Math.min(a, t[2]); b = Math.max(b, t[2]); } return [b + 2, a - 2]; }, honduras = vistas.map(hondura);
     const ok = p => Array.isArray(p) && p.length > 1 && p.slice(0, 2).every(Number.isFinite);
     const pieles = new Map(), pielDe = h => { let m = pieles.get(h); if (!m) { const g = F.mallaDe(h, 2.5); m = g && g.tri.length ? g : A.contornear([h], [0], lim(Math.min(...[0, 1, 2].map(e => h.caja[e + 3] - h.caja[e])) / 8, 1.5, 9)); pieles.set(h, m); } return m; };
+    const enSuyo = (h, P) => { const { A, t } = h, x = P[0] - t[0], y = P[1] - t[1], z = P[2] - t[2]; return [A[0] * x + A[3] * y + A[6] * z, A[1] * x + A[4] * y + A[7] * z, A[2] * x + A[5] * y + A[8] * z]; };
+    /** Hacia dónde sigue una pieza en ese punto, del principio al final, en sus propios ejes. */
+    const rumbo = (h, P) => h.una.guia ? h.una.guia(...enSuyo(h, P)) : h.una.punto(.5)[1];
+    /** Las cintas ceñidas que pide una pieza: una por cada sitio donde está escrita, o por cada pieza a la que da la vuelta. */
+    const cintas = (p, v, nv) => {
+      const H = !p.sobre && Array.isArray(p.traza) ? base.filter(h => !h.resta) : (Array.isArray(p.sobre) ? p.sobre : [p.sobre]).flatMap(n => typeof n === "string" && llamadas(n) || []).filter(h => !h.resta); if (!H.length) return []; const mide = L => { const q = [...new Set(L)].map(h => ({ ...h, resta: false })); return q.length > 1 ? A.campo(q, q.map((_, i) => i)) : q[0].d; };
+      const ancho = Math.max(2, num(p.ancho, 20)), o = { cierra: p.cerrado === true, grosor: Math.max(1, num(p.grosor, 5)), alza: num(p.alza, 0), tensa: p.tensa !== false, curvo: p.curvo !== false }, caja = L => [0, 1, 2].map(e => Math.min(...L.map(h => h.caja[e]))).concat([0, 1, 2].map(e => Math.max(...L.map(h => h.caja[e + 3])))), lejos = K => Math.hypot(K[3] - K[0], K[4] - K[1], K[5] - K[2]) * .75 + 4;
+      if (p.rodea !== undefined) {
+        const r = p.rodea && typeof p.rodea === "object" ? p.rodea : { en: num(p.rodea, .5) }, plano = "xyz".includes(r.eje || "?"), aros = [];
+        if (plano) {      // un plano, en los ejes de donde está escrita, que corta las piezas: una vuelta por cada bulto separado
+          const e = "xyz".indexOf(r.eje), eje = [0, 1, 2].map(a => a === e ? 1 : 0), I9 = [1, 0, 0, 0, 1, 0, 0, 0, 1], giraI = F.matriz(Array.isArray(r.inclina) ? r.inclina : [0, 0, 0]) || I9, hechos = []; let S = Array.isArray(p.en) ? p.en : p.en ? [p.en] : [{ A: I9, t: [0, 0, 0] }];
+          for (const [si, a] of [[p.espejo, 0], [p.espejoZ, 2]]) if (si === true) S = S.flatMap(M => [M, { A: M.A.map((v, q) => (q / 3 | 0) === a ? -v : v), t: M.t.map((v, q) => q === a ? 2 * espejoEn[a] - v : v) }]);
+          for (const M of S) {
+            const W0 = F.lleva(M.A, ...eje), W = F.unit(F.lleva(M.A, ...F.lleva(giraI, ...eje))), C = F.lleva(M.A, ...eje.map(v => v * num(r.en, 0))).map((v, a) => v + M.t[a]), X = F.unit(F.cruz(Math.abs(W0[1]) < .9 ? [0, 1, 0] : [1, 0, 0], W0)), Y = F.cruz(W0, X), punto = (a, b) => [0, 1, 2].map(k => C[k] + X[k] * a + Y[k] * b), B = [];
+            for (const h of H) {      // el corte de cada pieza, con su propia rejilla: lo fino también se ve
+              const k = h.caja, q = [INF, INF, -INF, -INF]; for (let i = 0; i < 8; i++) { const v = [k[i & 1 ? 3 : 0] - C[0], k[i & 2 ? 4 : 1] - C[1], k[i & 4 ? 5 : 2] - C[2]], a = v[0] * X[0] + v[1] * X[1] + v[2] * X[2], b = v[0] * Y[0] + v[1] * Y[1] + v[2] * Y[2]; q[0] = Math.min(q[0], a); q[1] = Math.min(q[1], b); q[2] = Math.max(q[2], a); q[3] = Math.max(q[3], b); }
+              const o = { P: [], h: [h], a: (q[2] - q[0]) * (q[3] - q[1]) / 576, z: [INF, INF, -INF, -INF] }; for (let a = 0; a <= 24; a++) for (let b = 0; b <= 24; b++) { const x = q[0] + (q[2] - q[0]) * a / 24, y = q[1] + (q[3] - q[1]) * b / 24; if (h.d(...punto(x, y)) < 0) { o.P.push([x, y, o.a]); o.z = [Math.min(o.z[0], x), Math.min(o.z[1], y), Math.max(o.z[2], x), Math.max(o.z[3], y)]; } } if (o.P.length) B.push(o);
+            }
+            for (let hay = true; hay;) { hay = false; for (let i = 0; i < B.length && !hay; i++) for (let j = i + 1; j < B.length; j++) if (B[i].z[0] - 3 < B[j].z[2] && B[j].z[0] - 3 < B[i].z[2] && B[i].z[1] - 3 < B[j].z[3] && B[j].z[1] - 3 < B[i].z[3]) { const [b] = B.splice(j, 1), a = B[i]; a.P.push(...b.P); a.h.push(...b.h); a.z = [Math.min(a.z[0], b.z[0]), Math.min(a.z[1], b.z[1]), Math.max(a.z[2], b.z[2]), Math.max(a.z[3], b.z[3])]; hay = true; break; } }
+            for (const o of B) {
+              const s = o.P.reduce((s, k) => [s[0] + k[0] * k[2], s[1] + k[1] * k[2], s[2] + k[2]], [0, 0, 0]), c = punto(s[0] / s[2], s[1] / s[2]), R = Math.hypot(o.z[2] - o.z[0], o.z[3] - o.z[1]) * .5 / Math.max(.3, Math.abs(W[0] * W0[0] + W[1] * W0[1] + W[2] * W0[2])) + Math.hypot(s[0] / s[2] - (o.z[0] + o.z[2]) / 2, s[1] / s[2] - (o.z[1] + o.z[3]) / 2) + 6;
+              if (hechos.some(q => Math.hypot(...q.c.map((v, a) => v - c[a])) < 1 && Math.abs(q.W[0] * W[0] + q.W[1] * W[1] + q.W[2] * W[2]) > .999)) continue; hechos.push({ c, W }); aros.push([mide(o.h), c, W, R, true]);
+            }
+          }
+        } else for (const h of H.filter(q => Array.isArray(p.sobre) ? q.de === H[0].de : true).slice(0, 40)) { const [c, W] = h.una.punto(lim(num(r.en, .5), 0, 1)); aros.push([mide(Array.isArray(p.sobre) ? [h, ...H] : [h]), F.lleva(h.A, ...c).map((x, e) => x + h.t[e]), F.lleva(h.A, ...W), lejos(caja([h]))]); }
+        const g = F.matriz(Array.isArray(r.inclina) ? r.inclina : [0, 0, 0]) || [1, 0, 0, 0, 1, 0, 0, 0, 1];
+        return aros.map(([f, c, W, R, ya]) => { const L = F.lazo(f, c, ya ? W : F.lleva(g, ...W), R, ancho, o.tensa); return L && F.cenir(f, L, { ...o, cierra: true, aro: true }); }).filter(Boolean).map(M => ({ marcos: M, cerrado: true }));
+      }
+      const f = mide(H); if (Array.isArray(p.traza) && v) { const L = p.traza.filter(ok).map(k => { const P = cae(f, rayo(v, k[0], k[1]), ...honduras[nv]); return P && [...P, Math.max(1, num(k[2], ancho / 2))]; }).filter(Boolean); return L.length > 1 ? [{ marcos: F.cenir(f, L, o) }] : []; }
+      const L = (Array.isArray(p.puntos) ? p.puntos : []).filter(Array.isArray).map(k => [num(k[0], 0), num(k[1], 0), num(k[2], 0), Math.max(1, num(k[3], ancho / 2))]); if (L.length < 2) return [];
+      return (Array.isArray(p.en) ? p.en : p.en ? [p.en] : [{ A: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }]).slice(0, 60).map(M => ({ marcos: F.cenir(f, L.map(k => [...F.lleva(M.A, k[0], k[1], k[2]).map((x, e) => x + M.t[e]), k[3]]), o) }));
+    };
     /** Sitios repartidos por igual sobre una o varias piezas, sin caer donde otra las tapa. */
     const repartir = (e, H, p) => {
       let s = 2246822519 ^ num(e.semilla, 1) * 7919; const az = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -1223,13 +1257,28 @@ function crearMotor(F, A, E, S, X) {
       if (!T.length) return []; const M = lim(n * 14, 600, 9000), C = [], tapa = base.filter(q => !H.includes(q) && !q.resta && H.some(h => A.pisan(h.caja, q.caja, 4))), huecos = base.filter(q => q.resta && H.some(h => A.pisan(h.caja, q.caja, 2))); let vale = 0;
       for (let i = 0; i < M; i++) {
         const u = az() * S; let a = 0, b = T.length - 1; while (a < b) { const c = a + b >> 1; if (T[c][4] < u) a = c + 1; else b = c; } const [h, i0, i1, i2] = T[a], P = pielDe(h).pos, r = Math.sqrt(az()), k = az(), w = [1 - r, r * (1 - k), r * k], Q = [0, 1, 2].map(j => P[i0 + j] * w[0] + P[i1 + j] * w[1] + P[i2 + j] * w[2]);
-        const N = normal(h.d, Q); if (lado && N[0] * lado[0] + N[1] * lado[1] + N[2] * lado[2] < abre) continue; if (Z && Q.some((v, j) => v < Z[j] || v > Z[j + 3])) continue; const O = Q.map((v, j) => v + N[j] * 2); if (libres.some(q => q.d(...Q) < margen) || tapa.some(q => q.d(...O) < 0) || huecos.some(q => q.d(...O) < 0) || H.some(q => q !== h && q.d(...O) < 0)) continue; vale++; C.push([Q, N]);
+        const N = normal(h.d, Q); if (lado && N[0] * lado[0] + N[1] * lado[1] + N[2] * lado[2] < abre) continue; if (Z && Q.some((v, j) => v < Z[j] || v > Z[j + 3])) continue; const O = Q.map((v, j) => v + N[j] * 2); if (libres.some(q => q.d(...Q) < margen) || tapa.some(q => q.d(...O) < 0) || huecos.some(q => q.d(...O) < 0) || H.some(q => q !== h && q.d(...O) < 0)) continue; vale++; C.push([Q, N, h]);
       }
       // el primero que llega se queda el sitio; si no caben todos, se juntan un poco más
       const area = S * vale / M, sale = []; let R = num(e.separa, 0) > 0 ? num(e.separa, 0) : Math.sqrt(area / n) * .92;
       for (let v = 0; v < 9 && sale.length < n; v++) { const c = Math.max(R, .5), G = new Map(), clave = Q => Q.map(x => Math.floor(x / c)), mete = q => { const k = clave(q[0]).join(); if (!G.has(k)) G.set(k, []); G.get(k).push(q[0]); }; sale.forEach(mete); for (const q of C) { if (sale.length >= n) break; if (q.usada) continue; const [x, y, z] = clave(q[0]); let libre = true; for (let i = -1; i < 2 && libre; i++) for (let j = -1; j < 2 && libre; j++) for (let k = -1; k < 2 && libre; k++) for (const w of G.get([x + i, y + j, z + k].join()) || []) if (Math.hypot(w[0] - q[0][0], w[1] - q[0][1], w[2] - q[0][2]) < R) { libre = false; break; } if (libre) { q.usada = true; sale.push(q); mete(q); } } if (num(e.separa, 0) > 0) break; R *= .82; }
-      const hacia = F.unit(Array.isArray(e.hacia) ? e.hacia.map(v => num(v, 0)) : [0, 1, 0]), vuelta = lim(num(e.giro, 0), 0, 180) * Math.PI / 180;
-      return sale.map(([Q, N0]) => { const N = recto ? F.unit(N0.map((v, j) => v * (1 - recto) - (j === 1 ? recto : 0))) : N0, k = hacia[0] * N[0] + hacia[1] * N[1] + hacia[2] * N[2]; let Y = hacia.map((v, j) => v - N[j] * k); if (Math.hypot(...Y) < .08) { Y = [0, 0, 1].map((v, j) => v - N[j] * N[2]); if (Math.hypot(...Y) < .08) Y = [1, 0, 0]; } Y = F.unit(Y); let X = F.cruz(Y, N); if (vuelta) { const g = (az() * 2 - 1) * vuelta, c = Math.cos(g), s = Math.sin(g), X2 = X.map((v, j) => v * c + Y[j] * s); Y = Y.map((v, j) => v * c - X[j] * s); X = X2; } return { A: [X[0], Y[0], N[0], X[1], Y[1], N[1], X[2], Y[2], N[2]].map(v => Math.round(v * 1e5) / 1e5), t: Q.map(g) }; });
+      const fija = F.unit(Array.isArray(e.hacia) ? e.hacia.map(v => num(v, 0)) : [0, 1, 0]), sigue = /^(final|punta)$/.test(e.hacia) ? 1 : /^(principio|raiz)$/.test(e.hacia) ? -1 : 0, vuelta = lim(num(e.giro, 0), 0, 180) * Math.PI / 180;
+      if (sigue && largoDe(p)) sale.splice(0, sale.length, ...sale.filter(([Q, N, h]) => { const D = F.lleva(h.A, ...rumbo(h, Q)); return Math.abs(D[0] * N[0] + D[1] * N[1] + D[2] * N[2]) < .8; }));      // en los dos extremos no hay hacia dónde peinar
+      return sale.map(([Q, N0, h]) => { const hacia = sigue ? F.lleva(h.A, ...rumbo(h, Q)).map(v => v * sigue * (e.alReves ? -1 : 1)) : fija, N = recto ? F.unit(N0.map((v, j) => v * (1 - recto) - (j === 1 ? recto : 0))) : N0, k = hacia[0] * N[0] + hacia[1] * N[1] + hacia[2] * N[2]; let Y = hacia.map((v, j) => v - N[j] * k); if (Math.hypot(...Y) < .08) { Y = [0, 0, 1].map((v, j) => v - N[j] * N[2]); if (Math.hypot(...Y) < .08) Y = [1, 0, 0]; } Y = F.unit(Y); let X = F.cruz(Y, N); if (vuelta) { const g = (az() * 2 - 1) * vuelta, c = Math.cos(g), s = Math.sin(g), X2 = X.map((v, j) => v * c + Y[j] * s); Y = Y.map((v, j) => v * c - X[j] * s); X = X2; } return { A: [X[0], Y[0], N[0], X[1], Y[1], N[1], X[2], Y[2], N[2]].map(v => Math.round(v * 1e5) / 1e5), t: Q.map(g), N0, h }; });
+    };
+    /** Lo que mide un mechón, o nada si la pieza no lo es. */
+    const largoDe = p => p.mechon || (p.tipo === "mechon" && num(p.largo, 60));
+    /**
+     * Las copias de lo que se amolda a donde nace: los mechones encogen donde la pieza es fina, y lo que no trae color toma el de debajo.
+     * Se juntan por tamaño y por color, para que salgan pocas piezas distintas.
+     */
+    const amoldar = (q, L, va, tonos) => {
+      const l = largoDe(q), G = new Map(), C = []; let s = 77; const az = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+      for (const E of L) {
+        let f = va ? va[0] + (va[1] - va[0]) * az() : 1; if (l) { let r = 0; for (let i = 1; i < 11; i++) r = Math.max(r, -E.h.d(...E.t.map((x, e) => x - E.N0[e] * l * i * .11))); f *= lim(r / (l * .42), .3, 1); } const n = Math.round(Math.log(f) / .2); let c = tonos.length ? F.leerColor(tonos[az() * tonos.length | 0]) : A.colorEn(E.h, ...E.t, E.N0), k = -1;
+        if (c) { if (!tonos.length) { const v = [.93, 1, 1.05][az() * 3 | 0]; c = c.map(x => Math.min(255, x * v)); } let m = C.length > 15 ? 1e9 : 13; C.forEach((o, i) => { const d = Math.hypot(o[0] - c[0], o[1] - c[1], o[2] - c[2]); if (d < m) { m = d; k = i; } }); if (k < 0) k = C.push(c) - 1; } const w = n + "·" + k; if (!G.has(w)) G.set(w, { f: Math.exp(n * .2), k, S: [] }); G.get(w).S.push(E);
+      }
+      return [...G.values()].map(v => ({ ...v, color: v.k < 0 ? null : "#" + C[v.k].map(x => Math.round(x).toString(16).padStart(2, "0")).join("") }));
     };
     sale = sale.map(p => p && p.deEsparce ? null : p);      // las variantes de otra vez se vuelven a hacer
     (plano.partes || []).forEach((p, i) => {
@@ -1237,22 +1286,35 @@ function crearMotor(F, A, E, S, X) {
       if (p.esparce) {
         const e = p.esparce, H = llamadas(e.sobre || p.sobre) || (e.sobre || p.sobre ? [] : base.filter(h => !h.resta)), L = H.length ? repartir(e, H, p) : [], va = Array.isArray(e.varia) ? [num(e.varia[0], .8), num(e.varia[1], 1.2)] : null, lista = Array.isArray(p.tonos) ? p.tonos : p.local ? null : e.tonos, tonos = Array.isArray(lista) ? lista.filter(c => F.leerColor(c)) : [], tallas = va ? p.local ? 3 : 5 : 1, k = Math.min(L.length, Math.ceil(Math.max(tallas, tonos.length) / tallas) * tallas);
         if (L.length) {      // las variantes de tamaño y de tono son piezas aparte, cada una con sus copias
-          delete q.espejo; delete q.espejoZ; const V = Array.from({ length: k }, (_, j) => { const f = va ? va[0] + (va[1] - va[0]) * (j % tallas) / (tallas - 1) : 1, w = f === 1 ? { ...q } : { ...F.escalar({ partes: [{ ...q, esparce: undefined }] }, f).partes[0], esparce: e }, S = L.filter((_, m) => m % k === j); return { ...w, siembra: { j, k, n: L.length, t: S.map(E => E.t), ...(!j && { de: p }) }, ...(tonos.length && { color: tonos[j % tonos.length] }), en: Array.isArray(w.local) ? S.flatMap(E => w.local.map(M => ({ A: F.por(E.A, M.A), t: F.lleva(E.A, ...M.t).map((x, i) => g(x + E.t[i])) }))) : S }; });
+          delete q.espejo; delete q.espejoZ; const enSitios = (w, S) => Array.isArray(w.local) ? S.flatMap(E => w.local.map(M => ({ A: F.por(E.A, M.A), t: F.lleva(E.A, ...M.t).map((x, i) => g(x + E.t[i])) }))) : S.map(E => ({ A: E.A, t: E.t }));
+          if (largoDe(p) || (!p.color && !tonos.length && L.some(E => E.h.color))) {
+            const V = amoldar(p, L, va, tonos).map((v, j, T) => { const w = Math.abs(v.f - 1) < .01 ? { ...q } : { ...F.escalar({ partes: [{ ...q, esparce: undefined }] }, v.f).partes[0], esparce: e, fusion: q.fusion }; return { ...w, siembra: { j, k: T.length, n: L.length, t: v.S.map(E => E.t), ...(!j && { de: p }) }, ...(v.color && { color: v.color }), en: enSitios(w, v.S) }; });
+            sale[i] = V[0]; for (const w of V.slice(1)) sale.push({ ...w, deEsparce: true }); for (const w of V) F.leerPartes({ ...plano, partes: [w] }).forEach(apunta); return;
+          }
+          const V = Array.from({ length: k }, (_, j) => { const f = va ? va[0] + (va[1] - va[0]) * (j % tallas) / (tallas - 1) : 1, w = f === 1 ? { ...q } : { ...F.escalar({ partes: [{ ...q, esparce: undefined }] }, f).partes[0], esparce: e }, S = L.filter((_, m) => m % k === j); return { ...w, siembra: { j, k, n: L.length, t: S.map(E => E.t), ...(!j && { de: p }) }, ...(tonos.length && { color: tonos[j % tonos.length] }), en: enSitios(w, S) }; });
           sale[i] = V[0]; for (const w of V.slice(1)) sale.push({ ...w, deEsparce: true }); for (const w of V) F.leerPartes({ ...plano, partes: [w] }).forEach(apunta); return;
         }
         fallos.push(`«${nombre}» no encuentra «${e.sobre || p.sobre || "dónde"}» para repartirse`); sale[i] = null; return;
       }
+      if (cenida(p)) {
+        const L = cintas(p, v, nv); delete q.en; if (!L.length) { fallos.push(`«${nombre}» no encuentra por dónde ceñirse a «${[].concat(p.sobre || "ninguna pieza").join("», «")}»`); sale[i] = null; return; }
+        sale[i] = { ...q, ...L[0], ...(p.rodea !== undefined && (L.length > 1 || (p.rodea && /^[xyz]$/.test(p.rodea.eje))) && { espejo: false, espejoZ: false }) }; for (const w of L.slice(1)) sale.push({ ...sale[i], ...w, deEsparce: true }); for (const w of [sale[i], ...sale.slice(sale.length - L.length + 1)]) F.leerPartes({ ...plano, partes: [w] }).forEach(apunta); return;
+      }
       if (Array.isArray(p.desde)) {
-        const apoya = D => {
-          const f = campoDe(p, D), L = llamadas(p.sobre) || base, K = [INF, INF, INF, -INF, -INF, -INF]; for (const h of L) for (let e = 0; e < 3; e++) { K[e] = Math.min(K[e], h.caja[e]); K[e + 3] = Math.max(K[e + 3], h.caja[e + 3]); } let P;
+        // ejes: los del grupo donde está escrita, porque cae por ellos; arriba: los que dicen dónde queda su y
+        const apoya = (D0, B = null, U = B) => {
+          const L = llamadas(p.sobre) || base, K = [INF, INF, INF, -INF, -INF, -INF], T = B && [B[0], B[3], B[6], B[1], B[4], B[7], B[2], B[5], B[8]], campo = campoDe(p, D0), f = B ? (x, y, z) => campo(...F.lleva(B, x, y, z)) : campo, D = B ? F.lleva(T, ...D0) : D0; let P;
+          for (const h of L) { if (!B) for (let e = 0; e < 3; e++) { K[e] = Math.min(K[e], h.caja[e]); K[e + 3] = Math.max(K[e + 3], h.caja[e + 3]); } else for (let i = 0; i < 8; i++) { const k = h.una.caja, q = F.lleva(h.A, k[i & 1 ? 3 : 0], k[i & 2 ? 4 : 1], k[i & 4 ? 5 : 2]); F.lleva(T, q[0] + h.t[0], q[1] + h.t[1], q[2] + h.t[2]).forEach((v, e) => { K[e] = Math.min(K[e], v); K[e + 3] = Math.max(K[e + 3], v); }); } }
           const fuera = [0, 1, 2].map(e => Math.max(K[e] - D[e], D[e] - K[e + 3])), alto = D[1] > K[1] && D[1] < K[4], C = [0, 1, 2].map(e => e === 1 && alto ? D[1] : (K[e] + K[e + 3]) / 2), l = Math.hypot(C[0] - D[0], C[1] - D[1], C[2] - D[2]);
-          if (p.hacia === "centro" && l > 1) P = cae(f, w => D.map((x, e) => C[e] + (x - C[e]) * w / l), l + 1, 0);      // en línea recta hacia el eje de la pieza, sin subir ni bajar
+          if (Array.isArray(p.hacia)) { const d = F.unit(p.hacia.map(v => num(v, 0))), R = l + Math.hypot(K[3] - K[0], K[4] - K[1], K[5] - K[2]); P = cae(f, w => D.map((x, e) => x + d[e] * (R - w)), R, 0); }      // lanzada en la dirección que se diga
+          else if (p.hacia === "centro" && l > 1) P = cae(f, w => D.map((x, e) => C[e] + (x - C[e]) * w / l), l + 1, 0);      // en línea recta hacia el eje de la pieza, sin subir ni bajar
           else { const e = "xyz".includes(p.hacia) && p.hacia ? "xyz".indexOf(p.hacia) : fuera.indexOf(Math.max(...fuera)), sg = D[e] > (K[e] + K[e + 3]) / 2 ? 1 : -1; P = cae(f, w => D.map((x, j) => j === e ? sg * w : x), sg * D[e] + 1, sg * (sg > 0 ? K[e] : K[e + 3]) - 2); }
-          if (!P) return null; const N = normal(f, P); return enSitio(N, Math.abs(N[1]) > .95 ? [1, 0, 0] : [N[2], 0, -N[0]], P);
+          if (!P) return null; if (B) P = F.lleva(B, ...P); const N = normal(campo, P); if (!U) return enSitio(N, Math.abs(N[1]) > .95 ? [1, 0, 0] : [N[2], 0, -N[0]], P);
+          const W = F.lleva(U, 0, 1, 0), k = W[0] * N[0] + W[1] * N[1] + W[2] * N[2]; return enSitio(N, Math.abs(k) > .95 ? F.lleva(U, F.determinante(U) < 0 ? -1 : 1, 0, 0) : F.cruz(W, N), P);
         };
-        if (!Array.isArray(p.desde[0])) { const E = apoya([0, 1, 2].map(e => num(p.desde[e], 0))); if (E) { q.en = E; bien = true; } }
+        if (!Array.isArray(p.desde[0])) { const E = apoya([0, 1, 2].map(e => num(p.desde[e], 0)), p.ejes); if (E) { q.en = E; bien = true; } }
         else {      // un conjunto entero, en uno o varios sitios
-          const junta = (E, M) => ({ A: F.por(E.A, M.A), t: F.lleva(E.A, ...M.t).map((x, e) => g(x + E.t[e])) }), S = p.desde.map(D => apoya([0, 1, 2].map(e => num(D[e], 0)))); q.en = S.flatMap((E, j) => E ? (p.local || [{ A: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }]).map(M => junta(E, p.voltea && p.voltea[j] ? junta({ A: [-1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, M) : M)) : []); bien = q.en.length > 0;
+          const junta = (E, M) => ({ A: F.por(E.A, M.A), t: F.lleva(E.A, ...M.t).map((x, e) => g(x + E.t[e])) }), S = p.desde.map((D, j) => apoya([0, 1, 2].map(e => num(D[e], 0)), p.ejes?.[j], p.arriba?.[j])); q.en = S.flatMap((E, j) => E ? (p.local || [{ A: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }]).map(M => junta(E, p.voltea && p.voltea[j] ? junta({ A: [-1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, M) : M)) : []); bien = q.en.length > 0;
           const mv = p.movil && plano.moviles && plano.moviles[p.movil], E = S.find(Boolean); if (mv && mv.apoyado && E) { const a = F.lleva(E.A, mv.eje[0], -mv.eje[1], mv.eje[2]); moviles[p.movil] = { ...mv, apoyado: false, eje: [a[0], -a[1], a[2]], ...(Array.isArray(mv.pivote) && { pivote: F.lleva(E.A, ...mv.pivote).map((x, e) => g(x + E.t[e])) }) }; }
         }
       } else if (!v) { q.en ||= null; if (!q.en) delete q.en; bien = !!q.en; }
@@ -1437,10 +1499,11 @@ function crearMotor(F, A, E, S, X) {
     // personajes y animales: huesos y cuánto tira cada uno de cada punto
     const J = E && huesosDe(plano, lleva), huesos = J && E.huesos(J, partes.some(p => p.quieta && !p.resta));
     if (huesos) {
-      const piezas = partes.filter(p => !p.resta).map(p => { const k = p.caja, c = [INF, INF, INF, -INF, -INF, -INF]; for (let i = 0; i < 8; i++) lleva(k[i & 1 ? 3 : 0], k[i & 2 ? 4 : 1], k[i & 4 ? 5 : 2]).forEach((v, e) => { c[e] = Math.min(c[e], v); c[e + 3] = Math.max(c[e + 3], v); }); return { nombre: `«${p.nombre}»${donde(p)}`, quieta: p.quieta, caja: c, d: T || grueso !== 1 ? (x, y, z) => p.d(...alPlano(x, y, z)) : (x, y, z) => p.d(x + origen[0], -y - origen[1], z + origen[2]) }; });
+      const piezas = partes.filter(p => !p.resta).map(p => { const k = p.caja, c = [INF, INF, INF, -INF, -INF, -INF]; for (let i = 0; i < 8; i++) lleva(k[i & 1 ? 3 : 0], k[i & 2 ? 4 : 1], k[i & 4 ? 5 : 2]).forEach((v, e) => { c[e] = Math.min(c[e], v); c[e + 3] = Math.max(c[e + 3], v); }); return { nombre: `«${p.nombre}»${donde(p)}`, corto: `«${p.nombre}»`, cuelga: p.def?.cuelga, conj: p.def?.conj, material: p.material, pelo: p.material === "pelo", quieta: p.quieta, caja: c, d: T || grueso !== 1 ? (x, y, z) => p.d(...alPlano(x, y, z)) : (x, y, z) => p.d(x + origen[0], -y - origen[1], z + origen[2]) }; });
       for (const m of salen) {
-        const { hj, hw, separa } = E.pesar(m.pos, m.idx, piezas, huesos); Object.assign(m, { hj, hw, huesos }); if (m !== listo) continue; const vivas = E.animaciones(huesos), en = (n, ...u) => { const a = vivas.find(a => a.nombre === n); return a ? u.map(u => E.matrices(huesos, a.f(u))) : []; };
-        listo.separadas = separa([...en("andar", .25, .75), ...en("saludar", .3)]).slice(0, 10).map(s => `${piezas[s.pieza].nombre}${s.con ? ` y ${s.con} más con ella` : ""} se separa ${Math.round(s.falta / escala)} unidades de ${piezas[s.de].nombre}`);
+        const { hj, hw, separa } = E.pesar(m.pos, m.idx, piezas, huesos); Object.assign(m, { hj, hw, huesos }); if (m !== listo) continue; const vivas = E.animaciones(huesos, true), en = (n, ...u) => { const a = vivas.find(a => a.nombre === n); return a ? u.map(u => E.matrices(huesos, a.f(u))) : []; };
+        const malas = separa([...en("andar", .25, .75), ...en("saludar", .3)]), otras = separa([...en("sentado", .5), ...en("celebrar", .5), ...en("atacar", .5), ...en("caer", .9)], 3).filter(x => !malas.some(y => y.pieza === x.pieza));      // en las posturas más forzadas solo cuenta lo que se va lejos
+        listo.separadas = [...malas, ...otras].slice(0, 10).map(s => `${piezas[s.pieza].nombre}${s.con.length ? ` (y con ella ${[...new Set(s.con.map(k => piezas[k].corto))].slice(0, 4).join(", ")}${new Set(s.con.map(k => piezas[k].corto)).size > 4 ? "…" : ""})` : ""} se separa ${Math.round(s.falta / escala)} unidades de ${piezas[s.de].nombre}`);
       }
     }
     const cuentas = vistas.map(v => comparaSilueta(v, partes)), camaras = vistas.map((v, i) => ({ foto: v.foto, giro: Math.atan2(v.cam.R[6], v.cam.R[8]), alza: Math.asin(lim(v.cam.R[7], -1, 1)), error: v.cam.error, parecido: cuentas[i].parecido }));
