@@ -14,11 +14,20 @@ export function piensa(s, a, q, dt, rnd, n = a.nivel) {
     if (a.fur >= 1 && rnd() < .1 + n * .3 && v.some(w => H(w.x - a.x, w.z - a.z) < 13)) m.super = 1;
     if (a.arma && rnd() < .25 + n * .3 && (a.porta || (p && H(p.x - a.x, p.z - a.z) < 14))) m.arma = 1; return m;
   }
+  if (s.modo === 'caza') {   // a por el coche contrario: apuntar, coger carrera y embestir; si otro ya ataca, coger arma o rodear
+    const v = s.autos.filter(o => o.vivo && o.eq !== a.eq); let o = null, bd = 1e9; for (const w of v) { const d = H(w.x - a.x, w.z - a.z) + (w.sano > 0 || w.inm > .4 ? 14 : 0); if (d < bd) { bd = d; o = w; } } const c = s.cajas[0], p = s.bombas.find(b => b.mecha < 1.6 && H(b.x - a.x, b.z - a.z) < 11);
+    if (p) { ve(a.x * 2 - p.x, a.z * 2 - p.z); if (a.turbo > .3) q.tu = .3; return m; } if (!o) { ve(q.ex, q.ez, .5); return m; }
+    const otro = a.eq && s.autos.some(w => w !== a && w.vivo && w.eq === a.eq && H(w.x - o.x, w.z - o.z) < bd - 3); if (c && !a.arma && (otro || bd > 16)) ve(c.x, c.z); else if (otro && n < .8) { const w = s.t * .7 + a.i * 2.4; ve(o.x + Math.sin(w) * 14, o.z + Math.cos(w) * 14, .8); }
+    else { const k = Math.min(.8, bd / 32) * (.4 + .6 * n); ve(o.x + o.vx * k + q.ex * .8, o.z + o.vz * k + q.ez * .8); if (bd < 17 && bd > 5 && a.turbo > .3 && rnd() < .12 + n * .55 && Math.abs(giro(Math.atan2(o.x - a.x, o.z - a.z) - a.a)) < .4) q.tu = .32 + n * .25; }
+    if (a.fur >= 1 && bd < 15 && rnd() < .1 + n * .3) m.super = 1; if (a.arma && bd < 24 && rnd() < .15 + n * .4) m.arma = 1; return m;
+  }
   // bomba más urgente para mí
   let b = null, bv = -1e9; for (const w of s.bombas) { const pel = -w.z * g, d = H(w.x - a.x, w.z - a.z), v = pel * .9 - d * .8 + (w.mecha < 4 ? 8 : 0); if (v > bv) { bv = v; b = w; } }
   if (!b) { const c = s.cajas[0]; if (c && !a.arma) ve(c.x, c.z); else ve(q.ex, -g * 15, .7); return m; }
+  if (s.modo === 'equipo' && a.eq === 0 && a.i && b.z < -2) { const c = s.cajas.find(c => c.z > -6); if (c && !a.arma) ve(c.x, c.z); else { const d = ve(b.x * .45 + q.ex * .5, 9 + q.ez * .5, .8); if (d < 3) { m.x *= .2; m.y *= .2; } } if (a.arma && rnd() < .2) m.arma = 1; return m; }   // el compañero guarda la casa: rematar es cosa tuya
   const comp = s.autos.find(o => o !== a && o.eq === a.eq && o.vivo); if (comp && H(comp.x - b.x, comp.z - b.z) < H(a.x - b.x, a.z - b.z) - 4 && s.bombas.length < 2) { const c = s.cajas[0]; if (c && !a.arma && rnd() < .8) ve(c.x, c.z); else ve(b.x * .5 + q.ex, b.z - g * 13, .9); if (a.arma && rnd() < .2) m.arma = 1; return m; }
   if (s.modo === 'resiste' && b.vz > 6 && b.z < 24) { const t = (25 - b.z) / b.vz, x = lim(b.x + b.vx * t, -9, 9), d = ve(x + q.ex * .5, 26.5 + q.ez * .2); if (d < 2) { m.x *= .3; m.y = .3; } if (H(b.x - a.x, b.z - a.z) < 12) { ve(b.x + b.vx * .15 + q.ex * .3, b.z + b.vz * .15); if (a.turbo > .3 && rnd() < .2 + n * .5) q.tu = .3; } if (a.arma === 'muro' || a.arma === 'titan') m.arma = 1; return m; }
+  if (s.modo === 'jefe' && s.E.jefe === 'magmatron' && a.i === 0) { const j = s.autos.find(o => o.jefe), d = H(j.x - a.x, j.z - a.z); if (!(j.flaco > 0) && j.est !== 'carga' && d < 24 && a.turbo > .35 && n > .3) { ve(j.x + j.vx * .3, j.z + j.vz * .3); if (d < 17 && Math.abs(giro(Math.atan2(j.x - a.x, j.z - a.z) - a.a)) < .4) q.tu = .4; return m; } }
   const D = H(b.x - a.x, b.z - a.z), k = lim(D / 34, 0, .9) * (.5 + .5 * n), px = lim(b.x + b.vx * k, -C.W + 3, C.W - 3), pz = lim(b.z + b.vz * k, -C.L + 2, C.L - 2);
   const ox = s.modo === 'jefe' ? s.autos.find(o => o.jefe)?.x ?? 0 : 0, oz = g * C.L, ax = ox - px, az = oz - pz, al = H(ax, az) || 1, dx = ax / al, dz = az / al;     // dirección bomba → puerta
   const det = (px - a.x) * dx + (pz - a.z) * dz, lat = (px - a.x) * -dz + (pz - a.z) * dx;                                                                              // >0: estoy detrás
