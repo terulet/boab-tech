@@ -2060,6 +2060,698 @@ grupo({c:[Math.max(x1-64, xS+sL+84),yT+22,0], rot:[0,0,6]}, () => {
   }
 });
 pieza({nombre:"seta de ventilación", tipo:"torno", c:[x0+42,0,0], perfil:[[yT+8,17],[yT+26,17],[yT+27,28],[yT+33,31],[yT+42,24],[yT+49,8]], ...acero});
-pieza({nombre:"chimenea", tipo:"torno", c:[xp,0,-(B-64)], curvo:false, perfil:[[yT+8,17],[yT+14,17],[yT+16,12],[yT+50,12],[yT+51,21],[yT+56,21],[yT+66,5]], ...acero});` }
+pieza({nombre:"chimenea", tipo:"torno", c:[xp,0,-(B-64)], curvo:false, perfil:[[yT+8,17],[yT+14,17],[yT+16,12],[yT+50,12],[yT+51,21],[yT+56,21],[yT+66,5]], ...acero});` },
+{ nombre: "Vikinga guerrera", pedido: "una vikinga guerrera de dibujos, con trenzas rubias largas, capa de piel de lobo, falda de cuero con tiras, antebrazos y botas vendados, un hacha de dos filos y un escudo redondo pintado", codigo: String.raw`modelo({nombre:"Vikinga guerrera", alto:172});
+
+// ---------- MEDIDAS ----------
+const yC = medida("Largo de piernas", 440, 385, 495);
+const a = medida("Corpulencia", 100, 90, 116) / 100;
+const kc = medida("Tamaño de la cabeza", 100, 90, 112) / 100;
+const largoTrenza = medida("Largo de las trenzas", 330, 230, 400);
+const Re = medida("Radio del escudo", 150, 122, 182);
+const kh = medida("Filo del hacha", 100, 82, 124) / 100;
+const yB = yC + 42, yM = yC + 300; // cinturón y barbilla
+
+// ---------- AYUDAS ----------
+const rad = g => g * Math.PI / 180;
+const suma = (p, q) => [p[0] + q[0], p[1] + q[1], p[2] + q[2]];
+const entre = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t);
+const uni = v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+const gira = (p, r) => {
+  let [x, y, z] = p;
+  const [A, B, C] = r.map(rad);
+  [x, y] = [x * Math.cos(C) - y * Math.sin(C), x * Math.sin(C) + y * Math.cos(C)];
+  [x, z] = [x * Math.cos(B) + z * Math.sin(B), z * Math.cos(B) - x * Math.sin(B)];
+  [y, z] = [y * Math.cos(A) - z * Math.sin(A), y * Math.sin(A) + z * Math.cos(A)];
+  return [x, y, z];
+};
+const arcos = (rx, rz, n) => {
+  const L = [0];
+  for (let i = 1; i <= 360; i++) L.push(L[i - 1] + Math.hypot(rx * (Math.sin(rad(i)) - Math.sin(rad(i - 1))), rz * (Math.cos(rad(i)) - Math.cos(rad(i - 1)))));
+  return Array.from({length:n}, (_, k) => rad(L.findIndex(v => v >= L[360] * k / n)));
+};
+const h = (x, y, z) => [x * kc, yM + y * kc, z * kc]; // puntos de la cabeza, desde la barbilla
+
+// ---------- MATERIALES ----------
+const sucio = (c, k = .5) => ({tipo:"suciedad", color:c, cantidad:k});
+const gasto = (c, k = .45) => ({tipo:"desgaste", color:c, cantidad:k});
+const piel = {color:"#f9cbab", material:"piel"};
+const cuero = {color:"#7b4a2a", material:"cuero", capas:[sucio("#3a2013"), gasto("#b98655")]};
+const cueroOsc = {color:"#54301f", material:"cuero", capas:[sucio("#26140c"), gasto("#8f5f3c")]};
+const bronce = {color:"#d19c41", material:"metal", capas:[sucio("#5a3c14", .6), gasto("#f8dc94", .5)]};
+const acero = {color:"#aab4bc", material:"metal", capas:[sucio("#434c54", .5), gasto("#e9eff3", .5)]};
+const hierro = {color:"#666f77", material:"metal", capas:[sucio("#2b3035", .6), gasto("#a9b3bb", .5)]};
+const rubio = ["#efba48", "#e7ae3b", "#f4c95f"];
+const pelo = c => ({color:c, material:"pelo"});
+const lino = ["#e8dabd", "#d8c7a3", "#f0e5cc"];
+const rojo = "#bf3529", azul = "#2f86c9", oro = "#e5bd63";
+const tela = {color:"#2c7180", material:"tela"};
+const sombraTela = {tipo:"degradado", color:"#1c4a58", eje:"y", de:yC + 175, a:yC + 10};
+
+// ---------- TÚNICA ----------
+pieza({nombre:"túnica", tipo:"cuerpo", eje:"y", cuadrado:.15, puntas:.2, fusion:16, ...tela, secciones:[
+  [yC - 12, 0, -2, 86 * a, 64 * a], [yC + 30, 0, 0, 90 * a, 66 * a], [yC + 85, 0, 2, 75 * a, 56 * a], [yC + 140, 0, 4, 86 * a, 62 * a],
+  [yC + 192, 0, 5, 97 * a, 66 * a], [yC + 236, 0, -1, 98 * a, 56 * a], [yC + 264, 0, -6, 62 * a, 44 * a], [yC + 280, 0, -6, 42 * a, 36 * a]],
+  capas:[sombraTela,
+    {tipo:"dibujo", color:piel.color, puntos:[[-35 * a, 154], [35 * a, 154], [0, 90]], lado:1, curvo:false},
+    {tipo:"linea", color:oro, puntos:[[-38 * a, 154], [0, 87], [38 * a, 154]], grueso:8, lado:1, curvo:false},
+    {tipo:"linea", color:oro, puntos:Array.from({length:21}, (_, i) => [(i - 10) * 9.5 * a, -36 + (i % 2 ? 6 : -6)]), grueso:4, curvo:false},
+    {tipo:"linea", color:oro, puntos:[[-98 * a, -23], [98 * a, -23]], grueso:3.6, curvo:false},
+    {tipo:"linea", color:oro, puntos:[[-98 * a, -49], [98 * a, -49]], grueso:3.6, curvo:false}]});
+pieza({nombre:"busto", tipo:"elipsoide", c:[37 * a, yC + 182, 42 * a], r:[38 * a, 33, 31 * a], fusion:24, con:["túnica"], espejo:true, ...tela, capas:[sombraTela]});
+
+// ---------- BRAZOS, MANOS Y VENDAS ----------
+const brazos = [
+  {s:-1, n:"del hacha", H:[-(150 * a + 96), yC + 32, 92], rot:[4, -12, 17], E:[-(106 * a + 82), yC + 122, -10]},
+  {s:1, n:"del escudo", H:[150 * a + 92, yC + 6, 72], rot:[0, 28, 0], E:[106 * a + 84, yC + 116, -16]}
+];
+for (const b of brazos) {
+  const {s, n, H, rot, E} = b;
+  const S = b.S = [s * 106 * a, yC + 228, -4];
+  const W = b.W = suma(H, gira([s * 13, 7, -32], rot));
+  const P = suma(H, gira([s * 15, 1, -12], rot));
+  b.D = suma(H, gira([s * 6, 0, 16], rot));
+  grupo({c:H, rot}, () => {
+    pieza({nombre:"palma " + n, tipo:"elipsoide", c:[s * 16, 0, -8], r:[15, 33, 25], fusion:8, ...piel});
+    [22, 7.5, -7, -20.5].forEach((y, j) => {
+      const g = 1 - j * .045;
+      pieza({nombre:("dedo " + (j + 1) + " " + n), tipo:"tubo", fusion:5, con:["palma " + n], ...piel, puntos:[
+        [s * 21, y, 2, 9.4 * g], [s * 15, y, 17, 9.3 * g], [0, y - 1, 21, 8.8 * g], [-s * 15, y - 1, 13, 8.2 * g], [-s * 17, y - 1, -2, 7 * g]]});
+    });
+    pieza({nombre:"pulgar " + n, tipo:"tubo", fusion:6, con:["palma " + n], ...piel, puntos:[
+      [s * 12, 24, -18, 10.5], [-s * 6, 33, -14, 10], [-s * 19, 31, 2, 9], [-s * 14, 27, 18, 7.5]]});
+    pieza({nombre:"uña del pulgar " + n, tipo:"elipsoide", c:[-s * 12, 29, 24], r:[5, 4.5, 2.5], rot:[-20, -s * 20, 0], color:"#fbdcc8", material:"hueso"});
+  });
+  pieza({nombre:"brazo " + n, tipo:"tubo", ...piel, con:["palma " + n], puntos:[
+    [...S, 36 * a], [...entre(S, E, .5), 32 * a], [...E, 26], [...suma(entre(E, W, .38), [s * 3, 0, 0]), 28], [...W, 19], [...P, 17]]});
+  pieza({nombre:"manga " + n, tipo:"tubo", fusion:16, con:["túnica"], ...tela, capas:[sombraTela], puntos:[
+    [s * 84 * a, yC + 232, -4, 40 * a], [...S, 43 * a], [...entre(S, E, .24), 43.5 * a], [...entre(S, E, .4), 44.5 * a]]});
+  // puño grueso: tapa el borde donde la manga deja salir el brazo
+  const dB = uni([E[0] - S[0], E[1] - S[1], E[2] - S[2]]);
+  pieza({nombre:"puño de la manga " + n, tipo:"toro", c:suma(entre(S, E, .4), dB.map(v => v * 27 * a)), R:35 * a, r:8.5, rot:[Math.atan2(-dB[1], dB[2]) * 180 / Math.PI, Math.asin(dB[0]) * 180 / Math.PI, 0], color:"#225b6b", material:"tela"});
+  pieza({nombre:"ribete de la manga " + n, tipo:"cinta", sobre:"manga " + n, rodea:.93, ancho:13, grosor:5, color:oro, material:"tela", capas:[{tipo:"costura", color:"#8f6420", margen:3, puntada:7, hueco:5}]});
+  for (let i = 0; i < 6; i++)
+    pieza({nombre:("venda " + (i + 1) + " " + n), tipo:"cinta", sobre:"brazo " + n, rodea:.54 + i * .068, ancho:20, grosor:5, inclina:[0, 0, i % 2 ? 9 : -9], color:lino[i % 3], material:"tela", capas:[sucio("#8c7448", .4)]});
+  const q = enPiel("brazo " + n, suma(entre(E, W, .22), [s * 70, 0, 20]));
+  pieza({nombre:"cinta del vendaje " + n, tipo:"tubo", rz:7, puntos:[[q[0] - s * 2, q[1], q[2], 3], [q[0] + s * 9, q[1] - 16, q[2] + 2, 3], [q[0] + s * 7, q[1] - 38, q[2] + 5, 2.5]], color:lino[1], material:"tela"});
+}
+
+// ---------- PIERNAS Y BOTAS ----------
+for (const s of [1, -1]) {
+  const n = s > 0 ? "izquierda" : "derecha", X = v => s * v * 1.1 * a;
+  pieza({nombre:"pierna " + n, tipo:"tubo", ...piel, fusion:12, con:["palma del hacha"], puntos:[[X(46), yC + 10, 0, 50 * a], [X(53), yC * .76, 3, 46 * a], [X(58), yC * .64, 5, 39], [X(60), yC * .555, 6, 32], [X(62), yC * .42, -5, 37], [X(66), yC * .17, -6, 25]]});
+  pieza({nombre:"rodilla " + n, tipo:"elipsoide", c:[X(60), yC * .565, 26], r:[23, 28, 14], fusion:22, con:["pierna " + n], ...piel});
+  pieza({nombre:"bota " + n, tipo:"cuerpo", eje:"y", puntas:.15, fusion:14, con:["palma del hacha"], ...cuero, secciones:[
+    [16, X(66), -4, 37, 42], [60, X(66), -8, 36, 39], [yC * .25, X(65), -7, 38, 40], [yC * .36, X(63), -4, 43, 44], [yC * .445, X(62), -2, 47, 48]]});
+  pieza({nombre:"empeine " + n, tipo:"cuerpo", eje:"z", puntas:.9, fusion:14, con:["bota " + n], ...cuero, secciones:[
+    [-50, X(62), 30, 27, 24], [-20, X(65), 38, 36, 34], [22, X(69), 37, 38, 33], [64, X(75), 29, 41, 27], [98, X(80), 25, 35, 21], [120, X(83), 22, 19, 13]]});
+  pieza({nombre:"puntera " + n, tipo:"cuerpo", eje:"z", puntas:.85, ...cueroOsc, secciones:[[72, X(76), 28, 42.5, 28.5], [98, X(80), 25, 37.5, 23], [124, X(83.5), 22, 20, 14]]});
+  pieza({nombre:"suela " + n, tipo:"cuerpo", eje:"z", cuadrado:.7, puntas:.6, color:"#3a281d", material:"cuero", capas:[{tipo:"rayas", color:"#1d130d", eje:"z", tam:17, ancho:.35}], secciones:[
+    [-56, X(61), 9, 31, 9], [-12, X(66), 9, 39, 9], [60, X(74.5), 9, 46, 9], [104, X(81), 9, 40, 9], [131, X(84.5), 9, 19, 9]]});
+  pieza({nombre:"correa del empeine " + n, tipo:"cinta", sobre:"empeine " + n, rodea:.52, ancho:17, grosor:6, ...cueroOsc});
+  for (let i = 0; i < 5; i++)
+    pieza({nombre:("venda de bota " + n + " " + (i + 1)), tipo:"cinta", sobre:"bota " + n, rodea:.32 + i * .125, ancho:25, grosor:5, inclina:[0, 0, i % 2 ? 8 : -8], color:lino[(i + 1) % 3], material:"tela", capas:[sucio("#8c7448", .45)]});
+  const helice = sg => Array.from({length:17}, (_, k) => {
+    const t = k / 16, y = yC * .355 - t * (yC * .355 - 62), g = rad(90 + sg * t * 720), d = [Math.cos(g), 0, Math.sin(g)];
+    const p = enPiel("bota " + n, [X(64) + d[0] * 200, y, -5 + d[2] * 200], [-d[0], 0, -d[2]]);
+    return [p[0] + d[0] * 6, p[1], p[2] + d[2] * 6, 3.6];
+  });
+  pieza({nombre:"cordón " + n + " 1", tipo:"tubo", puntos:helice(1), ...cueroOsc});
+  pieza({nombre:"cordón " + n + " 2", tipo:"tubo", puntos:helice(-1), ...cueroOsc});
+  const [lx, ly, lz] = helice(1)[0];
+  pieza({nombre:"nudo " + n, tipo:"elipsoide", c:[lx, ly, lz + 2], r:[7, 6, 5], ...cueroOsc});
+  for (const l of [-1, 1])
+    pieza({nombre:("lazada " + n + " " + (l > 0 ? 1 : 2)), tipo:"tubo", cerrado:true, puntos:[[lx, ly, lz + 2, 3], [lx + l * 13, ly + 8, lz + 1, 3], [lx + l * 20, ly - 1, lz - 3, 3], [lx + l * 11, ly - 6, lz + 1, 3]], ...cueroOsc});
+  pieza({nombre:"ribete de piel " + n, tipo:"toro", c:[X(62), yC * .445, -2], R:45, r:13, rot:[90, 0, 0], fusion:8, con:["palma del hacha"], ...pelo("#cdc3b5"), capas:[{tipo:"manchas", color:"#a89f94", tam:26, cantidad:.4}]});
+  pieza({nombre:"pelo de bota " + n, tipo:"mechon", largo:36, ancho:14, grueso:10, levanta:6, riza:5, material:"pelo", esparce:{sobre:"ribete de piel " + n, n:56, hacia:[0, -1, 0], giro:13, varia:[.7, 1.2]}});
+}
+
+// ---------- FALDA DE CUERO CON TIRAS ----------
+pieza({nombre:"falda", tipo:"cuerpo", eje:"y", puntas:.05, ...cueroOsc, secciones:[
+  [yC - 106, 0, 0, 123 * a, 101 * a], [yC - 70, 0, 0, 118 * a, 96 * a], [yC - 10, 0, 0, 106 * a, 84 * a], [yC + 46, 0, 0, 91 * a, 69 * a]]});
+pieza({nombre:"hueco de la falda", tipo:"cuerpo", eje:"y", puntas:.3, resta:true, con:["falda"], color:"#2a1810", secciones:[
+  [yC - 130, 0, 0, 117 * a, 95 * a], [yC - 70, 0, 0, 109 * a, 87 * a], [yC - 24, 0, 0, 84 * a, 64 * a]]});
+arcos(112 * a, 90 * a, 16).forEach((t, i) => {
+  const L = 80 + azar(-5, 8), cy = (62 - L) / 2;
+  grupo({desde:[Math.sin(t) * 672 * a, yC - 38, Math.cos(t) * 540 * a], sobre:"falda", hacia:"centro"}, () => {
+    pieza({nombre:("tira " + (i + 1)), tipo:"silueta", z:3.5, grosor:9, abombado:.25, puntos:[[-17 * a, 62], [17 * a, 62], [20.5 * a, 20 - L], [0, -L], [-20.5 * a, 20 - L]],
+      color:["#8a5531", "#74441f", "#9b6339"][i % 3], material:"cuero", capas:[
+        {tipo:"linea", color:"#dcbd8c", puntos:[[-12 * a, 58 - cy], [-14.5 * a, 24 - L - cy], [0, 9 - L - cy], [14.5 * a, 24 - L - cy], [12 * a, 58 - cy]], grueso:3, puntada:8, hueco:6, curvo:false, lado:1},
+        sucio("#3a2013"), gasto("#c4935f", .5)]});
+    pieza({nombre:("remache de tira " + (i + 1)), tipo:"elipsoide", c:[0, 34, 8], r:[5.5, 5.5, 4], ...bronce});
+    pieza({nombre:("rombo de tira " + (i + 1)), tipo:"caja", c:[0, 36 - L, 8], r:[7.5, 7.5, 3], rot:[0, 0, 45], redondeo:2, ...bronce});
+  });
+});
+
+// ---------- CINTURÓN, HEBILLA, BANDOLERA ----------
+pieza({nombre:"cinturón", tipo:"cinta", sobre:["túnica", "falda"], rodea:{eje:"y", en:yB}, ancho:50, grosor:12, color:"#40251a", material:"cuero", capas:[{tipo:"costura", color:"#e8c68e", margen:6, puntada:10, hueco:7}, sucio("#1c0f09"), gasto("#8a5c3a")]});
+arcos(100 * a, 78 * a, 14).forEach((t, i) => {
+  if (Math.cos(t) > .72) return;
+  pieza({nombre:("remache del cinturón " + i), tipo:"elipsoide", r:[7, 7, 4.5], desde:[Math.sin(t) * 600 * a, yB, Math.cos(t) * 468 * a], sobre:"cinturón", hacia:"centro", ...bronce});
+});
+grupo({desde:[0, yB, 500], sobre:"cinturón"}, () => {
+  pieza({nombre:"hebilla", tipo:"aro", c:[0, 0, 4], R:38, r:0, grosor:11, color:"#4b2f1b", material:"metal", rug:.6, capas:[gasto("#80572a", .4)]});
+  pieza({nombre:"marco de la hebilla", tipo:"toro", c:[0, 0, 9], R:37, r:6.5, ...bronce});
+  pieza({nombre:"cordoncillo de la hebilla", tipo:"toro", c:[0, 0, 9], R:28.5, r:2.2, ...bronce});
+  pieza({nombre:"huella, almohadilla", tipo:"elipsoide", c:[0, -8, 10], r:[12.5, 9.5, 7], color:"#ffd978", material:"metal", rug:.3});
+  [[-16, 3], [-6.2, 13], [6.2, 13], [16, 3]].forEach(([x, y], i) => pieza({nombre:("huella, dedo " + (i + 1)), tipo:"elipsoide", c:[x, y, 10], r:[5, 6.6, 6], rot:[0, 0, -x * 1.2], color:"#ffd978", material:"metal", rug:.3}));
+  pieza({nombre:"placa lateral de la hebilla", tipo:"caja", c:[50, 0, 0], r:[10, 20, 5], redondeo:3, rot:[0, 22, 0], espejo:true, ...bronce});
+});
+// punta del cinturón, que cuelga por delante de las tiras
+// las tiras cuelgan a plomo desde media falda: la punta va apoyada en su cara de delante
+const zT = enPiel("falda", [16 * a, yC - 38, 500], [0, 0, -1])[2] + 11.5;
+pieza({nombre:"punta del cinturón", tipo:"tubo", rx:11, puntos:[[13 * a, yC - 5, zT, 3.5], [15 * a, yC - 38, zT + 1, 3.5], [18 * a, yC - 74, zT + 1.5, 3.5]], color:"#40251a", material:"cuero", capas:[gasto("#8a5c3a")]});
+pieza({nombre:"trabilla del cinturón", tipo:"caja", c:[13 * a, yC - 4, zT - 3], r:[14, 5.5, 8.5], redondeo:4, ...bronce});
+pieza({nombre:"remate del cinturón", tipo:"caja", c:[18.5 * a, yC - 80, zT + 1.5], r:[13, 10, 5.5], rot:[0, 0, 5], redondeo:4, ...bronce});
+pieza({nombre:"bandolera", tipo:"cinta", sobre:["túnica", "busto"], cerrado:true, ancho:38, grosor:9, color:"#4c2b1b", material:"cuero", puntos:[
+  [-72 * a, yC + 256, 45 * a], [-52 * a, yC + 206, 115 * a], [-4 * a, yC + 150, 118 * a], [54 * a, yC + 96, 96 * a],
+  [104 * a, yC + 62, 5], [56 * a, yC + 105, -90 * a], [-10 * a, yC + 180, -100 * a], [-62 * a, yC + 245, -72 * a]],
+  capas:[{tipo:"costura", color:"#efcf98", margen:5, puntada:10, hueco:6}, sucio("#22120a"), gasto("#96653f")]});
+[[-43, 195], [7, 140], [60, 91]].forEach(([x, y], i) => pieza({nombre:("tachuela de la bandolera " + (i + 1)), tipo:"elipsoide", r:[6, 6, 4.5], desde:[x * a, yC + y, 500], sobre:"bandolera", ...bronce}));
+grupo({desde:[-19 * a, yC + 167, 500], sobre:"bandolera"}, () => grupo({rot:[0, 0, -48]}, () => {
+  pieza({nombre:"hebilla de la bandolera", tipo:"tubo", cerrado:true, curvo:false, puntos:[[-14, -24, 3, 4.2], [14, -24, 3, 4.2], [14, 24, 3, 4.2], [-14, 24, 3, 4.2]], ...bronce});
+  pieza({nombre:"aguja de la bandolera", tipo:"capsula", a:[-14, 0, 5], b:[15, 0, 6], ra:3.2, rb:2.6, ...bronce});
+}));
+grupo({desde:[33 * a, yC + 117, 500], sobre:"bandolera"}, () => {
+  pieza({nombre:"saquito", tipo:"caja", c:[0, -3, 7], r:[18, 18, 11], redondeo:8, ...cuero});
+  pieza({nombre:"tapa del saquito", tipo:"caja", c:[0, 7, 10], r:[20, 11, 11], redondeo:7, ...cueroOsc});
+  pieza({nombre:"botón del saquito", tipo:"elipsoide", c:[0, 0, 21], r:[5, 5, 3.5], ...bronce});
+});
+
+// ---------- CUERNO DE BEBER Y BOLSA ----------
+grupo({c:[-(106 * a + 14), yC - 2, 48 * a], rot:[0, -35, 0]}, () => {
+  pieza({nombre:"cuerno de beber", tipo:"tubo", puntos:[[0, 24, 0, 17], [-2, 0, 3, 15], [2, -32, 9, 11], [12, -58, 20, 6.5], [26, -74, 34, 2.5]], color:"#efe1c2", material:"hueso", capas:[{tipo:"degradado", color:"#5a3f2c", eje:"largo", de:.5, a:.95}]});
+  pieza({nombre:"boca del cuerno", tipo:"cilindro", c:[0, 36, 0], r:[19.5, 8, 19.5], redondeo:4, ...bronce});
+  pieza({nombre:"hidromiel", tipo:"cilindro", c:[0, 44, 0], r:[14, 2, 14], redondeo:1, color:"#c9821f", material:"ceramica", rug:.15});
+  pieza({nombre:"anilla del cuerno", tipo:"cilindro", c:[1, -28, 8], r:[13.5, 4, 13.5], rot:[-14, 0, 6], redondeo:3, ...bronce});
+  pieza({nombre:"correa del cuerno", tipo:"tubo", puntos:[[-14, 34, -8, 3.5], [-8, 52, -20, 3.5], [8, 52, -20, 3.5], [14, 34, -8, 3.5]], ...cueroOsc});
+});
+grupo({c:[102 * a, yC + 12, -48 * a], rot:[0, 115, 0]}, () => {
+  pieza({nombre:"bolsa", tipo:"caja", c:[0, 0, 6], r:[26, 27, 15], redondeo:12, ...cuero});
+  pieza({nombre:"solapa de la bolsa", tipo:"caja", c:[0, 13, 10], r:[28, 17, 14], redondeo:9, ...cueroOsc});
+  pieza({nombre:"botón de la bolsa", tipo:"elipsoide", c:[0, 0, 24], r:[6, 6, 4], ...bronce});
+});
+
+// ---------- CABEZA ----------
+// pintura de guerra: va pintada de verdad en la cara y en la mejilla (mismos trazos, cada uno desde el centro de su pieza)
+const raya = (x0, y0, x1, y1, g) => ({tipo:"linea", color:azul, puntos:[[x0 * kc, y0 * kc], [x1 * kc, y1 * kc]], grueso:g * kc, lado:1, curvo:false});
+const pintada = (s, cx, cy) => [raya(s * 50 - cx, 74 - cy, s * 91 - cx, 66 - cy, 10), raya(s * 55 - cx, 58 - cy, s * 86 - cx, 50 - cy, 8)];
+pieza({nombre:"cabeza", tipo:"cuerpo", eje:"y", detalle:2, fusion:12, con:["palma del hacha"], ...piel, capas:[...pintada(1, 0, 111), ...pintada(-1, 0, 111)], secciones:[
+  [0, 26, 24, 22], [14, 21, 51, 47], [36, 13, 78, 72], [62, 6, 95, 89], [98, 0, 103, 99], [146, -3, 105, 104], [190, -8, 86, 90], [222, -12, 36, 40]].map(([y, z, w, d]) => [yM + y * kc, 0, z * kc, w * kc, d * kc])});
+pieza({nombre:"barbilla", tipo:"elipsoide", c:h(0, 16, 51), r:[25 * kc, 15 * kc, 19 * kc], fusion:18, con:["cabeza"], ...piel});
+pieza({nombre:"mejilla", tipo:"elipsoide", c:h(56, 66, 55), r:[31 * kc, 25 * kc, 27 * kc], fusion:18, con:["cabeza"], espejo:true, material:"piel", color:"#f8c0a3", capas:pintada(1, 56, 66)});
+const enCara = (x, y, sale = 0) => { const p = enPiel("cabeza", [x * kc, yM + y * kc, 400], [0, 0, -1]); return [p[0], p[1], p[2] + sale * kc]; };
+const zb = enCara(2, 46)[2], esc = ps => ps.map(([x, y]) => [x * kc, y * kc]);
+const boca = [[-31, 9], [-15, 4], [1, 2.5], [17, 5], [35, 14], [27, -5], [11, -15], [-6, -15], [-21, -5]];
+pieza({nombre:"boca", tipo:"silueta", c:[2 * kc, yM + 46 * kc, zb], puntos:esc(boca), grosor:42 * kc, resta:true, con:["cabeza"], color:"#6b1d23"});
+pieza({nombre:"dientes", tipo:"silueta", c:[2 * kc, yM + 46 * kc, zb - 12 * kc], puntos:esc([[-28, 8.5], [-14, 4.5], [1, 3], [16, 5.5], [32, 13], [27, 4], [14, -3.5], [1, -6], [-12, -4.5], [-22, 1]]), grosor:9 * kc, abombado:.3, color:"#fdf8ec", material:"hueso", rug:.3});
+pieza({nombre:"lengua", tipo:"elipsoide", c:[5 * kc, yM + 35 * kc, zb - 13 * kc], r:[14 * kc, 6 * kc, 10 * kc], color:"#dc6a70", material:"piel", fusion:0});
+pieza({nombre:"labios", tipo:"tubo", cerrado:true, detalle:2, fusion:0, color:"#d67b6c", material:"piel", puntos:boca.map(([x, y], i) => [...enCara(x + 2, y + 46, .4), [2.2, 2.8, 3.2, 2.8, 2.2, 3.4, 4.4, 4.4, 3.4][i] * kc])});
+pieza({nombre:"nariz", tipo:"elipsoide", c:h(0, 81, 105), r:[13 * kc, 11 * kc, 16 * kc], fusion:10, con:["cabeza"], material:"piel", color:"#f7b797"});
+pieza({nombre:"puente de la nariz", tipo:"tubo", puntos:[[...h(0, 112, 98), 6 * kc], [...h(0, 98, 103), 7 * kc], [...h(0, 85, 110), 8 * kc]], fusion:10, con:["cabeza", "nariz"], ...piel});
+pieza({nombre:"aleta de la nariz", tipo:"elipsoide", c:h(10.5, 76, 100), r:[7.5 * kc, 6.5 * kc, 9 * kc], fusion:7, con:["cabeza", "nariz"], espejo:true, material:"piel", color:"#f7b797"});
+pieza({nombre:"oreja", tipo:"elipsoide", c:h(109, 110, -4), r:[11 * kc, 25 * kc, 16 * kc], rot:[-10, 0, 0], fusion:8, con:["cabeza"], cuelga:false, espejo:true, ...piel});
+pieza({nombre:"hueco de la oreja", tipo:"elipsoide", c:h(117, 111, -1), r:[5 * kc, 15 * kc, 9 * kc], rot:[-10, 0, 0], fusion:0, cuelga:false, espejo:true, color:"#e09376", material:"piel"});
+pieza({nombre:"pendiente", tipo:"toro", c:h(118, 78, 0), R:10 * kc, r:2.8, rot:[0, 60, 0], espejo:true, ...bronce});
+[[21, 88], [30, 81], [38, 89], [47, 80], [13, 95]].forEach(([x, y], i) => { for (const s of [1, -1])
+  pieza({nombre:("peca " + (i * 2 + (s > 0 ? 1 : 2))), tipo:"elipsoide", r:[2.7 * kc, 2.7 * kc, 1.6], desde:[s * (x + azar(-2, 2)) * kc, yM + (y + azar(-2, 2)) * kc, 500], sobre:"cabeza", fusion:0, color:"#cb8259", material:"piel"}); });
+
+for (const s of [1, -1]) {
+  // ojos más metidos en la cara, mirada despierta y una ceja levantada
+  const l = s > 0 ? "izquierdo" : "derecho", o = enCara(s * 42, 118), yP = s > 0 ? 17.5 : 14, k = Math.sqrt(1 - yP * yP / 992);
+  grupo({c:[o[0], o[1], o[2] - 5 * kc], rot:[0, s * 17, 0], escala:kc}, () => {
+    pieza({nombre:"globo del ojo " + l, tipo:"elipsoide", c:[0, 0, 0], r:[25, 30, 13], color:"#fffdf7", material:"ceramica", rug:.2});
+    pieza({nombre:"borde del iris " + l, tipo:"elipsoide", c:[-s * 4, -1, 10.2], r:[16.5, 19, 4], color:"#17507f", material:"ceramica", rug:.2});
+    pieza({nombre:"iris " + l, tipo:"elipsoide", c:[-s * 4, -1.5, 11], r:[13.8, 16.2, 4.2], color:"#46a6e2", material:"ceramica", rug:.15});
+    pieza({nombre:"pupila " + l, tipo:"elipsoide", c:[-s * 4, -1, 13], r:[7.8, 9.8, 3.4], color:"#141218", material:"ceramica", rug:.1});
+    pieza({nombre:"brillo del ojo " + l, tipo:"elipsoide", c:[-s * 4 - 5, 6, 15], r:[5, 6, 2.6], color:"#ffffff", luz:true});
+    pieza({nombre:"brillo pequeño " + l, tipo:"elipsoide", c:[-s * 4 + 5, -8, 14.4], r:[2.6, 3, 1.9], color:"#ffffff", luz:true});
+    pieza({nombre:"párpado " + l, tipo:"elipsoide", c:[0, 0, 0], r:[26.5, 31.5, 16], fusion:0, detalle:2, color:"#f4b799", material:"piel"});
+    pieza({nombre:"corte del párpado " + l, tipo:"caja", c:[0, yP - 40, 0], r:[45, 40, 40], rot:[0, 0, s * 3], resta:true, con:["párpado " + l], color:"#e09c7e"});
+    pieza({nombre:"pestañas " + l, tipo:"tubo", color:"#4a2a18", material:"pelo", fusion:0, puntos:[...[-.97, -.6, 0, .6, .94].map(u => [s * u * 26.5 * k, yP + u * 26.5 * k * .052, 16 * k * Math.sqrt(1 - u * u) + .8, 2.2 + (u + 1) * .8]), [s * 33, yP + 9, 0, 1.3]]});
+    pieza({nombre:"pestaña de abajo " + l, tipo:"tubo", color:"#4a2a18", material:"pelo", fusion:0, puntos:[[s * 22, yP - 1, 7, 2], [s * 29, yP + 1, 2, 1.8], [s * 34, yP + 2, -2, 1]]});
+    pieza({nombre:"párpado inferior " + l, tipo:"tubo", fusion:0, color:"#f4bb9d", material:"piel", puntos:[205, 238, 270, 302, 335].map(g => [25 * Math.cos(rad(g)), 30 * Math.sin(rad(g)), 1.2, 1.8])});
+  });
+  const c = s > 0 ? [[13, 158], [34, 171], [57, 171], [76, 157]] : [[12, 152], [34, 159], [57, 158], [75, 148]];
+  pieza({nombre:"ceja " + l, tipo:"tubo", fusion:0, ...pelo("#c08431"), puntos:c.map(([x, y], i) => [...enCara(s * x, y, 1), [4.2, 6.6, 5.6, 2.2][i] * kc])});
+}
+pieza({nombre:"cuello", tipo:"tubo", puntos:[[0, yC + 256, -10, 33], [0, yC + 286, -6, 31], [...h(0, 14, -2), 32]], fusion:10, con:["cabeza"], ...piel});
+
+// ---------- PELO ----------
+// baja por detrás hasta la nuca: que no quede calva por la espalda
+pieza({nombre:"pelo base", tipo:"cuerpo", eje:"y", fusion:8, con:["palma del hacha"], ...pelo("#e2a93f"), secciones:[
+  [4, -40, 56, 36], [26, -40, 80, 54], [54, -34, 95, 72], [84, -26, 106, 87], [120, -20, 113, 99], [160, -18, 115, 104], [192, -14, 106, 99], [222, -15, 82, 80], [242, -17, 50, 50], [254, -18, 18, 18]].map(([y, z, w, d]) => [yM + y * kc, 0, z * kc, w * kc, d * kc])});
+// superficie del pelo sacada de sus propias secciones: arriba del todo los mechones y la corona quedaban hundidos
+const SP = [[4, -40, 56, 36], [26, -40, 80, 54], [54, -34, 95, 72], [84, -26, 106, 87], [120, -20, 113, 99], [160, -18, 115, 104], [192, -14, 106, 99], [222, -15, 82, 80], [242, -17, 50, 50], [254, -18, 18, 18]];
+const enPelo = (d, hunde = 3) => {
+  const u = uni(d);
+  let t = 170;
+  for (; t > 45; t -= .5) {
+    const y = 140 + u[1] * t, j = SP.findIndex(q => q[0] > y);
+    if (j < 1) continue;
+    const q = entre(SP[j - 1], SP[j], (y - SP[j - 1][0]) / (SP[j][0] - SP[j - 1][0]));
+    if (Math.hypot(u[0] * t / q[2], (u[2] * t - 16 - q[1]) / q[3]) <= 1) break;
+  }
+  t -= hunde;
+  return h(u[0] * t, 140 + u[1] * t, u[2] * t - 16);
+};
+let nm = 0;
+// 13 mechones por lado, de la raya del pelo a la raíz de cada trenza, con puntos de sobra para que ninguno se hunda
+for (const s of [1, -1]) for (let i = 0; i < 13; i++) {
+  const f = rad(34 + i * 16.5), ini = [s * .07, Math.sin(f), Math.cos(f)], fin = [s * .85, -.52, -.1];
+  const via = (i < 3 ? [ini, [s * .93, .24 + i * .1, .22 - i * .14], [s * (.93 - i * .03), .05, -.28 - i * .08], fin] : [ini, fin]).map(uni);
+  const enVia = t => { const j = Math.min(via.length - 2, Math.floor(t * (via.length - 1))); return entre(via[j], via[j + 1], t * (via.length - 1) - j); };
+  pieza({nombre:("mechón peinado " + (++nm)), tipo:"tubo", fusion:4, con:["pelo base"], ...pelo(rubio[(i + (s > 0 ? 0 : 1)) % 3]),
+    puntos:[0, .17, .34, .5, .66, .83, 1].map((t, j) => [...enPelo(enVia(t), [8, 5, 4, 4, 4, 4, 5][j]), [10, 13, 14, 14, 13, 11, 8][j] * kc])});
+}
+for (const s of [1, -1]) {
+  const l = s > 0 ? "izquierda" : "derecha", b = s > 0 ? 0 : 14;
+  pieza({nombre:"mechón suelto " + l, tipo:"tubo", fusion:0, ...pelo(rubio[2]), puntos:[[...h(s * 50, 192, 70), 5 * kc], [...h(s * 85, 160, 60), 9 * kc], [...h(s * 103, 110, 44), 8.5 * kc], [...h(s * 102, 74 - b, 48), 5.5 * kc], [...h(s * 93, 48 - b, 58), 1.6 * kc]]});
+  // trenza larga: nace tras la oreja, cae por delante del manto
+  const G = h(s * 106, 74, -20), y3 = yC + 236, yE = Math.min(G[1] - largoTrenza, y3 - 50), xE = s * 104 * a, zE = 122 * a;
+  pieza({nombre:"trenza " + l, tipo:"tubo", ...pelo("#eab440"), fusion:0, relieve:{tipo:"trenza", tam:50, alto:9}, puntos:[
+    [...G, 20 * kc], [s * 119 * kc, yM + 32 * kc, 10, 23], [s * (108 * a + 5), yC + 302, 62 * a, 24.5], [s * 103 * a, y3, 113 * a, 24], [s * 100 * a, (y3 + yE) / 2, 122 * a, 22], [xE, yE, zE, 17.5]],
+    capas:[{tipo:"degradado", color:"#f8d77c", eje:"largo", de:.45, a:1}]});
+  pieza({nombre:"lazo alto de la trenza " + l, tipo:"cinta", sobre:"trenza " + l, rodea:.1, ancho:13, grosor:5, color:rojo, material:"tela"});
+  pieza({nombre:"anilla de la trenza " + l, tipo:"cinta", sobre:"trenza " + l, rodea:.6, ancho:15, grosor:6, ...bronce});
+  pieza({nombre:"lazo de la trenza " + l, tipo:"cinta", sobre:"trenza " + l, rodea:.95, ancho:18, grosor:7, color:rojo, material:"tela"});
+  pieza({nombre:"punta de la trenza " + l, tipo:"tubo", ...pelo(rubio[2]), fusion:0, puntos:[[xE, yE - 6, zE, 14], [xE + s * 2, yE - 30, zE + 2, 18], [xE + s * 5, yE - 56, zE + 5, 11], [xE + s * 9, yE - 80, zE + 10, 2]]});
+}
+// corona trenzada de oreja a oreja, con tres anillas de bronce
+const corona = [[-.97, .06, -.24], [-.92, .34, .1], [-.7, .62, .34], [-.37, .77, .5], [0, .82, .55], [.37, .77, .5], [.7, .62, .34], [.92, .34, .1], [.97, .06, -.24]];
+pieza({nombre:"diadema trenzada", tipo:"tubo", cuelga:false, fusion:0, ...pelo("#f4c65a"), relieve:{tipo:"trenza", tam:42, alto:7}, puntos:corona.map(d => [...enPelo(d, -8), 14 * kc])});
+[.3, .5, .7].forEach((t, i) => pieza({nombre:("anilla de la diadema " + (i + 1)), tipo:"cinta", sobre:"diadema trenzada", rodea:t, ancho:13, grosor:7, ...bronce}));
+
+// ---------- MANTO Y CAPA DE PIEL DE LOBO ----------
+const gris = {color:"#a59d93", material:"pelo"};
+const pts = [[18, 208, 80, 12], [2, 230, 83, 15], [-44, 246, 72, 25], [-90, 254, 42, 33], [-116, 256, -6, 38], [-82, 264, -50, 39], [0, 268, -64, 40]];
+const mitad = pts.slice(0, 6).reverse().map(([x, y, z, r], i) => [-x, y, z + (i > 3 ? 13 : 0), r]);
+pieza({nombre:"manto de lobo", tipo:"tubo", fusion:10, con:["pelo base"], ...gris, puntos:[...pts, ...mitad].map(([x, y, z, r]) => [x * a, yC + y, z * a, r]),
+  capas:[{tipo:"manchas", color:"#887f77", tam:60, cantidad:.4}, {tipo:"manchas", color:"#c3baae", tam:44, cantidad:.3}]});
+for (const s of [1, -1]) for (let i = -1; i <= 1; i++) {
+  const x = s * 18 * a + i * 9, y = yC + 197 - (i ? 0 : 3), z = (s > 0 ? 82 : 95) * a + 6;
+  pieza({nombre:("dedo de zarpa " + (s > 0 ? "A" : "B") + (i + 2)), tipo:"elipsoide", c:[x, y, z], r:[6.5, 8, 7], fusion:4, con:["manto de lobo"], ...pelo("#d9d1c4")});
+  pieza({nombre:("garra " + (s > 0 ? "A" : "B") + (i + 2)), tipo:"tubo", puntos:[[x, y - 5, z + 4, 3], [x, y - 13, z + 5, 1.2]], color:"#3a322d", material:"hueso"});
+}
+grupo({c:[0, yC + 234, 113 * a]}, () => {
+  pieza({nombre:"broche", tipo:"aro", c:[0, 0, 0], R:22, r:0, grosor:12, ...bronce, color:"#a87428"});
+  pieza({nombre:"aro del broche", tipo:"toro", c:[0, 0, 5], R:21, r:4.5, ...bronce});
+  pieza({nombre:"gema del broche", tipo:"elipsoide", c:[0, 0, 6], r:[11, 11, 7], color:"#3aa7e0", material:"cristal", rug:.1});
+  pieza({nombre:"bolita del broche", tipo:"elipsoide", c:[0, 15.5, 6], r:[2.6, 2.6, 2.6], radial:{n:8, eje:"z", c:[0, 0]}, ...bronce});
+});
+// cabeza de lobo sobre el hombro del hacha
+grupo({c:[-166 * a, yC + 274, 26], rot:[14, -36, 14], escala:1.16}, () => {
+  pieza({nombre:"cráneo de lobo", tipo:"elipsoide", c:[0, 0, 0], r:[39, 29, 40], fusion:10, con:["manto de lobo"], color:"#a29a90", material:"pelo", capas:[{tipo:"degradado", color:"#6f6862", eje:"y", de:2, a:26}]});
+  pieza({nombre:"hocico de lobo", tipo:"cuerpo", eje:"z", secciones:[[6, 0, -4, 28, 21], [32, 0, -7, 19, 15], [56, 0, -9, 13.5, 11.5], [72, 0, -8, 9, 8]], fusion:10, con:["cráneo de lobo"], ...pelo("#cdc5b8"), capas:[{tipo:"degradado", color:"#7b7570", eje:"y", de:-4, a:10}]});
+  pieza({nombre:"trufa de lobo", tipo:"elipsoide", c:[0, -3, 73], r:[8.5, 6.5, 6], color:"#241f1f", material:"cuero", rug:.3, fusion:0});
+  for (const s of [1, -1]) {
+    const l = s > 0 ? "A" : "B";
+    pieza({nombre:"oreja de lobo " + l, tipo:"silueta", c:[s * 24, 34, -8], grosor:13, abombado:.8, rot:[-22, s * 14, -s * 16], puntos:[[-15, -18], [15, -18], [9, 6], [1, 24], [-9, 6]], cuelga:false, ...pelo("#6f6965")});
+    pieza({nombre:"interior de oreja de lobo " + l, tipo:"silueta", c:[s * 24, 32, -3], grosor:8, abombado:.6, rot:[-22, s * 14, -s * 16], puntos:[[-8, -14], [8, -14], [0, 14]], cuelga:false, fusion:0, color:"#c99a88", material:"piel"});
+    pieza({nombre:"ojo cerrado de lobo " + l, tipo:"tubo", puntos:[[s * 9, 8, 36, 2.4], [s * 17, 3, 35, 3.2], [s * 26, 8, 28, 2.4]], color:"#2a2422", material:"cuero"});
+    pieza({nombre:"colmillo de lobo " + l, tipo:"tubo", puntos:[[s * 9, -15, 56, 4], [s * 9, -24, 58, 2.8], [s * 8, -31, 58, 1]], color:"#fbf4e2", material:"hueso"});
+  }
+});
+pieza({nombre:"pelo de cabeza de lobo", tipo:"mechon", largo:32, ancho:12, grueso:9, levanta:7, riza:4, material:"pelo", esparce:{sobre:"cráneo de lobo", n:60, hacia:[.4, -.3, -1], giro:14, varia:[.7, 1.2], sin:["hocico de lobo", "ojo cerrado de lobo A", "ojo cerrado de lobo B"], margen:3}});
+// capa que cae por la espalda
+pieza({nombre:"capa de lobo", tipo:"cuerpo", eje:"y", puntas:.1, fusion:10, con:["manto de lobo"], ...gris, secciones:[
+  [-190, -84, 164, 102], [-90, -74, 152, 98], [20, -62, 136, 88], [120, -48, 122, 74], [215, -38, 112, 58], [262, -34, 70, 40]].map(([y, z, w, d]) => [yC + y, 0, z * a, w * a, d * a]),
+  capas:[ // solo por fuera (lado -1): bajo claro y lomo oscuro; el forro queda limpio
+    {tipo:"dibujo", color:"#d8cfc2", lado:-1, puntos:[[-210 * a, -235], [210 * a, -235], [210 * a, -176], [145 * a, -160], [92 * a, -182], [42 * a, -158], [0, -180], [-46 * a, -158], [-96 * a, -184], [-146 * a, -160], [-210 * a, -176]]},
+    {tipo:"dibujo", color:"#756d66", lado:-1, puntos:[[-36 * a, 232], [36 * a, 232], [50 * a, 60], [34 * a, -110], [0, -172], [-34 * a, -110], [-50 * a, 60]]}]});
+pieza({nombre:"forro de la capa", tipo:"cuerpo", eje:"y", puntas:0, resta:true, con:["capa de lobo"], color:"#6a3f2a", secciones:[
+  [-206, -44, 173, 118], [-90, -36, 158, 112], [20, -26, 142, 100], [120, -14, 128, 84], [215, -6, 118, 66], [270, -2, 82, 52]].map(([y, z, w, d]) => [yC + y, 0, z * a, w * a, d * a])});
+// recorta solo los cantos de la capa, que acababan en filo: dos cajas pequeñas, porque una grande dejaba sin pelo todo lo que tenía dentro
+for (const s of [1, -1])
+  pieza({nombre:("canto de la capa " + (s > 0 ? 1 : 2)), tipo:"caja", c:[s * 142 * a, yC - 8, -50 * a], r:[47 * a, 208, 20 * a], rot:[7.5, 0, 0], resta:true, con:["capa de lobo"], color:"#7d5139"});
+// cola de lobo colgando por detrás
+pieza({nombre:"cola de lobo", tipo:"tubo", cuelga:.6, fusion:10, con:["palma del hacha"], ...pelo("#91897f"), puntos:[
+  [0, yC - 96, -166 * a, 9], [1, yC - 146, -190 * a, 16], [6, yC - 204, -205 * a, 23], [14, yC - 262, -208 * a, 23], [22, yC - 312, -202 * a, 14], [27, yC - 338, -194 * a, 4]],
+  capas:[{tipo:"degradado", color:"#4f4842", eje:"largo", de:.6, a:.92}]});
+pieza({nombre:"pelo de la cola de lobo", tipo:"mechon", largo:48, ancho:15, grueso:11, levanta:12, riza:6, material:"pelo", esparce:{sobre:"cola de lobo", n:66, hacia:"final", giro:14, varia:[.7, 1.2]}});
+// mechones estrechos y largos: anchos parecían plumas
+pieza({nombre:"pelaje del manto", tipo:"mechon", largo:54, ancho:15, grueso:12, levanta:11, riza:6, material:"pelo", esparce:{sobre:"manto de lobo", n:280, hacia:[0, -1, 0], giro:16, varia:[.7, 1.25], zona:[-400, 0, -400, 400, 2000, 14 * a], sin:["cráneo de lobo", "hocico de lobo"], margen:4}});
+pieza({nombre:"pelaje del pecho", tipo:"mechon", largo:36, ancho:14, grueso:11, levanta:8, riza:5, material:"pelo", esparce:{sobre:"manto de lobo", n:150, hacia:[0, -1, 0], giro:14, varia:[.7, 1.2], zona:[-400, 0, 14 * a, 400, 2000, 400], sin:["broche", "cráneo de lobo", "hocico de lobo"], margen:4}});
+pieza({nombre:"pelaje de la capa", tipo:"mechon", largo:72, ancho:17, grueso:12, levanta:9, riza:7, material:"pelo", esparce:{sobre:"capa de lobo", n:320, lado:[0, 0, -1], abre:92, hacia:[0, -1, 0], giro:12, varia:[.7, 1.25], sin:["cola de lobo"], margen:2}});
+pieza({nombre:"pelo suelto de la capa", tipo:"mechon", largo:62, ancho:14, grueso:11, levanta:15, riza:9, material:"pelo", esparce:{sobre:"capa de lobo", n:140, lado:[0, 0, -1], abre:92, hacia:[0, -1, 0], giro:22, varia:[.7, 1.2], tonos:["#bfb6aa", "#978e84", "#857c74"], sin:["cola de lobo"], margen:2}});
+pieza({nombre:"flecos de la capa", tipo:"mechon", largo:84, ancho:18, grueso:12, levanta:7, riza:7, material:"pelo", esparce:{sobre:"capa de lobo", n:76, lado:[0, 0, -1], abre:92, zona:[-240 * a, yC - 200, -260 * a, 240 * a, yC - 150, 20], hacia:[0, -1, 0], giro:12, varia:[.8, 1.25], tonos:["#e0d8cb", "#cec5b8", "#bbb2a6"]}});
+
+// ---------- HACHA DE DOS FILOS ----------
+grupo({c:brazos[0].H, rot:brazos[0].rot}, () => {
+  const yF = 262, medio = [[15, 25], [42, 31], [66, 54], [84, 94], [106, 48], [114, 0], [106, -48], [84, -94], [66, -54], [42, -31], [15, -25]].map(([x, y]) => [x * kh, y * kh]);
+  const otro = ps => ps.map(([x, y]) => [-x, y]);
+  const filo = medio.slice(3, 8), dibujo = [[34, 17], [58, 31], [76, 48], [88, 0], [76, -48], [58, -31], [34, -17]].map(([x, y]) => [x * kh, y * kh]);
+  pieza({nombre:"mango del hacha", tipo:"tubo", puntos:[[0, -196, 0, 11], [0, -110, 2, 10], [0, 0, 0, 10.5], [0, 140, -2, 11], [0, 300, 0, 12.5]], color:"#8d5c35", material:"madera", rug:.45, capas:[sucio("#3c2412"), gasto("#c79663", .4)]});
+  pieza({nombre:"cuero del mango", tipo:"tubo", puntos:[[0, -150, 2, 13], [0, -95, 2, 13], [0, -46, 1, 13]], color:"#5b2f22", material:"cuero", capas:[{tipo:"rayas", color:"#c79a63", eje:"largo", tam:20, ancho:.28, espiral:1}]});
+  pieza({nombre:"pomo del hacha", tipo:"torno", c:[0, -216, 0], perfil:[[0, 4], [6, 15], [18, 18], [27, 13], [33, 15], [40, 15]], ...bronce});
+  pieza({nombre:"hojas del hacha", tipo:"silueta", c:[0, yF, 0], grosor:20, abombado:.85, puntos:[...medio, ...otro(medio).reverse()], color:"#9fabb5", material:"metal", rug:.3, capas:[
+    {tipo:"linea", color:"#eef3f6", puntos:filo, grueso:17 * kh}, {tipo:"linea", color:"#eef3f6", puntos:otro(filo), grueso:17 * kh},
+    {tipo:"linea", color:"#c8923a", puntos:dibujo, grueso:4.5, cerrado:true}, {tipo:"linea", color:"#c8923a", puntos:otro(dibujo), grueso:4.5, cerrado:true}, sucio("#3f4a53", .4)]});
+  pieza({nombre:"ojo del hacha", tipo:"caja", c:[0, yF, 0], r:[20, 36 * kh, 18], redondeo:8, ...hierro});
+  pieza({nombre:"aro del hacha", tipo:"cilindro", c:[0, yF + 35 * kh, 0], r:[22, 6, 20], redondeo:4, repite:{n:2, paso:[0, -70 * kh, 0]}, ...bronce});
+  pieza({nombre:"clavo del hacha", tipo:"tornillo", c:[0, yF, 17], r:9, alto:6, espejoZ:true, ...bronce});
+  pieza({nombre:"punta del hacha", tipo:"torno", c:[0, yF + 38 * kh, 0], perfil:[[0, 15], [8, 16], [17, 10], [54, 2]], ...acero});
+  pieza({nombre:"anilla del mango", tipo:"cilindro", c:[0, yF - 74 * kh - 8, 0], r:[16, 8, 16], redondeo:4, ...bronce});
+  const yL = yF - 74 * kh - 28;
+  pieza({nombre:"nudo rojo del hacha", tipo:"toro", c:[0, yL, 0], R:13, r:5.5, rot:[90, 0, 0], color:rojo, material:"tela"});
+  pieza({nombre:"cinta roja 1", tipo:"tubo", rx:8, puntos:[[8, yL, 13, 3], [20, yL - 24, 18, 3], [15, yL - 52, 20, 3], [25, yL - 80, 16, 2.5]], color:rojo, material:"tela"});
+  pieza({nombre:"cinta roja 2", tipo:"tubo", rx:7, puntos:[[-6, yL, 14, 3], [-16, yL - 20, 20, 3], [-12, yL - 42, 22, 3], [-20, yL - 62, 18, 2.5]], color:"#a62c22", material:"tela"});
+});
+
+// ---------- ESCUDO REDONDO PINTADO ----------
+grupo({c:brazos[1].H, rot:brazos[1].rot}, () => {
+  const z = 44, pol = (r, g) => [r * Math.cos(rad(g)), r * Math.sin(rad(g))];
+  const aspa = k => { const A = [], B = []; for (let t = 0; t <= 4; t++) { const r = Re * (.3 + .167 * t); A.push(pol(r, k * 90 + t * 11)); B.unshift(pol(r, k * 90 + 45 + t * 11)); } return [...A, pol(Re * .968, k * 90 + 59), pol(Re * .968, k * 90 + 74), ...B]; };
+  pieza({nombre:"tablas del escudo", tipo:"aro", c:[0, 0, z], R:Re, r:0, grosor:16, color:"#f0e2c0", material:"madera", veta:"y", capas:[
+    ...[0, 1, 2, 3].map(k => ({tipo:"dibujo", color:rojo, puntos:aspa(k), lado:1})),
+    {tipo:"linea", color:"#1f5a68", puntos:Array.from({length:16}, (_, i) => pol(Re * .46, i * 22.5)), grueso:8, cerrado:true, lado:1},
+    {tipo:"rayas", color:"#5a3a22", eje:"x", tam:Re * .27, ancho:.08}, gasto("#a9794a", .55), sucio("#4a2f1b", .45)]});
+  pieza({nombre:"tajo del escudo 1", tipo:"tubo", puntos:[[-Re * .66, Re * .5, z + 9, 2], [-Re * .54, Re * .38, z + 9, 5], [-Re * .4, Re * .28, z + 9, 2]], resta:true, con:["tablas del escudo"], color:"#7a5230"});
+  pieza({nombre:"tajo del escudo 2", tipo:"tubo", puntos:[[Re * .42, -Re * .7, z + 9, 2], [Re * .54, -Re * .56, z + 9, 4.5], [Re * .7, -Re * .46, z + 9, 2]], resta:true, con:["tablas del escudo"], color:"#7a5230"});
+  pieza({nombre:"trasera del escudo", tipo:"aro", c:[0, 0, z - 9], R:Re - 5, r:0, grosor:9, color:"#9a6a3e", material:"madera", veta:"y", capas:[{tipo:"rayas", color:"#4a2f1b", eje:"x", tam:Re * .27, ancho:.08}, sucio("#3c2412")]});
+  pieza({nombre:"canto del escudo", tipo:"toro", c:[0, 0, z - 1], R:Re, r:10.5, ...hierro});
+  pieza({nombre:"grapa del canto", tipo:"caja", c:[0, Re - 5, z - 1], r:[10, 15, 13.5], redondeo:4, radial:{n:8, eje:"z", c:[0, 0]}, ...bronce});
+  pieza({nombre:"clavo del escudo", tipo:"elipsoide", c:[Re * .8 * Math.sin(rad(22.5)), Re * .8 * Math.cos(rad(22.5)), z + 8], r:[6, 6, 4], radial:{n:8, eje:"z", c:[0, 0]}, ...hierro});
+  pieza({nombre:"base del umbo", tipo:"aro", c:[0, 0, z + 9], R:Re * .37, r:0, grosor:8, ...bronce});
+  pieza({nombre:"umbo", tipo:"torno", c:[0, 0, z + 10], rot:[90, 0, 0], perfil:[[0, Re * .29], [6, Re * .285], [22, Re * .25], [36, Re * .16], [43, Re * .05], [44, 0]], ...acero});
+  pieza({nombre:"remache del umbo", tipo:"elipsoide", c:[0, Re * .33, z + 13], r:[4.5, 4.5, 3.5], radial:{n:10, eje:"z", c:[0, 0]}, ...hierro});
+  pieza({nombre:"travesaño del escudo", tipo:"caja", c:[0, -Re * .45, z - 16], r:[Re * .8, 11, 6], redondeo:4, color:"#7d5230", material:"madera", repite:{n:2, paso:[0, Re * .9, 0]}});
+  pieza({nombre:"asa del escudo", tipo:"tubo", puntos:[[0, -88, 32, 9], [0, -56, 9, 9.5], [0, 0, 0, 10], [0, 56, 9, 9.5], [0, 88, 32, 9]], ...cueroOsc});
+});
+
+// ---------- ESQUELETO ----------
+const [bh, be] = brazos;
+esqueleto({cadera:[0, yC + 18, 0], pecho:[0, yC + 170, 0], cuello:[0, yC + 266, -8], cabeza:h(0, 18, -4), coronilla:h(0, 222, -10),
+  hombroD:be.S, codoD:be.E, munecaD:be.W, manoD:be.D, hombroI:bh.S, codoI:bh.E, munecaI:bh.W, manoI:bh.D,
+  ingleD:[51 * a, yC, 0], rodillaD:[66 * a, yC * .555, 5], tobilloD:[72.6 * a, yC * .15, -6], puntaD:[90 * a, 20, 104]});` },
+{ nombre: "Zorro explorador", pedido: "un zorro explorador de dibujos, con pelaje frondoso, bufanda y una mochila de aventurero", codigo: String.raw`modelo({nombre:"Zorro explorador", alto:62});
+
+// ───────── MEDIDAS ─────────
+const L     = medida("Largo del cuerpo", 300, 275, 360);
+const patas = medida("Largo de las patas", 225, 180, 290);
+const kCab  = medida("Tamaño de la cabeza", 107, 92, 118) / 100;
+const kOre  = medida("Tamaño de las orejas", 100, 80, 130) / 100;
+const kCola = medida("Tamaño de la cola", 100, 80, 122) / 100;
+const kMoch = medida("Tamaño de la mochila", 118, 95, 130) / 100;
+
+// ───────── COLORES Y MATERIALES ─────────
+const NARANJA = "#e2742a", CLARO = "#ea7e34", OSCURO = "#cb6021", CREMA = "#ffebcf", CREMA2 = "#fcd9ad", VIENTRE = "#ffe0b6", MARRON = "#3b2219";
+const pelo = (color, capas) => capas ? {color, material:"pelo", capas} : {color, material:"pelo"};
+const lona    = {color:"#76863f", material:"tela", capas:[{tipo:"suciedad", color:"#39421c", cantidad:.5}, {tipo:"desgaste", color:"#a9b36c", cantidad:.35}]};
+const lonaOsc = {color:"#58672f", material:"tela", capas:[{tipo:"suciedad", color:"#2c3516", cantidad:.5}, {tipo:"desgaste", color:"#93a05a", cantidad:.35}]};
+const cuero   = {color:"#8c5229", material:"cuero", capas:[{tipo:"suciedad", color:"#3c200d", cantidad:.5}, {tipo:"desgaste", color:"#c98f58", cantidad:.45}]};
+const laton   = {color:"#d4a548", material:"metal", rug:.3, capas:[{tipo:"suciedad", color:"#5a3d12", cantidad:.5}]};
+const LANA = "#1b9b95", MOSTAZA = "#f3c24f";
+const lana = {color:LANA, material:"tela", capas:[{tipo:"rayas", color:"#147772", eje:"y", tam:15, ancho:.35}]};
+
+// ───────── AYUDAS ─────────
+const rad = g => g * Math.PI / 180;
+const norma = v => { const m = Math.hypot(...v) || 1; return v.map(n => n / m); };
+// punto [x,y,z,radio] de la curva suave que pasa por los puntos P, con t de 0 a 1
+const curva = (P, t) => {
+  const n = P.length - 1, s = Math.min(Math.max(t, 0), .9999) * n, i = Math.floor(s), f = s - i;
+  const p = j => P[Math.min(Math.max(j, 0), n)];
+  return [0, 1, 2, 3].map(k => {
+    const a = p(i - 1)[k], b = p(i)[k], c = p(i + 1)[k], d = p(i + 2)[k];
+    return b + .5 * f * (c - a + f * (2*a - 5*b + 4*c - d + f * (3*(b - c) + d - a)));
+  });
+};
+// los dos ejes que salen hacia fuera de la curva en t
+const marco = (P, t) => {
+  const a = curva(P, t - .02), b = curva(P, t + .02);
+  const T = norma([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), N = norma([T[1], -T[0], 0]);
+  return [N, [T[1]*N[2] - T[2]*N[1], T[2]*N[0] - T[0]*N[2], T[0]*N[1] - T[1]*N[0]]];
+};
+// una corona de mechones alrededor de la curva: nacen dentro y la punta se despega
+// forma: distancia al eje y grosor de cada punto del mechón (1 = el radio que hay ahí)
+const SUELTO = [[.55,.32],[.8,.31],[1,.2],[1.22,.03]], MEDIO = [[.62,.3],[.82,.27],[.96,.17],[1.1,.035]], RASO = [[.5,.36],[.66,.42],[.8,.32],[1,.1]];
+const corona = (nombre, P, t, n, largo, forma, colores, dosLados) => {
+  const giro = azar(0, 6.28);
+  for (let i = 0; i < n; i++) {
+    const a = giro + i / n * 2 * Math.PI, l = largo * azar(.82, 1.14);
+    const en = (u, k, g) => {
+      const c = curva(P, u), [N, B] = marco(P, u);
+      return [0, 1, 2].map(j => c[j] + (N[j]*Math.cos(a) + B[j]*Math.sin(a)) * c[3] * k).concat(Math.max(2.6, c[3] * g));
+    };
+    pieza({nombre:nombre + " " + (i + 1), tipo:"tubo", fusion:6, espejoZ:!!dosLados,
+      puntos:[-.4, .15, .6, 1].map((v, j) => en(t + l*v, forma[j][0] * (j > 2 ? azar(.94, 1.06) : 1), forma[j][1])),
+      ...pelo(colores[i % colores.length])});
+  }
+};
+const enAltura = (P, y) => { let t = 0; while (t < .98 && curva(P, t)[1] > y) t += .01; return t; };
+// un solo mechón a lo largo de la curva de una pata: 0 grados mira atrás, 180 delante y 270 hacia fuera
+const mechonEn = (nombre, P, t, grados, l, forma, color) => {
+  const a = rad(grados);
+  pieza({nombre, tipo:"tubo", fusion:8, espejoZ:true, puntos:[-.4, .15, .6, 1].map((v, j) => {
+    const c = curva(P, t + l*v), [N, B] = marco(P, t + l*v);
+    return [0, 1, 2].map(q => c[q] + (N[q]*Math.cos(a) + B[q]*Math.sin(a)) * c[3] * forma[j][0]).concat(Math.max(2.8, c[3] * forma[j][1]));
+  }), ...pelo(color)});
+};
+
+// ───────── CUERPO ─────────
+const xC = -L/2, xP = L/2, yB = patas + 92;               // cadera, pecho y centro del tronco
+const S = [[xC-58, yB+26, 0, 38, 36], [xC-28, yB+19, 0, 78, 72], [xC+22, yB+11, 0, 92, 86], [0, yB+8, 0, 81, 75],
+           [xP-52, yB+6, 0, 99, 88], [xP+8, yB+20, 0, 106, 90], [xP+52, yB+46, 0, 78, 68]];
+const secc = x => {                                        // sección del tronco en x
+  let i = 0;
+  while (i < S.length - 2 && x > S[i+1][0]) i++;
+  const f = Math.min(Math.max((x - S[i][0]) / (S[i+1][0] - S[i][0]), 0), 1);
+  return S[i].map((v, k) => v + (S[i+1][k] - v) * f);
+};
+const enPiel = (x, g, e) => { const s = secc(x), t = rad(g); return [x, s[1] + (s[3] + e)*Math.cos(t), (s[4] + e)*Math.sin(t)]; };
+const enLomo = (x, z, e) => { const s = secc(x); return [x, s[1] + s[3]*Math.sqrt(Math.max(0, 1 - (z/s[4])**2)) + e, z]; };
+
+pieza({nombre:"tronco", tipo:"cuerpo", secciones:S, ...pelo(NARANJA, [
+  {tipo:"degradado", color:OSCURO, eje:"y", de:yB+35, a:yB+108, fuerza:.6},
+  {tipo:"degradado", color:VIENTRE, eje:"y", de:yB-34, a:yB-62}])});
+pieza({nombre:"cuello", tipo:"tubo", puntos:[[xP-6,yB+46,0,84],[xP+34,yB+104,0,77],[xP+72,yB+165,0,74],[xP+92,yB+200,0,68]], fusion:20, ...pelo(NARANJA)});
+const PE = [[yB-80,xP+2,0,32,38],[yB-30,xP+30,0,48,60],[yB+30,xP+46,0,52,66],[yB+88,xP+50,0,44,58]];
+pieza({nombre:"pechera", tipo:"cuerpo", eje:"y", secciones:PE, fusion:20, ...pelo(CREMA)});
+// punto del frente de la pechera a la altura y, separado e de su superficie
+const enPecho = (y, z, e) => {
+  let i = 0;
+  while (i < PE.length - 2 && y > PE[i+1][0]) i++;
+  const f = Math.min(Math.max((y - PE[i][0]) / (PE[i+1][0] - PE[i][0]), 0), 1);
+  const s = PE[i].map((v, k) => v + (PE[i+1][k] - v) * f);
+  return [s[1] + s[3]*Math.sqrt(Math.max(.1, 1 - (z/s[4])**2)) + e, y, z];
+};
+// mechones del pecho en tejadillo, de abajo arriba, pegados a la pechera
+[[17,-32,0],[-17,-32,0],[0,-8,1],[35,-5,0],[-35,-5,0],[18,20,1],[-18,20,1],[51,23,0],[-51,23,0]].forEach(([z, dy, tono], i) =>
+  pieza({nombre:"mechón del pecho " + (i + 1), tipo:"tubo", fusion:5, puntos:[[...enPecho(yB+dy+30, z*.9, -18), 21],[...enPecho(yB+dy+2, z, -6), 20],[...enPecho(yB+dy-28, z*1.02, 3), 12],[...enPecho(yB+dy-60, z*1.02, 12), 3]], ...pelo([CREMA, CREMA2][tono])}));
+
+// ───────── PATAS (z positiva; la otra sale por espejo) ─────────
+const PD = [[xP-8,yB+14,48,61],[xP-4,patas+30,57,47],[xP-12,patas*.72,63,32],[xP-2,patas*.44,65,25],[xP+4,patas*.24,66,23],[xP+10,28,67,24]];
+const PT = [[xC+8,yB+6,42,77],[xC+26,patas+26,55,62],[xC+34,patas*.7,65,40],[xC+4,patas*.47,69,26.5],[xC-20,patas*.3,70,22.5],[xC-12,28,70,23]];
+const calcetin = [{tipo:"degradado", color:MARRON, eje:"y", de:patas*.58, a:patas*.48}];
+pieza({nombre:"pata delantera", tipo:"tubo", puntos:PD, espejoZ:true, fusion:18, ...pelo(NARANJA, calcetin)});
+pieza({nombre:"pata trasera", tipo:"tubo", puntos:PT, espejoZ:true, fusion:18, ...pelo(NARANJA, calcetin)});
+corona("mechón de pata delantera", PD, enAltura(PD, patas*.64), 6, .17, RASO, [NARANJA, CLARO], true);
+corona("mechón de pata trasera", PT, enAltura(PT, patas*.64), 6, .17, RASO, [NARANJA, CLARO], true);
+// muslo y hombro: filas en tejadillo por la cara de fuera, como en la cola pero más pegadas
+const PM = [[xC+2,yB+70,30,50], PT[0], PT[1], PT[2]], PH = [[xP-14,yB+72,28,42], PD[0], PD[1], PD[2]];
+[[PM, "muslo", .08, .46, [200,240,280,318]], [PM, "muslo", .27, .46, [186,222,258,294,330]], [PM, "muslo", .46, .44, [204,240,276,312,348]],
+ [PH, "hombro", .1, .4, [228,266,304]], [PH, "hombro", .32, .4, [208,246,284,322]], [PH, "hombro", .54, .38, [228,266,304,342]]].forEach(([P, sitio, t, l, angulos], f) =>
+  angulos.forEach((g, i) => mechonEn("mechón del " + sitio + " " + (f + 1) + "." + (i + 1), P, t, g + azar(-7, 7), l * azar(.88, 1.12), MEDIO, [NARANJA, CLARO, OSCURO][(f + i) % 3])));
+[["mechón medio del muslo", CLARO, [[xC-16,yB-34,54,28],[xC-38,yB-64,58,20],[xC-49,yB-90,60,11],[xC-56,yB-116,61,3]]],
+ ["mechón bajo del muslo", NARANJA, [[xC+4,patas*.92,58,25],[xC-15,patas*.8,62,16],[xC-23,patas*.71,64,9],[xC-29,patas*.62,65,3]]],
+ ["mechón del codo", NARANJA, [[xP-24,patas*.92,60,22],[xP-43,patas*.79,63,15],[xP-53,patas*.68,64,8],[xP-58,patas*.57,64,3]]]].forEach(([nombre, color, puntos]) =>
+  pieza({nombre, tipo:"tubo", puntos, espejoZ:true, fusion:8, ...pelo(color)}));
+
+const pie = (cual, x, z) => grupo({c:[x,0,z], espejoZ:true}, () => {
+  pieza({nombre:"pie " + cual, tipo:"cuerpo", secciones:[[-30,26,0,21,22],[-4,28,0,25,29],[20,24,0,21,34],[38,19,0,15,31]], fusion:14, ...pelo(MARRON)});
+  pieza({nombre:"dedos centrales " + cual, tipo:"elipsoide", c:[43,18.5,9.8], r:[19,16.5,11.8], espejoZ:true, fusion:3, ...pelo("#452a20")});
+  pieza({nombre:"dedos laterales " + cual, tipo:"elipsoide", c:[31,17,28.5], r:[18,15.5,11.5], espejoZ:true, fusion:3, ...pelo("#452a20")});
+  pieza({nombre:"uñas centrales " + cual, tipo:"tubo", puntos:[[52,15.5,10,4.8],[59,12,10.1,4.2],[64,8.5,10.2,2.8]], espejoZ:true, color:"#a48c6c", material:"hueso"});
+  pieza({nombre:"uñas laterales " + cual, tipo:"tubo", puntos:[[40,14.5,29,4.6],[47,11,29.5,4],[52,8,29.9,2.7]], espejoZ:true, color:"#a48c6c", material:"hueso"});
+  // almohadillas de piel fundida: se doblan con el pie y no se despegan al andar
+  pieza({nombre:"almohadilla " + cual, tipo:"elipsoide", c:[10,6,0], r:[19,6,20], color:"#9a625a", material:"piel", fusion:2});
+  pieza({nombre:"almohadillas de los dedos centrales " + cual, tipo:"elipsoide", c:[44,5,10], r:[9,5,7.5], espejoZ:true, color:"#9a625a", material:"piel", fusion:2});
+  pieza({nombre:"almohadillas de los dedos laterales " + cual, tipo:"elipsoide", c:[32,5,27.5], r:[9,5,7.5], espejoZ:true, color:"#9a625a", material:"piel", fusion:2});
+});
+pie("delantero", xP + 12, 67);
+pie("trasero", xC - 8, 70);
+
+// ───────── COLA ENORME ─────────
+const qx = xC - 36, qy = yB + 38;
+const CO = [[0,0,36],[-64,-20,54],[-142,-12,82],[-212,48,112],[-244,146,131],[-228,254,131],[-186,352,112],[-150,440,80],[-152,520,43],[-186,580,8]]
+  .map(([dx, dy, r]) => [qx + dx*kCola, qy + dy*kCola, 0, r*kCola]);
+pieza({nombre:"cola", tipo:"tubo", puntos:CO, fusion:16, ...pelo(NARANJA, [
+  {tipo:"degradado", color:OSCURO, eje:"y", de:qy+90*kCola, a:qy-50*kCola, fuerza:.6},
+  {tipo:"degradado", color:CREMA, eje:"y", de:curva(CO, .655)[1], a:curva(CO, .7)[1]}])});
+// filas en tejadillo: la punta de cada una monta sobre el arranque de la siguiente
+[[.155,7,.12],[.235,8,.14],[.325,9,.15],[.42,10,.15],[.52,10,.15],[.61,9,.15]].forEach(([t, n, l], j) =>
+  corona("mechón naranja de la cola, fila " + (j + 1) + ",", CO, t, n, l, SUELTO, j % 2 ? [CLARO, NARANJA, OSCURO] : [NARANJA, OSCURO, NARANJA, CLARO]));
+[[.71,8,.13],[.8,7,.12],[.885,5,.1]].forEach(([t, n, l], j) =>
+  corona("mechón blanco de la cola, fila " + (j + 1) + ",", CO, t, n, l, SUELTO, [CREMA, CREMA2, CREMA]));
+
+// ───────── CABEZA (origen en el centro del cráneo, crece desde el cuello) ─────────
+const xN = xP + 72, yN = yB + 165, hx = xN + 40*kCab, hy = yN + 62*kCab;
+const H = (x, y, z) => [hx + x*kCab, hy + y*kCab, z*kCab];
+grupo({c:[hx, hy, 0], escala:kCab}, () => {
+  pieza({nombre:"cabeza", tipo:"elipsoide", c:[0,0,0], r:[118,110,132], detalle:2, fusion:16, ...pelo(NARANJA, [
+    {tipo:"degradado", color:OSCURO, eje:"y", de:45, a:112, fuerza:.6},
+    {tipo:"dibujo", color:"#b04d18", eje:"x", lado:1, fuerza:.55, puntos:[[0,14],[9,42],[17,72],[9,98],[0,108],[-9,98],[-17,72],[-9,42]]},
+    {tipo:"dibujo", color:CREMA, eje:"x", lado:1, puntos:[[-142,-10],[-114,2],[-92,-10],[-70,-22],[-48,-25],[-33,-13],[0,-32],[33,-13],[48,-25],[70,-22],[92,-10],[114,2],[142,-10],[142,-130],[-142,-130]]}])});
+  pieza({nombre:"nuca", tipo:"elipsoide", c:[-44,-24,0], r:[84,84,110], fusion:24, ...pelo(NARANJA)});
+  pieza({nombre:"mejilla", tipo:"elipsoide", c:[36,-46,76], r:[60,48,48], espejoZ:true, fusion:20, ...pelo(CREMA)});
+  pieza({nombre:"mandíbula", tipo:"cuerpo", secciones:[[44,-86,0,30,50],[88,-101,0,24,40],[126,-110,0,18,31],[156,-113,0,12,21]], detalle:2, fusion:12, con:["mejilla","cabeza"], ...pelo(CREMA)});
+  pieza({nombre:"hocico", tipo:"cuerpo", secciones:[[50,-40,0,54,66],[95,-44,0,44,52],[135,-48,0,34,39],[172,-48,0,27,30],[196,-46,0,20,23]], detalle:2, fusion:20, con:["cabeza","mejilla"], ...pelo(CREMA, [
+    {tipo:"linea", color:MARRON, eje:"x", lado:1, puntos:[[0,0],[0,-40]], grueso:4}])});
+  // franja naranja que baja de la frente a la nariz, un poco por encima del hocico
+  pieza({nombre:"puente del hocico", tipo:"cuerpo", secciones:[[56,-3,0,23,46],[100,-15,0,21,31],[140,-26,0,17,21],[174,-28.5,0,13,15],[196,-31,0,10,11]], detalle:2, fusion:6, con:["hocico","cabeza"], ...pelo(NARANJA)});
+  pieza({nombre:"interior de la boca", tipo:"cuerpo", secciones:[[56,-82,0,15,42],[96,-88,0,13,35],[122,-90,0,10,28],[138,-92,0,6,18]], color:"#7a2329", material:"piel", fusion:0});
+  pieza({nombre:"lengua", tipo:"tubo", rz:17, puntos:[[84,-86,0,5,14],[116,-90,0,6,19],[144,-95,0,6.5,19],[164,-101,0,5.5,15],[177,-110,0,4.5,10]], color:"#ec7f8b", material:"piel", rug:.35, fusion:0, detalle:2});
+  pieza({nombre:"colmillos", tipo:"tubo", puntos:[[148,-67,19,4.6],[149,-76,19.5,3.4],[149.5,-82,19.5,2]], espejoZ:true, color:"#fffaf0", material:"hueso"});
+  pieza({nombre:"nariz", tipo:"elipsoide", c:[204,-34,0], r:[19,17,25], color:"#2a1917", material:"plastico", rug:.25, detalle:2});
+  pieza({nombre:"orificios de la nariz", tipo:"elipsoide", c:[216,-39,10], r:[5,4,5], espejoZ:true, color:"#0f0807", material:"plastico"});
+  // mechones de las mejillas, del más alto al más bajo
+  [[[-14,24,106,27],[-46,16,134,20],[-76,5,154,11],[-100,-6,168,3]],
+   [[4,-8,104,29],[-24,-14,138,22],[-54,-18,164,12],[-80,-20,184,3]],
+   [[16,-38,98,33],[-6,-54,132,23],[-30,-64,160,12],[-52,-68,182,3]],
+   [[24,-70,74,30],[10,-92,102,21],[-6,-108,126,11],[-20,-116,146,3]]].forEach((puntos, i) =>
+    pieza({nombre:"mechón de mejilla " + (i + 1), tipo:"tubo", puntos, espejoZ:true, fusion:8, ...pelo([CLARO, NARANJA, CREMA, CREMA2][i])}));
+  // flequillo
+  [[[26,82,0,28],[50,115,3,20],[77,134,9,10],[98,139,15,3]], [[18,84,-26,23],[32,117,-35,15],[47,137,-48,3]], [[18,84,26,23],[30,119,33,15],[41,145,43,3]], [[-12,90,0,24],[-8,125,-4,15],[0,149,-9,3]]].forEach((puntos, i) =>
+    pieza({nombre:"flequillo " + (i + 1), tipo:"tubo", puntos, fusion:10, ...pelo([CLARO, NARANJA, OSCURO, NARANJA][i])}));
+  // melena de la nuca: cae por encima de la bufanda y rompe la bola de la cabeza
+  [[0,1],[-34,.96],[34,.96],[-67,.86],[67,.86]].forEach(([z, k], i) =>
+    pieza({nombre:"mechón de la nuca " + (i + 1), tipo:"tubo", fusion:9, puntos:[[-84+Math.abs(z)*.3, 14, z, 32*k],[-124+Math.abs(z)*.3, -8, z*1.05, 27*k],[-152+Math.abs(z)*.32, -34, z*1.08, 15*k],[-176+Math.abs(z)*.34, -60, z*1.1, 3.2]], ...pelo([NARANJA, CLARO, CLARO, OSCURO, OSCURO][i])}));
+  // orejas
+  grupo({c:[-18,78,70], rot:[20,-18,4], escala:kOre, espejoZ:true}, () => {
+    pieza({nombre:"oreja", tipo:"cuerpo", eje:"y", secciones:[[-34,0,0,27,48],[12,0,0,27,62],[66,-4,2,23,58],[122,-9,6,16,41],[168,-13,10,8.5,20],[202,-15,13,3.5,5]], fusion:14, ...pelo(NARANJA, [{tipo:"degradado", color:MARRON, eje:"y", de:106, a:146}])});
+    pieza({nombre:"hueco de la oreja", tipo:"cuerpo", eje:"y", secciones:[[12,20,0,19,44],[60,16,2,16,45],[112,7,6,11.5,31],[158,-4,10,6.5,14]], resta:true, con:["oreja"], color:"#ffbd9a", material:"piel"});
+    [[-36,.62],[36,.66],[-19,.95],[19,1],[0,1.15]].forEach(([z, k], i) =>
+      pieza({nombre:"pelillo interior " + (i + 1), tipo:"tubo", puntos:[[12,-10,z*.9,13],[18,20*k,z*.86,10],[15,52*k,z*.7,6],[7,86*k,z*.5,2.6]], fusion:6, ...pelo(i > 1 && i < 4 ? CREMA2 : CREMA)}));
+  });
+});
+[[126,-58],[146,-51],[144,-66]].forEach(([x, y], i) =>
+  pieza({nombre:"peca del hocico " + (i + 1), tipo:"elipsoide", c:[0,0,0], r:[3.6*kCab,3.6*kCab,2.4*kCab], desde:H(x, y, 260), sobre:"hocico", hacia:"z", espejoZ:true, color:"#6b3a22", material:"plastico"}));
+
+pieza({nombre:"surco del hocico", tipo:"tubo", puntos:[[0,10*kCab,-1,2.4],[0,0,.8,2.7],[0,-9*kCab,-1,2.2]], desde:H(420, -60, 0), sobre:"hocico", color:MARRON, material:"piel", fusion:0});
+
+// ───────── OJOS: caen sobre el cráneo, mirando hacia fuera ─────────
+for (const s of [1, -1]) {
+  const lado = s > 0 ? "derecho" : "izquierdo";
+  grupo({desde:H(420, 20, s*68), sobre:"cabeza", escala:kCab}, () => {
+    pieza({nombre:"contorno del ojo " + lado, tipo:"elipsoide", c:[0,0,-3], r:[33.5,40.5,11], color:"#2c1811", material:"piel", fusion:0});
+    pieza({nombre:"globo del ojo " + lado, tipo:"elipsoide", c:[0,0,0], r:[29,36,12.5], color:"#fffaf2", material:"ceramica", rug:.12});
+    pieza({nombre:"iris del ojo " + lado, tipo:"elipsoide", c:[2.5*s,-2,4.5], r:[24,30.5,10.5], color:"#8a4712", material:"ceramica", rug:.1, capas:[{tipo:"degradado", color:"#f7b548", eje:"y", de:8, a:-24}]});
+    pieza({nombre:"pupila del ojo " + lado, tipo:"elipsoide", c:[2.5*s,-1,8.5], r:[17.5,23,8.2], color:"#140b08", material:"ceramica", rug:.08});
+    pieza({nombre:"brillo grande del ojo " + lado, tipo:"elipsoide", c:[9,12,14], r:[8,9,4.6], color:"#ffffff", material:"ceramica", rug:.05});
+    pieza({nombre:"brillo pequeño del ojo " + lado, tipo:"elipsoide", c:[-7,-12,14], r:[4.6,4.6,3.6], color:"#ffffff", material:"ceramica", rug:.05});
+    pieza({nombre:"párpado " + lado, tipo:"elipsoide", c:[0,34,-3], r:[33.5,22,13.5], fusion:6, con:["cabeza"], ...pelo(NARANJA)});
+    pieza({nombre:"línea del párpado " + lado, tipo:"tubo", puntos:[[s*28,10,3,2.2],[s*17,22,7.5,3],[0,26,10,3.6],[-s*17,22,7.5,4],[-s*29,13,2.5,4.2],[-s*39,17,-5,3.2],[-s*47,23,-12,2]], color:"#2c1811", material:"piel", fusion:0});
+    pieza({nombre:"ceja " + lado, tipo:"tubo", puntos:[[s*17,63,-15,4.5],[0,70,-18,7],[-s*19,65,-21,3.5]], color:"#7c3510", material:"pelo", fusion:3});
+  });
+}
+
+// ───────── BUFANDA: dos vueltas en el cuello, nudo y dos puntas con flecos ─────────
+const bX = xP + 46, bY = yB + 116, gB = rad(-29);
+const vuelta = (R, y, r, f) => Array.from({length:16}, (_, i) => {
+  const a = i / 16 * 2 * Math.PI;
+  return [R*Math.cos(a)*(1 + .03*Math.sin(3*a + f)), y + 5*Math.sin(2*a + f), R*Math.sin(a), r + 3.5*Math.sin(4*a + f)];
+});
+grupo({c:[bX, bY, 0], rot:[0,0,-29]}, () => {
+  pieza({nombre:"bufanda 1", tipo:"tubo", cerrado:true, puntos:vuelta(90, -24, 27, 0), ...lana});
+  pieza({nombre:"bufanda 2", tipo:"tubo", cerrado:true, puntos:vuelta(80, 17, 24, 2.2), ...lana});
+  pieza({nombre:"nudo de la bufanda", tipo:"elipsoide", c:[70,-30,82], r:[28,26,25], relieve:{tipo:"bultos", tam:24, alto:3}, ...lana});
+  pieza({nombre:"vuelta del nudo", tipo:"toro", c:[70,-30,82], R:21, r:10, rot:[90,0,0], color:"#22aaa3", material:"tela"});
+});
+grupo({c:[bX + 72*Math.cos(gB) + 36*Math.sin(gB), bY + 72*Math.sin(gB) - 36*Math.cos(gB), 84], rot:[0,32,0]}, () => {
+  const franjas = y => [...lana.capas, {tipo:"banda", color:CREMA, eje:"y", de:y+12, a:y+24}, {tipo:"banda", color:MOSTAZA, eje:"y", de:y+30, a:y+37}, {tipo:"banda", color:CREMA, eje:"y", de:y+43, a:y+55}];
+  const fleco = (nombre, x, y, z, paso) => pieza({nombre, tipo:"tubo", puntos:[[x,y,z,3.8],[x-1,y-16,z+1,3.6],[x+1,y-30,z,2.8]], repite:{n:6, paso:[paso,0,0]}, color:CREMA2, material:"tela"});
+  pieza({nombre:"punta larga de la bufanda", tipo:"tubo", rx:30, puntos:[[0,4,-4,10,15],[-8,-34,14,9,23],[-16,-88,18,8,28],[-14,-146,11,8,30]], color:LANA, material:"tela", capas:franjas(-150)});
+  pieza({nombre:"punta corta de la bufanda", tipo:"tubo", rx:27, puntos:[[4,4,0,10,15],[22,-30,12,9,22],[36,-70,14,8,26],[42,-108,8,8,27]], color:LANA, material:"tela", capas:franjas(-112)});
+  fleco("flecos de la punta larga", -39, -150, 11, 10);
+  fleco("flecos de la punta corta", 20, -112, 8, 9);
+});
+
+// ───────── ARNÉS DE CUERO ─────────
+const xM = -22, yM = enLomo(xM, 0, 0)[1];
+pieza({nombre:"cincha", tipo:"tubo", cerrado:true, rx:11, puntos:Array.from({length:20}, (_, i) => [...enPiel(xM, i*18, 5), 5]), ...cuero});
+pieza({nombre:"tirantes", tipo:"tubo", rz:9, puntos:[xM+20, xM+60, xP-60, xP-26].map(x => [...enLomo(x, 30, 8), 5]), espejoZ:true, ...cuero});
+pieza({nombre:"correa de la barriga", tipo:"tubo", rz:9, puntos:[xM, xM+50, xP-50, xP, xP+26].map(x => [...enPiel(x, 180, 5), 5]), ...cuero});
+grupo({desde:[xM, yB-8, 340], sobre:"tronco", espejoZ:true}, () => {
+  pieza({nombre:"hebilla de la cincha", tipo:"tubo", cerrado:true, curvo:false, puntos:[[-15,-12,10.5,3.4],[15,-12,10.5,3.4],[15,12,10.5,3.4],[-15,12,10.5,3.4]], ...laton});
+  pieza({nombre:"pasador de la cincha", tipo:"tubo", puntos:[[0,-12,12,2.6],[0,12,13,2.6]], ...laton});
+});
+[[34, "alto"],[-42, "bajo"]].forEach(([dy, cual]) => grupo({desde:[xM, yB+dy, 340], sobre:"tronco", espejoZ:true}, () => {
+  pieza({nombre:"remache " + cual + " de la cincha", tipo:"elipsoide", c:[0,0,10], r:[4.4,4.4,3.4], ...laton});
+}));
+
+// ───────── MOCHILA PEQUEÑA (origen en el lomo) ─────────
+grupo({c:[xM, yM, 0], escala:kMoch}, () => {
+  // recorrido de la tela que cae por los dos costados, separada d de la bolsa
+  const caida = (x, d, bajo, r) => [[bajo,63],[70,62],[93,46],[101,0],[93,-46],[70,-62],[bajo,-63]].map(([y, z]) =>
+    [x, y + (y > 100 ? d : y > 90 ? d*.7 : 0), z + Math.sign(z) * (y > 90 ? d*.7 : d), r]);
+  const pespunte = p => ({tipo:"linea", color:"#e0cf96", eje:"z", puntos:p, cerrado:true, curvo:false, grueso:3, puntada:7, hueco:5});
+  pieza({nombre:"mochila", tipo:"cuerpo", eje:"y", cuadrado:.55, puntas:.4, secciones:[[-48,0,0,38,45],[-20,0,0,44,53],[6,0,0,46.5,57],[44,0,0,47,58],[78,0,0,42,52],[94,0,0,35,44]], ...lona});
+  pieza({nombre:"solapa de la mochila", tipo:"tubo", rx:43, puntos:caida(0, 0, 42, 4.5), ...lonaOsc});
+  pieza({nombre:"ribete lateral de la solapa", tipo:"tubo", puntos:caida(43, 0, 42, 5.4), espejo:true, ...cuero});
+  pieza({nombre:"ribete bajo de la solapa", tipo:"tubo", puntos:[[-43,41,63,5.4],[43,41,63,5.4]], espejoZ:true, ...cuero});
+  pieza({nombre:"correas de la mochila", tipo:"tubo", rx:6.5, puntos:caida(28, 7, 24, 3), espejo:true, ...cuero});
+  grupo({c:[28,42,73], espejo:true, espejoZ:true}, () => {
+    pieza({nombre:"hebilla de la mochila", tipo:"tubo", cerrado:true, curvo:false, puntos:[[-10,-8,0,2.6],[10,-8,0,2.6],[10,8,0,2.6],[-10,8,0,2.6]], ...laton});
+    pieza({nombre:"pasador de la mochila", tipo:"tubo", puntos:[[0,-8,1.5,2],[0,8,2,2]], ...laton});
+  });
+  pieza({nombre:"bolsillo", tipo:"caja", c:[0,8,64], r:[32,20,12], redondeo:9, espejoZ:true, ...lona, capas:[...lona.capas, pespunte([[-25,-13],[25,-13],[25,9],[-25,9]])]});
+  pieza({nombre:"tapa del bolsillo", tipo:"caja", c:[0,24,65], r:[34,7,14], redondeo:6, espejoZ:true, ...lonaOsc});
+  pieza({nombre:"botón del bolsillo", tipo:"elipsoide", c:[0,23,79], r:[5,5,3], ...laton});
+  pieza({nombre:"asa de la mochila", tipo:"tubo", puntos:[[40,82,-15,4],[54,94,-12,4.5],[57,97,0,5],[54,94,12,4.5],[40,82,15,4]], ...cuero});
+
+  // manta enrollada con franjas, en caracol por los extremos
+  const mx = -16, my = 128;
+  const franja = (color, a, b) => [{tipo:"banda", color, eje:"z", de:a, a:b}, {tipo:"banda", color, eje:"z", de:-b, a:-a}];
+  pieza({nombre:"manta enrollada", tipo:"cuerpo", eje:"z", puntas:.25, secciones:[[-76,mx,my,20,20],[-66,mx,my,25,25],[-40,mx,my,23,23],[0,mx,my,26.5,26.5],[40,mx,my,23,23],[66,mx,my,25,25],[76,mx,my,20,20]], color:"#f3e5c6", material:"tela", capas:[...franja(LANA, 54, 62), ...franja("#c8453a", 20, 28), ...franja(MOSTAZA, 7, 13)]});
+  pieza({nombre:"caracol de la manta", tipo:"tubo", puntos:Array.from({length:15}, (_, k) => [mx + Math.cos(k*.8)*(2.5 + k*1.25), my + Math.sin(k*.8)*(2.5 + k*1.25), 78, 2.4]), espejoZ:true, color:"#c9ad7c", material:"tela"});
+  pieza({nombre:"correa de la manta", tipo:"toro", c:[mx,my,40], R:24, r:4.2, espejoZ:true, ...cuero});
+  // mapa enrollado delante de la manta
+  pieza({nombre:"mapa enrollado", tipo:"cilindro", c:[21,113,0], r:[10.5,86,10.5], redondeo:3, rot:[90,0,0], color:"#f4e2b4", material:"papel", capas:[{tipo:"suciedad", color:"#a87b3c", cantidad:.5}]});
+  pieza({nombre:"hueco del mapa", tipo:"elipsoide", c:[21,113,86], r:[5.5,5.5,2.5], espejoZ:true, color:"#7a5626", material:"papel"});
+  pieza({nombre:"cinta del mapa", tipo:"toro", c:[21,113,58], R:10.5, r:2.8, espejoZ:true, color:"#c8453a", material:"tela"});
+
+  // brújula en el costado que mira a z
+  grupo({c:[0,64,67]}, () => {
+    pieza({nombre:"caja de la brújula", tipo:"aro", c:[0,0,2], R:17, r:0, grosor:8, detalle:2, ...laton});
+    pieza({nombre:"esfera de la brújula", tipo:"aro", c:[0,0,6], R:13.5, r:0, grosor:3, detalle:2, color:"#fdf6e3", material:"ceramica"});
+    pieza({nombre:"aguja roja de la brújula", tipo:"silueta", c:[0,0,8.5], puntos:[[-3.2,0],[0,11.5],[3.2,0]], curvo:false, grosor:3.4, rot:[0,0,-28], color:"#d8372b", material:"pintura"});
+    pieza({nombre:"aguja azul de la brújula", tipo:"silueta", c:[0,0,8.5], puntos:[[-3.2,0],[0,-11.5],[3.2,0]], curvo:false, grosor:3.4, rot:[0,0,-28], color:"#27465e", material:"pintura"});
+    pieza({nombre:"eje de la brújula", tipo:"elipsoide", c:[0,0,10.5], r:[2.6,2.6,2], ...laton});
+    pieza({nombre:"anilla de la brújula", tipo:"toro", c:[0,20,2], R:5, r:2.2, ...laton});
+  });
+  // parche con una huella y cuerda enrollada en el otro costado
+  const bola = (x, y, r) => ({tipo:"dibujo", color:MARRON, puntos:Array.from({length:8}, (_, i) => [x + r*Math.cos(i*Math.PI/4), y + r*Math.sin(i*Math.PI/4)])});
+  pieza({nombre:"parche con huella", tipo:"aro", c:[0,64,-69], R:17, r:0, grosor:6, detalle:2, color:MOSTAZA, material:"tela", capas:[
+    {tipo:"dibujo", color:MARRON, puntos:[[-7,-7],[0,-10],[7,-7],[5,0],[0,2.5],[-5,0]]}, bola(-9,3,2.8), bola(-3.5,8,3), bola(3.5,8,3), bola(9,3,2.8)]});
+  const cuerda = {color:"#dcbb80", material:"tela", capas:[{tipo:"rayas", color:"#a8854c", eje:"x", tam:8, ancho:.35}]};
+  [[21,-78],[13,-79],[17,-84]].forEach(([R, z], i) =>
+    pieza({nombre:"vuelta de cuerda " + (i + 1), tipo:"toro", c:[0,1,z], R, r:4.3, ...cuerda}));
+  pieza({nombre:"atado de la cuerda", tipo:"toro", c:[0,19,-81], R:9, r:3, rot:[0,90,0], ...cuero});
+  pieza({nombre:"cabo de la cuerda", tipo:"tubo", puntos:[[11,-15,-80,4],[17,-26,-81,4],[13,-37,-80,4],[15,-44,-80,5]], ...cuerda});
+  // farolillo colgado detrás
+  pieza({nombre:"trabilla del farol", tipo:"tubo", puntos:[[-42,72,0,3.4],[-56,75,0,3.4],[-64,68,0,3.4]], ...cuero});
+  pieza({nombre:"anilla del farol", tipo:"toro", c:[-64,64,0], R:6, r:2.2, ...laton});
+  pieza({nombre:"tejadillo del farol", tipo:"torno", c:[-64,14,0], curvo:false, perfil:[[29,11],[32,15],[41,7],[47,4]], ...laton});
+  pieza({nombre:"base del farol", tipo:"torno", c:[-64,14,0], curvo:false, perfil:[[0,13],[5,15],[9,11]], ...laton});
+  pieza({nombre:"cristal del farol", tipo:"torno", c:[-64,14,0], perfil:[[8,9],[19,12],[30,9]], color:"#ffeebb", material:"cristal", transparente:true});
+  pieza({nombre:"llama del farol", tipo:"elipsoide", c:[-64,32,0], r:[5,9,5], color:"#ffb52e", luz:true});
+  pieza({nombre:"varillas del farol", tipo:"tubo", puntos:[[-52,20,0,2],[-50.5,33,0,2],[-52,45,0,2]], radial:{n:4, eje:"y", c:[-64,0]}, ...laton});
+});
+
+// ───────── PELAJE DEL TRONCO: mechones anchos en tejadillo hacia atrás, sin pisar la cincha ─────────
+const mechonTronco = (nombre, x, g, largo, color) => {
+  const baja = Math.sign(g);
+  pieza({nombre, tipo:"tubo", fusion:8, espejoZ:g !== 0, puntos:[[...enPiel(x + largo*.4, g, -20), 22],[...enPiel(x, g + baja*2, -12), 21],[...enPiel(x - largo*.5, g + baja*6, -2), 13],[...enPiel(x - largo, g + baja*11, 7), 3]], ...pelo(color)});
+};
+[[xP-84, [58,80,101], 52], [xM-24, [46,67,88,108], 54], [xM-62, [0,27], 54], [xC+38, [14,41], 48]].forEach(([x, angulos, largo], f) =>
+  angulos.forEach((g, i) => mechonTronco("mechón del tronco " + (f + 1) + "." + (i + 1), x + azar(-5, 5), g ? g + azar(-4, 4) : 0, largo * azar(.9, 1.1), [NARANJA, CLARO, OSCURO][(f + i) % 3])));
+
+// ───────── ESQUELETO ─────────
+esqueleto({
+  cadera:[xC+14, yB+14, 0], pecho:[xP-30, yB+16, 0], cuello:[xP+30, yB+96, 0], cabeza:[xN, yN, 0], coronilla:H(-10, 92, 0),
+  hombroD:[xP-8, yB-6, 50], codoD:[xP-12, patas*.72, 63], munecaD:[xP+9, 36, 66], manoD:[xP+58, 15, 67],
+  ingleD:[xC+12, yB-10, 46], rodillaD:[xC+34, patas*.7, 65], tobilloD:[xC-15, 42, 70], puntaD:[xC+38, 15, 70],
+  cola1:curva(CO, .08).slice(0, 3), cola2:curva(CO, .42).slice(0, 3), cola3:curva(CO, .85).slice(0, 3)
+});` }
 ];
 if (typeof module !== "undefined") module.exports = EJEMPLOS_TEXTO;

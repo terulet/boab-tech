@@ -45,7 +45,7 @@ function girado(o, g) { if (!g) return o; const c = document.createElement("canv
 
 /* ───── El visor ───── */
 
-const lienzo = $("lienzo"), visor = crearVisor(lienzo), vista = { giro: .6, alza: .22, zoom: 1, dx: 0, dy: 0 }; let pintado = 0, movimientos = [];
+const lienzo = $("lienzo"), visor = crearVisor(lienzo), vista = { giro: .6, alza: .22, zoom: 1, dx: 0, dy: 0 }; let pintado = 0, movimientos = [], grabando = null;
 const color3 = n => { const h = getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim(); return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255 || 0); };
 const vestir = () => { visor.colores({ mesa: color3("mesa"), pieza: modo === "pieza" ? color3("pieza") : [.8, .78, .75], rejilla: color3("rejilla"), elegida: color3("acento") }); pintar(); };
 function pintar() { pintado ||= requestAnimationFrame(dibujar); }
@@ -54,7 +54,7 @@ function tinte() { if (!elegida || elegida.vista) return 0; const t = (performan
 /** Lo que se le pide al visor para lo que hay en pantalla. */
 function encuadre(t = 0) { const an = modo === "pieza" ? null : movimientos.find(a => a.nombre === $("animacion").value), m = visor.malla?.g; return { ...vista, modo: $("verComo").value, suelo: true, margen: .8, mover: modo !== "pieza" && $("moverPiezas").checked, tiempo: t / 1000, ...(an && m?.huesos && { pose: esqueleto.matrices(m.huesos, an.f(an.queda ? Math.min(.999, t / 1000 / an.dura % 1.8) : t / 1000 / an.dura % 1)) }), elegida: elegida && modo !== "pieza" ? elegida.i : -1, tinte: tinte(), ...(modo === "pieza" && { cuadro: 10 }) }; }
 function dibujar(t) {
-  pintado = 0; if (!visor.malla) return; const e = Math.min(2, devicePixelRatio || 1), w = Math.round(lienzo.clientWidth * e), h = Math.round(lienzo.clientHeight * e); if (!w || !h) return;
+  pintado = 0; if (!visor.malla || grabando) return; const e = Math.min(2, devicePixelRatio || 1), w = Math.round(lienzo.clientWidth * e), h = Math.round(lienzo.clientHeight * e); if (!w || !h) return;
   if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; } const v = encuadre(t); visor.pintar(v); if (v.mover || v.pose || v.tinte > 0) pintar();
 }
 function mover(dg, da, z, dx = 0, dy = 0) { vista.giro += dg; vista.alza = Math.max(-1.5, Math.min(1.5, vista.alza + da)); vista.zoom = Math.max(.3, Math.min(9, vista.zoom * z)); const tope = 1.2 * Math.max(1, vista.zoom); vista.dx = Math.max(-tope, Math.min(tope, vista.dx + dx)); vista.dy = Math.max(-tope, Math.min(tope, vista.dy + dy)); pintar(); }
@@ -155,7 +155,7 @@ async function adelantar(it, hacer) {
 
 const cifra = v => v.toLocaleString("es", { maximumFractionDigits: v < 10 ? 1 : 0 }), mayus = t => t[0].toUpperCase() + t.slice(1), ANIMA = { quieto: "En reposo", agachado: "Andar agachado", recibir: "Recibir un golpe" };
 function mostrar() {
-  if (modo === "pieza") return; const it = actual, m = it?.modelo; $("descargar").disabled = !m || it === enMarcha; $("referencia").hidden = !m || it.tipo === "texto" || !it.plano; if (!m) { $("datos").textContent = it ? "Construyendo…" : ""; return; }
+  if (modo === "pieza") return; const it = actual, m = it?.modelo; $("descargar").disabled = !m || it === enMarcha; $("video").disabled = !m || !!enMarcha; $("referencia").hidden = !m || it.tipo === "texto" || !it.plano; if (!m) { $("datos").textContent = it ? "Construyendo…" : ""; return; }
   if (visor.malla?.g !== m) visor.cargar(m); if (elegida) { const P = it.plano?.partes || [], i = P[elegida.i]?.nombre === elegida.nombre ? elegida.i : P.findIndex(p => p?.nombre === elegida.nombre); i < 0 || m.previo ? elegir(-1) : elegida.i = i; }
   const mueve = m.grupos?.some(g => g.nombre && g.giro) && !m.huesos; $("cajaMover").hidden = !mueve; if (!mueve) $("moverPiezas").checked = false;
   movimientos = m.huesos ? esqueleto.animaciones(m.huesos) : []; const s = $("animacion"), nombres = ["", ...movimientos.map(a => a.nombre)]; s.hidden = !movimientos.length; if (s.dataset.hay !== nombres.join()) { const v = s.value; s.dataset.hay = nombres.join(); s.replaceChildren(...nombres.map(n => new Option(n ? ANIMA[n] || mayus(n) : "Sin animación", n))); s.value = nombres.includes(v) ? v : ""; }
@@ -308,7 +308,7 @@ async function verJuntos(c) {
 function pintarPanel() {
   const it = actual, suelto = libre(it), texto = it?.tipo === "texto", ejemplo = it?.estado === "ejemplo", junto = it?.tipo === "juntos"; $("cajaCambiar").hidden = !it || junto; $("corregir").disabled = !suelto || !sample || !(texto ? it.codigo : puedeVer && it.plano); $("anterior3d").disabled = !suelto || !it.versiones?.length; $("crear3d").hidden = ejemplo; $("crear3d").disabled = !suelto || !sample || (texto ? !it.pedido : !puedeVer);
   $("cajaMedidas").hidden = !texto || !it.medidas?.length; if (texto && it.medidas?.length) pintarMedidas($("medidas"), it.medidas, cambiarMedida); $("cajaCodigo").hidden = !texto; const p = $("programa"); if (texto && it.codigo && it !== enMarcha && document.activeElement !== p) p.value = it.codigo; p.disabled = $("ejecutarPrograma").disabled = !suelto; for (const i of $("medidas").querySelectorAll("input")) i.disabled = !suelto;
-  for (const c of ["cajaLuces", "cajaTolerancia", "cajaGrosor"]) $(c).hidden = texto || junto; $("tolerancia").disabled = !suelto; if (it && !texto && !junto) $("tolerancia").value = it.tolerancia; if (it && document.activeElement !== $("altura")) $("altura").value = Math.round(it.alto * 10) / 10; if (elegida && !suelto) elegir(-1); if (modo !== "pieza") $("descargar").disabled = !it?.modelo || !(suelto || junto); pintarTomas(suelto); pintarEstilo(); pintarColores();
+  for (const c of ["cajaLuces", "cajaTolerancia", "cajaGrosor"]) $(c).hidden = texto || junto; $("tolerancia").disabled = !suelto; if (it && !texto && !junto) $("tolerancia").value = it.tolerancia; if (it && document.activeElement !== $("altura")) $("altura").value = Math.round(it.alto * 10) / 10; if (elegida && !suelto) elegir(-1); if (modo !== "pieza") $("descargar").disabled = !it?.modelo || !(suelto || junto); $("video").disabled = !!enMarcha || !visor.malla; pintarTomas(suelto); pintarEstilo(); pintarColores();
 }
 function pintarTomas(suelto) {
   const it = actual?.estado === "ejemplo" || actual?.tipo === "texto" ? null : actual; $("cajaTomas").hidden = !it; if (!it) return; $("fotoMas").disabled = !suelto; const situadas = it.modelo?.camaras?.map(c => c.foto);
@@ -441,6 +441,25 @@ $("descargar").onclick = async () => {
   const b = $("descargar"), it = actual; b.disabled = true; b.textContent = "Preparando…";
   try { if (modo === "pieza") await guardarArchivo("objeto.stl", new Blob([archivos.stl(piezaExacta.datos)], { type: "model/stl" })); else { const Z = archivos.nuevoZip(); await llenar(Z, await paquete(it)); await guardarArchivo(archivos.limpio(it.nombre) + ".zip", cerrarZip(Z)); } } catch (e) { if (e.code !== "declined") { console.warn(e); decir(falloDescarga(e), true); } } finally { b.textContent = "Descargar"; b.disabled = modo === "pieza" ? !piezaExacta.datos : !actual?.modelo; }
 };
+
+/* ───── Vídeo ───── */
+
+const TIPO_VIDEO = typeof MediaRecorder === "function" && lienzo.captureStream ? ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) : "";
+/** Graba lo que hay en pantalla mientras da una vuelta entera, con la animación elegida: seis segundos en 1080 × 1080, y el final casa con el principio. */
+async function grabar() {
+  const L = 1080, DURA = 6, c = lienzoNuevo(L, L, "#fff"), g = c.getContext("2d"), datos = $("datos"), antes = datos.textContent, yo = grabando = { corta: false }, trozos = [], b = $("video"), an = modo === "pieza" ? null : movimientos.find(a => a.nombre === $("animacion").value), veces = an ? Math.max(1, Math.round(DURA / an.dura)) * an.dura : DURA; elegir(-1); await graficaLista();
+  const cuadro = p => { const v = encuadre(p * veces * 1000); visor.pintar({ ...v, margen: 1, giro: vista.giro + p * 2 * Math.PI, elegida: -1, tinte: 0 }); g.drawImage(lienzo, 0, 0); };
+  b.classList.add("graba"); b.setAttribute("aria-label", "Parar el vídeo"); lienzo.style.objectFit = "contain"; lienzo.width = lienzo.height = L;
+  try {
+    cuadro(0); const rec = new MediaRecorder(c.captureStream(30), { mimeType: TIPO_VIDEO, videoBitsPerSecond: 12e6 }), fin = new Promise((bien, mal) => { rec.onstop = bien; rec.onerror = e => mal(e.error || new Error("No se ha podido grabar el vídeo.")); }); rec.ondataavailable = e => { if (e.data.size) trozos.push(e.data); };
+    rec.start(); const t0 = performance.now(); let p = 0; while (p < 1 && !yo.corta) { await new Promise(requestAnimationFrame); p = Math.min(1, (performance.now() - t0) / 1000 / DURA); cuadro(p); const t = `Grabando el vídeo: ${Math.ceil(DURA * (1 - p))} s`; if (datos.textContent !== t) datos.textContent = t; }
+    await new Promise(r => setTimeout(r, 60)); rec.stop(); await fin;
+  } finally { grabando = null; lienzo.style.objectFit = ""; b.classList.remove("graba"); b.setAttribute("aria-label", "Grabar un vídeo del modelo girando"); datos.textContent = antes; pintar(); }
+  if (yo.corta) return; const tipo = TIPO_VIDEO.split(";")[0]; await guardarArchivo(archivos.limpio(modo === "pieza" ? "objeto" : actual?.nombre) + (tipo.endsWith("mp4") ? ".mp4" : ".webm"), new Blob(trozos, { type: tipo }));
+}
+$("video").onclick = async () => { if (grabando) { grabando.corta = true; return; } if (!visor.malla) return; try { await grabar(); } catch (e) { if (e.code !== "declined") { console.warn(e); decir(falloDescarga(e), true); } } };
+$("video").hidden = !TIPO_VIDEO || !visor.ok;
+
 /** Varios modelos en un ZIP, cada uno en su carpeta. c: el conjunto, si lo son; entonces va también una escena con todos. */
 async function descargarVarios(listos, nombre, c) {
   if (juntando) return; const Z = archivos.nuevoZip(); juntando = true; pintarCola();
@@ -485,7 +504,7 @@ async function recuperarCola() {
 /* ───── Arranque ───── */
 
 async function conectar() {
-  if (!window.claude?.use) { $("sinIA").hidden = false; pintarPanel(); return; } claude.use("downloads").then(d => { descargas = d; $("descargar").hidden = !d; });
+  if (!window.claude?.use) { $("sinIA").hidden = false; pintarPanel(); return; } claude.use("downloads").then(d => { descargas = d; $("descargar").hidden = !d; if (!d) $("video").hidden = true; });
   sample = await claude.use("sample"); if (!sample) $("sinIA").hidden = false; else { const l = (await sample.limits().catch(() => null))?.images; puedeVer = !!l; maxImagenes = l?.maxCount || 1; } $("crearIdea").disabled = !sample; pintarPanel(); ocuparPieza(false);
 }
 const instantanea = () => ({ ...piezaExacta.guardable(), modo, correccion: $("correccion").value, idea: $("idea").value, cuantos, ajustes2: leerAjustes(), viendo: actual?.estado === "ejemplo" ? null : actual?.id });
