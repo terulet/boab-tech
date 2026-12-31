@@ -144,7 +144,7 @@ f_triturador: Haz que choque contra la pared. Mareado sufre el doble|Fes que xoq
 f_quitanieves: Su pala devuelve la bomba: dale por detrás o de lado|La seva pala torna la bomba: dona-li per darrere o de costat|Its plow throws the bomb back: hit it from behind or the side|Sa pelle renvoie la bombe : vise le dos ou le côté|Sein Schild wirft die Bombe zurück: triff ihn von hinten oder seitlich|La pala respinge la bomba: colpisci da dietro o di lato|A pá devolve a bomba: acerte por trás ou de lado
 f_espectro: Al disparar se recalienta y brilla: dale entonces|Quan dispara es reescalfa i brilla: dona-li llavors|It overheats and glows after firing: hit it then|Il surchauffe et brille après ses tirs : frappe à ce moment|Nach dem Schuss überhitzt er und leuchtet: dann treffen|Dopo gli spari si surriscalda e brilla: colpisci allora|Ao atirar, superaquece e brilha: acerte nessa hora
 f_magmatron: Embístelo dos veces con turbo para abrir su coraza|Envesteix-lo dos cops amb turbo per obrir-li la cuirassa|Ram it twice with boost to crack its armor open|Percute-le deux fois au turbo pour ouvrir son armure|Ramme ihn zweimal mit Turbo, um den Panzer zu öffnen|Speronalo due volte col turbo per aprire la corazza|Bata nele duas vezes com turbo para abrir a couraça
-f_devorador: Si se traga la bomba, embístelo y le explota dentro|Si s'empassa la bomba, envesteix-lo i li explota a dins|If it swallows the bomb, ram it so it blows up inside|S'il avale la bombe, percute-le : elle explose dedans|Schluckt er die Bombe, ramme ihn: sie explodiert in ihm|Se ingoia la bomba, speronalo e gli esplode dentro|Se ele engolir a bomba, bata nele e ela explode dentro
+f_devorador: Cuando se trague la bomba, embístelo por un lado o por detrás: de frente muerde|Quan s'empassi la bomba, envesteix-lo pel costat o per darrere: de cara mossega|When it swallows the bomb, ram its side or back: the front bites|Quand il avale la bombe, percute-le de côté ou par-derrière : de face, il mord|Schluckt er die Bombe, ramme ihn von der Seite oder hinten: vorne beißt er|Quando ingoia la bomba, speronalo di lato o da dietro: davanti morde|Quando engolir a bomba, bata de lado ou por trás: de frente ele morde
 j_desvia: ¡La devuelve!|La torna!|Thrown back!|Renvoyée !|Zurückgeworfen!|Respinta!|Devolveu!
 j_raja: ¡Otra vez!|Un altre cop!|Once more!|Encore une fois !|Noch einmal!|Ancora una!|Mais uma vez!
 j_abre: ¡Ahora! Dale|Ara! Dona-li|Now! Hit it|Maintenant ! Frappe|Jetzt! Drauf|Adesso! Colpisci|Agora! Acerte
@@ -269,11 +269,34 @@ z_salva_b: Los ocho empujan la bomba hacia su puerta|Tots vuit empenyen la bomba
 sup_10: Nivel 10: segundo súper, {n}|Nivell 10: segon súper, {n}|Level 10: second super, {n}|Niveau 10 : second super, {n}|Stufe 10: zweiter Super, {n}|Livello 10: secondo super, {n}|Nível 10: segundo super, {n}
 sup_cam: Tocar para cambiar de súper|Toca per canviar de súper|Tap to swap super|Touche pour changer de super|Tippen: Super wechseln|Tocca per cambiare super|Toque para trocar o super
 grande: Letra grande|Lletra gran|Larger text|Grand texte|Große Schrift|Testo grande|Letra grande
-reto_sale: Si sales o reinicias, cuenta como derrota|Si surts o reinicies, compta com a derrota|Quitting or restarting counts as a loss|Quitter ou recommencer compte comme une défaite|Abbrechen oder Neustart zählt als Niederlage|Uscire o ricominciare vale come sconfitta|Sair ou reiniciar conta como derrota
+reto_sale: Si sales o reinicias, gastas un intento|Si surts o reinicies, gastes un intent|Quitting or restarting uses up a try|Quitter ou recommencer coûte un essai|Abbrechen oder Neustart kostet einen Versuch|Uscire o ricominciare consuma un tentativo|Sair ou reiniciar gasta uma tentativa
 p_donde: Copia este mensaje y abre en el juego: {a} > {b}.|Copia aquest missatge i obre al joc: {a} > {b}.|Copy this message, then open in the game: {a} > {b}.|Copie ce message puis ouvre dans le jeu : {a} > {b}.|Kopiere diese Nachricht und öffne im Spiel: {a} > {b}.|Copia questo messaggio e apri nel gioco: {a} > {b}.|Copie esta mensagem e abra no jogo: {a} > {b}.
 t_flojo: Gol flojo: con el cañonazo perfecto quita mucho más|Gol fluix: amb la canonada perfecta treu molt més|Weak goal: a perfect power shot hurts far more|But mou : un coup de canon parfait fait bien plus mal|Schwaches Tor: ein perfekter Kanonenschuss trifft viel härter|Gol debole: la cannonata perfetta toglie molto di più|Gol fraco: o canhonaço perfeito tira muito mais
 j_salto: ¡Salta! Apártate|Salta! Aparta't|It's jumping! Move|Il saute ! Écarte-toi|Er springt! Weg da|Salta! Spostati|Vai pular! Saia daí
 j_avalancha: ¡Avalancha! Busca el hueco|Allau! Busca el forat|Avalanche! Find the gap|Avalanche ! Trouve le trou|Lawine! Such die Lücke|Valanga! Trova il varco|Avalanche! Ache a brecha
+muerde: ¡Muerde! Por detrás|Mossega! Per darrere|It bites! Go behind|Il mord ! Par-derrière|Er beißt! Von hinten|Morde! Da dietro|Ele morde! Por trás
+j_barrido: ¡Rayo giratorio! Corre|Raig giratori! Corre|Spinning beam! Run|Rayon tournant ! Fonce|Drehstrahl! Lauf|Raggio rotante! Corri|Raio giratório! Corra
+p_int: Le costó {n} intentos. Tú tienes los mismos.|Li va costar {n} intents. Tu en tens els mateixos.|It took {n} tries. You get the same.|Il lui a fallu {n} essais. Tu en as autant.|Dafür brauchte es {n} Versuche. Du hast genauso viele.|Ci sono voluti {n} tentativi. Tu ne hai altrettanti.|Foram {n} tentativas. Você tem as mesmas.
+p_int_1: Lo hizo a la primera. Tú tienes un intento.|Ho va fer a la primera. Tu tens un intent.|Done on the first try. You get one too.|Réussi du premier coup. Tu as un essai.|Im ersten Versuch geschafft. Du hast auch einen.|Fatto al primo colpo. Tu hai un tentativo.|Feito de primeira. Você tem uma tentativa.
+p_queda: Te quedan {n} intentos|Et queden {n} intents|{n} tries left|Il te reste {n} essais|Noch {n} Versuche|Ti restano {n} tentativi|Restam {n} tentativas
+p_queda_1: Te queda un intento|Et queda un intent|One try left|Il te reste un essai|Noch ein Versuch|Ti resta un tentativo|Resta uma tentativa
+ma_super: Segundo súper|Segon súper|Second super|Deuxième super|Zweiter Super|Secondo super|Segundo super
+ma_furia: Empiezas con un cuarto de súper|Comences amb un quart de súper|Start with a quarter super|Tu pars avec un quart de super|Start mit einem Viertel Super|Inizi con un quarto di super|Você começa com um quarto do super
+ma_arma: Empiezas con un arma|Comences amb una arma|Start with a weapon|Tu pars avec une arme|Start mit einer Waffe|Inizi con un'arma|Você começa com uma arma
+ma_furia2: Empiezas con medio súper|Comences amb mig súper|Start with half a super|Tu pars avec un demi-super|Start mit halbem Super|Inizi con mezzo super|Você começa com meio super
+ma_final: Maestro del coche|Mestre del cotxe|Car master|Maître de l'auto|Meister des Autos|Maestro dell'auto|Mestre do carro
+roto: No se pudo leer tu partida. Empiezas de nuevo.|No s'ha pogut llegir la teva partida. Comences de nou.|Your save couldn't be read. Starting fresh.|Sauvegarde illisible. Tu recommences à zéro.|Dein Spielstand ist nicht lesbar. Du fängst neu an.|Salvataggio illeggibile. Ricominci da capo.|Não deu para ler seu jogo. Começando do zero.
+n_bruto: Bruto|Brut|Bruiser|Brute|Bruto|Bruto|Bruto
+n_avispa: Avispa|Vespa|Wasp|Guêpe|Wespe|Vespa|Vespa
+n_yunque: Yunque|Enclusa|Anvil|Enclume|Amboss|Incudine|Bigorna
+n_cometa: Cometa|Cometa|Comet|Comète|Komet|Cometa|Cometa
+n_topadora: Topadora|Topadora|Dozer|Bulldozer|Planierer|Ruspa|Trator
+n_tiburon: Tiburón|Tauró|Shark|Requin|Hai|Squalo|Tubarão
+b_triturador: Triturador|Triturador|Grinder|Broyeur|Schredder|Trituratore|Triturador
+b_quitanieves: Quitanieves|Llevaneus|Snowplow|Chasse-neige|Schneepflug|Spazzaneve|Limpa-neve
+b_espectro: Espectro|Espectre|Specter|Spectre|Phantom|Spettro|Espectro
+b_magmatron: Magmatron|Magmatron|Magmatron|Magmatron|Magmatron|Magmatron|Magmatron
+b_devorador: Devorador|Devorador|Devourer|Dévoreur|Verschlinger|Divoratore|Devorador
 anterior: Anterior|Anterior|Previous|Précédent|Zurück|Precedente|Anterior
 fallo: No se ha podido abrir|No s'ha pogut obrir|Could not open|Ouverture impossible|Start fehlgeschlagen|Impossibile aprire|Não foi possível abrir
 otra_vez: Probar otra vez|Torna-ho a provar|Try again|Réessayer|Nochmal versuchen|Riprova|Tentar de novo
@@ -385,7 +408,7 @@ contra: contra {n}|contra {n}|vs {n}|contre {n}|gegen {n}|contro {n}|contra {n}
 limite: ¡Al límite! ×1,5|Al límit! ×1,5|Last second! ×1.5|À la limite ! ×1,5|Letzte Sekunde! ×1,5|Al limite! ×1,5|No limite! ×1,5
 roce: + súper|+ súper|+ super|+ super|+ Super|+ super|+ super
 traga: ¡Se la ha tragado!|Se l'ha empassada!|It swallowed the bomb!|Il l'a avalée !|Er hat sie verschluckt!|L'ha ingoiata!|Engoliu!
-t_tripa: ¡Embístelo con turbo y le explota dentro!|Envesteix-lo amb turbo i li explota a dins!|Ram it with boost and it blows up inside!|Percute-le au turbo : elle explose dedans !|Ramm ihn mit Turbo, dann knallt sie in ihm!|Speronalo col turbo e gli esplode dentro!|Bata nele com turbo e exploda lá dentro!
+t_tripa: ¡Embístelo con turbo por un lado o por detrás!|Envesteix-lo amb turbo pel costat o per darrere!|Boost into its side or back!|Percute-le au turbo de côté ou par-derrière !|Ramm ihn mit Turbo von der Seite oder hinten!|Speronalo col turbo di lato o da dietro!|Bata nele com turbo de lado ou por trás!
 t_mecha: ¡Va a explotar! Que no te pille en tu lado|Explotarà! Que no t'enxampi al teu costat|It's about to blow! Get it off your side|Elle va exploser ! Pas de ton côté !|Gleich knallt es! Nicht auf deiner Seite!|Sta per esplodere! Via dalla tua metà!|Vai explodir! Tire-a do seu lado!
 t_suelta: ¡La tienes! Apunta y toca otra vez|La tens! Apunta i torna a tocar|Got it! Aim and tap again|Tu l'as ! Vise et touche encore|Du hast sie! Zielen, nochmal tippen|Presa! Mira e tocca ancora|Você pegou! Aponte e toque de novo
 j_triturador: ¡Imán gigante!|Imant gegant!|Giant magnet!|Aimant géant !|Riesenmagnet!|Magnete gigante!|Ímã gigante!

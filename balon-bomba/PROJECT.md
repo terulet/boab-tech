@@ -112,7 +112,17 @@
 - **Menos ratos lejos**: otra bomba cae a tu lado antes, y en Resiste cae una suelta en cada respiro. En patata y caza el hielo te para 0,6 s y no pueden pasarle la bomba a un coche congelado.
 - **Tu coche siempre visible**: el fuego y el humo se encogen entre tu coche y la cámara, y las rocas grandes se abren en hueco. Los coches congelados conservan su color. Grietas del Volcán más oscuras.
 - Arreglado: al aterrizar de un salto faltaban el polvo y el sonido (dos sucesos se llamaban igual).
-- Arreglado: en dos en un móvil, tumbarlo, pausar y ponerlo de pie dejaba la pantalla bloqueada (`pruebas/toques.mjs` lo mide). Quien no hable ninguno de los siete idiomas ve el juego en inglés. Adelantar el reloj paga como mucho cuatro días sin cerrar el juego. Al seguir tras la pausa la pantalla no se apaga. La portada de arranque pesa 1 MB en vez de 7,8.
+- Arreglado: en dos en un móvil, tumbarlo, pausar y ponerlo de pie dejaba la pantalla bloqueada (`pruebas/toques.mjs` lo mide). Quien no hable ninguno de los siete idiomas ve el juego en inglés.  Al seguir tras la pausa la pantalla no se apaga. La portada de arranque pesa 1 MB en vez de 7,8.
+- **Repetición**: la cámara sigue a la bomba cuando no cabe con el coche, y puerta, jefe y escombros vuelven a como estaban antes del golpe. La foto para compartir busca que salgan el rival y la puerta.
+- **Primer estadio al atardecer**: suelo más limpio y cálido, líneas de campo más claras.
+- **Devorador que se defiende**: de frente se come la bomba y muerde; hay que reventarle por detrás. Ataque nuevo desde su segunda fase.
+- **Más cosas que hacer**: Demolición y 2 contra 2 con dos bombas, más cajas en patata, y otra bomba cerca cuando te quedas lejos (también contra jefes).
+- **Coches hasta el nivel 50**, con ventajas en el 10, 15, 25, 35 y 50. Los estadios se abren con 0, 8, 18, 30 y 42 estrellas.
+- **Retos con los mismos intentos**: el código lleva cuántos usaste (hasta 9) y tu amigo tiene los mismos. Salir o reiniciar gasta uno; si la app se cierra sola, se devuelve.
+- **Reloj del móvil**: cada día con premio gasta uno de una bolsa de siete, que se guarda y se rellena acabando partidas (una de cada tres). Adelantar 20 días seguidos no da 20 premios.
+- **Copa, pruebas de coche y Sin fin reajustados**: resistir y jefes eran demasiado duros; caza y patata, demasiado fáciles.
+- Nombres de coches y jefes traducidos a los siete idiomas. La ficha de misión tumbada es más ancha y JUGAR se ve siempre entero. La letra grande agranda también botones. Aviso si la partida no se puede leer.
+- La copa devuelve la vida tras un cierre inesperado también en semanas posteriores. Un reto de demolición sin tocar la bomba no puntúa ni cuenta como encargo.
 
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.
@@ -124,23 +134,23 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
-- Habilidad (30 partidas por misión, sin la ayuda de las primeras partidas), quien aporrea / flojo / medio / bueno: misiones 1 a 5, 60 / 60 / 76 / 94 %; de la 6 a la 30, 38 / 41 / 72 / 87 %; en Pesadilla, 23 / 29 / 48 / 74 %.
-- Sin fin (40 partidas por piloto): aporreando se cae en la ronda 2, flojo en la 2, medio en la 3 y muy bueno en la 6 (medianas).
+- Habilidad (unas 12 partidas por misión, sin la ayuda de las primeras partidas), quien aporrea / flojo / medio / bueno: misiones 1 a 30, 44 / 59 / 77 / 91 %; en Pesadilla (unas 7 por misión), 27 / 34 / 57 / 72 %.
 - Retos con la misma semilla (90 parejas): el muy bueno gana al que aporrea el 90 % en duelo, 100 % en caza y 89 % en demolición; al medio, el 67, 76 y 66 %.
 - Dos personas con la misma semilla ven las bombas en el mismo sitio el 95-100 % de las veces (antes el 9 %).
 - Una hora desde cero (3 veces por piloto): el medio gana las 30 pruebas normales y abre el quinto estadio a los 30-38 minutos; el flojo y el que aporrea se quedan entre 22 y 24.
 - La bomba más cercana queda fuera de la pantalla entre el 1 y el 8 % del tiempo (antes hasta el 17 %).
 - Móvil simulado que no aguanta: entre 2 y 8 cambios de calidad en 10 minutos (antes unos 70).
-- Liga: las 60 misiones acaban siempre. El mismo piloto medio gana sobre el 85-95 % al principio, el 55-80 % al final de la liga normal y del 85 % al 30 % en Pesadilla (`pruebas/liga.mjs`, 40 partidas por prueba; error de unos 8 puntos). Sin contar la ayuda de las primeras partidas.
+- Liga, dificultad ajustada misión a misión (50 partidas cada una, piloto medio): del 94 % en la primera al 68 % en la 30; en Pesadilla, del 62 al 46 % (`pruebas/afina.mjs`; error de unos 7 puntos).
+- Ratos de más de 4 s sin que te pase nada, misiones 1 a 30: 21 % del tiempo (antes 26 %).
 - Primera misión con un jugador simulado que solo persigue la bomba: gana el 90 % con la ayuda (32 % sin ella).
 - Sin tocar nada se gana como mucho un 20 % de las veces en una misión (Resiste: entre 0 y 15 %, 40 partidas por misión).
-- Copa (`pruebas/copa.mjs`): un piloto bueno gana la copa el 85 % de las veces en la división 1, el 35 % en la 6 y el 3 % en la 20 (12 partidas por prueba: cifras orientativas).
+- Copa (piloto medio, coche sin mejorar, cada prueba suelta): división 1, entre el 60 y el 100 %; división 10, del 53 al 68 %; división 20, del 41 al 68 % (24 partidas por prueba en cuatro semanas).
 - Habilidad en Pesadilla (60 partidas): piloto flojo, medio y bueno ganan 35, 52 y 62 % en la prueba 54 (mecha corta y bomba gigante) y 38, 48 y 77 % en la 46.
 - Los seis coches en duelo (120 partidas cada uno): ganan entre el 47 % (Tiburón) y el 62 % (Yunque).
 - Tras una explosión se vuelve a tocar la bomba en unos 2,1 s de mediana (antes de 3,5 a 4,2). En patata, lejos de la bomba o sin ella un tercio del tiempo (antes la mitad).
 - Triángulos por fotograma, sombra incluida, a calidad máxima: hasta 263.000 en vertical y 324.000 en apaisado (cuatro coches y rocas en Desguace); hasta 128 dibujos. Con cuatro coches se usan antes los modelos ligeros y, en apaisado, también el decorado ligero.
 - Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del tercero, poco a poco.
-- En la calidad mínima, 2 contra 2 en Desguace: hasta 197.000 triángulos en apaisado, sombra incluida; el decorado repetido ya no da sombra en los niveles 5 a 7.
+- En la calidad mínima, 2 contra 2 tumbado: hasta 157.000 triángulos en Desguace y 155.000 en Volcán; el resto, menos de 112.000 (antes, 221.000 en Desguace en la misma jugada que ahora da 150.000). Lo vigila `pruebas/peso.mjs`.
 - Caza: el rato más largo sin que te pase nada baja a unos 5 s de mediana (antes entre 6 y 14).
 - El juego se recupera si iOS le quita los gráficos (comprobado forzándolo en el simulador).
 
