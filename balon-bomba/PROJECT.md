@@ -123,6 +123,14 @@
 - **Copa, pruebas de coche y Sin fin reajustados**: resistir y jefes eran demasiado duros; caza y patata, demasiado fáciles.
 - Nombres de coches y jefes traducidos a los siete idiomas. La ficha de misión tumbada es más ancha y JUGAR se ve siempre entero. La letra grande agranda también botones. Aviso si la partida no se puede leer.
 - La copa devuelve la vida tras un cierre inesperado también en semanas posteriores. Un reto de demolición sin tocar la bomba no puntúa ni cuenta como encargo.
+- **Evento de la semana** (pantalla Hoy): diez eventos que van rotando, con reglas que no salen en la liga (coches gigantes, lluvia de fuego, bombas con metralla, solo cuenta el golpe perfecto, sin turbo). Tres escalones con premio (200, 400 y 900) y tu mejor marca de la semana.
+- **Prueba maestra**: cuarta prueba de cada coche, 800 monedas; con tres superadas, estela Maestra.
+- Partida rápida con los ocho modos, jefes ya vencidos incluidos, y **Sorpresa**, que cambia de modo, campo y regla en cada revancha.
+- Caza: los seis coches quedan más parejos, dos coches pegados y parados se sueltan solos con un rebote y los choques contra el Yunque también le hacen daño.
+- Si pierdes contra un jefe sin haber usado su punto débil, el mensaje te lo explica. El Devorador escupe más flojo y hacia un lado en su primera fase. Contra jefes, como mucho dos bombas al principio.
+- Si pasas un rato sin tocar nada, te sale una caja en el camino.
+- Bomba más urgente con aro fuerte y las demás apagadas; gol con más fuego; líneas del hielo en azul oscuro; rocas que tapan el coche recortadas en redondo, sin puntitos; cámara más alta junto a tu puerta. Logros, copa y Hoy con fotos y medallas con relieve.
+- Si no llega el código del juego, la página lo dice y deja reintentar. La copia del guardado va siempre una acción por detrás, no cinco. Cada guardado lleva un número (`nv`) y la app se queda con el más nuevo. Las flechas del borde respetan la isla del iPhone. Los encargos gastan de la misma bolsa de días que la racha. «Letra grande» ya no corta palabras en los botones del garaje ni de dos en un móvil.
 
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.

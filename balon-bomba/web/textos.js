@@ -236,7 +236,6 @@ c_edi: Edición {n}|Edició {n}|{n} edition|Édition {n}|Edition {n}|Edizione {n
 pr_edi: Gana las 3 pruebas de {n}|Guanya les 3 proves de {n}|Win all 3 {n} trials|Gagne les 3 épreuves de {n}|Gewinne alle 3 Prüfungen: {n}|Vinci le 3 prove di {n}|Vença as 3 provas de {n}
 sinimagen: Recuperando la imagen…|Recuperant la imatge…|Restoring graphics…|Récupération de l'image…|Bild wird wiederhergestellt…|Ripristino dell'immagine…|Recuperando a imagem…
 e_espalda_1: Dale una vez por la espalda|Toca'l un cop per l'esquena|Hit it from behind once|Touche-le une fois dans le dos|Triff ihn einmal von hinten|Colpiscilo una volta alle spalle|Acerte-o uma vez pelas costas
-e_armas_1: Usa un arma|Fes servir una arma|Use a weapon|Utilise une arme|Setze eine Waffe ein|Usa un'arma|Use uma arma
 ola: Oleada {n}|Onada {n}|Wave {n}|Vague {n}|Welle {n}|Ondata {n}|Onda {n}
 sinimagen2: El móvil ha cerrado los gráficos|El mòbil ha tancat els gràfics|The phone closed the graphics|Le téléphone a coupé l'affichage|Das Handy hat die Grafik beendet|Il telefono ha chiuso la grafica|O celular fechou os gráficos
 priv: Privacidad|Privacitat|Privacy|Confidentialité|Datenschutz|Privacy|Privacidade
@@ -297,6 +296,26 @@ b_quitanieves: Quitanieves|Llevaneus|Snowplow|Chasse-neige|Schneepflug|Spazzanev
 b_espectro: Espectro|Espectre|Specter|Spectre|Phantom|Spettro|Espectro
 b_magmatron: Magmatron|Magmatron|Magmatron|Magmatron|Magmatron|Magmatron|Magmatron
 b_devorador: Devorador|Devorador|Devourer|Dévoreur|Verschlinger|Divoratore|Devorador
+sorpresa: Sorpresa|Sorpresa|Surprise|Surprise|Zufall|Sorpresa|Surpresa
+truco: Truco:|Truc:|Trick:|Astuce :|Trick:|Trucco:|Truque:
+evento: Evento de la semana|Esdeveniment de la setmana|Weekly event|Événement de la semaine|Event der Woche|Evento della settimana|Evento da semana
+ev_ok: Evento superado: {n} de 3|Esdeveniment superat: {n} de 3|Event cleared: {n} of 3|Événement réussi : {n} sur 3|Event geschafft: {n} von 3|Evento superato: {n} di 3|Evento superado: {n} de 3
+pru_m: Maestra|Mestra|Master|Maître|Meister|Maestra|Mestre
+pru_maes: ¡Prueba maestra superada!|Prova mestra superada!|Master trial cleared!|Épreuve de maître réussie !|Meisterprüfung geschafft!|Prova maestra superata!|Prova mestre superada!
+pr_maestro: Gana 3 pruebas maestras|Guanya 3 proves mestres|Win 3 master trials|Gagne 3 épreuves de maître|Gewinne 3 Meisterprüfungen|Vinci 3 prove maestre|Vença 3 provas mestre
+c_maestro: Maestra|Mestra|Master|Maître|Meister|Maestra|Mestre
+r_gigante: Coches gigantes|Cotxes gegants|Giant cars|Voitures géantes|Riesige Autos|Auto giganti|Carros gigantes
+r_lluvia: Lluvia de fuego|Pluja de foc|Rain of fire|Pluie de feu|Feuerregen|Pioggia di fuoco|Chuva de fogo
+r_racimo: Las bombas sueltan metralla|Les bombes deixen anar metralla|Bombs burst into shrapnel|Les bombes éclatent en morceaux|Bomben streuen Splitter|Le bombe lanciano schegge|As bombas soltam estilhaços
+r_fino: Solo el golpe perfecto hace daño de verdad|Només el cop perfecte fa mal de debò|Only perfect hits do real damage|Seul le coup parfait fait vraiment mal|Nur perfekte Treffer tun richtig weh|Solo il colpo perfetto fa davvero male|Só a batida perfeita causa dano de verdade
+r_seco: Sin turbo|Sense turbo|No boost|Sans turbo|Ohne Turbo|Senza turbo|Sem turbo
+e_embes_1: Embiste una vez|Envesteix una vegada|Ram once|Percute une fois|Ramme einmal|Sperona una volta|Atropele uma vez
+en_plenos_1: Mete una bomba|Fica una bomba|Score a bomb|Marque une bombe|Triff einmal ins Tor|Segna una bomba|Marque uma bomba
+e_sup_1: Usa un súper|Fes servir un súper|Use a super|Utilise un super|Nutze einen Super|Usa un super|Use um super
+e_vuelta_1: Devuelve una bomba a su puerta|Torna una bomba a la seva porta|Return a bomb to their gate|Renvoie une bombe dans leur porte|Schick eine Bombe in ihr Tor zurück|Rimanda una bomba nella loro porta|Devolva uma bomba ao portão deles
+e_pases_1: Pasa la bomba una vez|Passa la bomba un cop|Pass the bomb once|Passe la bombe une fois|Gib die Bombe einmal weiter|Passa la bomba una volta|Passe a bomba uma vez
+e_canon_1: Da un cañonazo|Fes una canonada|Land a power shot|Fais un coup de canon|Schaffe einen Kanonenschuss|Fai una cannonata|Dê um canhonaço
+e_portal_1: Marca una tras pasar por un portal|Marca'n una després d'un portal|Score one through a portal|Marque une fois via un portail|Triff einmal durch ein Portal|Segna una volta passando da un portale|Marque uma por um portal
 anterior: Anterior|Anterior|Previous|Précédent|Zurück|Precedente|Anterior
 fallo: No se ha podido abrir|No s'ha pogut obrir|Could not open|Ouverture impossible|Start fehlgeschlagen|Impossibile aprire|Não foi possível abrir
 otra_vez: Probar otra vez|Torna-ho a provar|Try again|Réessayer|Nochmal versuchen|Riprova|Tentar de novo

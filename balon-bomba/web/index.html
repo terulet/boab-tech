@@ -18,8 +18,17 @@
 <div id="aviso" role="status" aria-live="polite"></div><div id="aviso2" aria-hidden="true"></div><div id="vs"></div><div id="guia2" aria-hidden="true"></div><div id="meta"><svg viewBox="0 0 24 24"><path d="M12 2l9 10h-6v3H9v-3H3z"/><path d="M4 18h16v3.500H4z"/></svg></div><div id="guia" class="no"></div><div id="cifra"></div><div id="jefep"></div><div id="friv"><svg viewBox="0 0 24 24"><path d="M2 12L16 3l-3 9 3 9z"/></svg></div><div id="flecha"><svg viewBox="0 0 24 24"><path d="M0 12L9 5v14z"/><circle cx="16" cy="12" r="6.4" fill="#15161b" stroke="currentColor" stroke-width="2"/><path d="M13.500 9.500l5 5M18.500 9.500l-5 5" stroke="currentColor" stroke-width="1.6"/></svg></div><div id="bordes"></div>
 <div id="mandos"></div>
 <div id="gira" class="no"></div>
-<div id="capa"></div>
+<div id="capa"><div id="carga"><span></span><button type="button"></button></div></div>
 <div id="logro"></div>
+<script>
+// si el código del juego no llega (mala cobertura), que nunca quede la pantalla vacía
+(function () {
+  var T = { es: ['Cargando…', 'No se ha podido abrir', 'Otra vez'], ca: ['Carregant…', 'No s\'ha pogut obrir', 'Torna-hi'], en: ['Loading…', 'Could not open', 'Try again'], fr: ['Chargement…', 'Ouverture impossible', 'Réessayer'], de: ['Lädt…', 'Start nicht möglich', 'Noch einmal'], it: ['Caricamento…', 'Impossibile aprire', 'Riprova'], pt: ['Carregando…', 'Não foi possível abrir', 'Tentar de novo'] }, g = null; try { g = localStorage.getItem('idioma'); } catch (e) {}
+  var t = T[g] || T[(navigator.language || 'en').slice(0, 2).toLowerCase()] || T.en, c = document.getElementById('carga'), e = c.firstChild, b = c.lastChild; e.textContent = t[0]; b.textContent = t[2]; b.onclick = function () { location.reload(); };
+  function mal() { if (!window.__g && c.isConnected) { e.textContent = t[1]; c.className = 'mal'; } }
+  addEventListener('error', function (x) { if (x.target && x.target.tagName === 'SCRIPT') mal(); }, true); setTimeout(mal, 20000);
+})();
+</script>
 <script type="module" src="./juego.js"></script>
 </body>
 </html>

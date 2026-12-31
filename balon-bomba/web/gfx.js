@@ -34,7 +34,7 @@ export function sueltaFotos(no) { for (const n in fotos) if (!no.has(n)) { [foto
 // material con foto proyectada por la cara que mire: sirve para cualquier geometría sin coordenadas. loc: la foto viaja con la pieza
 export function matF(n, o = {}, tile = 4, rel = 1, loc = 0, hue = 0) {
   const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0, vertexColors: true, ...o }), [c, r] = fotos[n];
-  m.onBeforeCompile = s => { if (hue) { s.uniforms.uPx = U.px; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uPx;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(uPx.z>0.&&gl_FragCoord.z<uPx.w&&fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.0671106,.0058372))))<.8*smoothstep(uPx.z,uPx.z*.55,distance(gl_FragCoord.xy,uPx.xy)))discard;'); } s.uniforms.fC = { value: c }; s.uniforms.fN = { value: r };
+  m.onBeforeCompile = s => { if (hue) { s.uniforms.uPx = U.px; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uPx;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(uPx.z>0.&&gl_FragCoord.z<uPx.w&&fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.0671106,.0058372))))<smoothstep(uPx.z*.9,uPx.z*.74,distance(gl_FragCoord.xy,uPx.xy)))discard;'); } s.uniforms.fC = { value: c }; s.uniforms.fN = { value: r };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ,vR;').replace('#include <begin_vertex>', `#include <begin_vertex>
       {vec4 w=vec4(transformed,1.);vec3 q=objectNormal;
       #ifdef USE_INSTANCING
@@ -97,6 +97,8 @@ export class Particulas {
   sube() { if (this.sucio) { for (const a of this.D) a.needsUpdate = true; this.sucio = 0; } }
   limpia() { this.D[0].array.fill(-1e6); this.sucio = 1; }
   chispas(x, y, z, n, v, c = [6, 3, .8], nx = 0, nz = 0) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), q = rnd(.3, 1) * v; this.add(x, y, z, Math.sin(a) * q + nx * v * .7, rnd(.1, .9) * v, Math.cos(a) * q + nz * v * .7, rnd(.25, .6), rnd(.1, .2), 0, 2, c[0], c[1], c[2], 22, 1.6); } }
+  // solo fuego y lenguas, sin anillos ni polvo: para encadenar estallidos en la puerta
+  bola(x, y, z, k = 1) { this.add(x, y, z, 0, 0, 0, .09, 4 * k, 7 * k, 4, 4, 2, .7, 0, 1); for (let i = 0; i < 20 * k; i++) { const a = rnd(0, 6.28), v = rnd(1, 11) * k, m = 1 - v / (20 * k); this.add(x + Math.sin(a), y + rnd(-1, 1), z + Math.cos(a), Math.sin(a) * v, rnd(1, 10) * k, Math.cos(a) * v, rnd(.7, 1.5) * m, 1.6 * k, rnd(3.8, 5.8) * k * m, 1, 1, 1, 1, -3, 3.2); } this.chispas(x, y, z, 12 * k, 24 * k); }
   bum(x, y, z, k = 1, c = [5, 1.6, .4]) {
     this.add(x, y + 1, z, 0, 0, 0, .10, 5 * k, 8.5 * k, 4, 4, 2, .7, 0, 1); this.add(x, 0, z, 0, 0, 0, .5, 1, 19 * k, 3, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, 0, 1); this.add(x, 0, z, 0, 0, 0, .85, 1, 27 * k, 3, 1.1, .95, .8, 0, 1);
     for (let i = 0; i < 14 * k; i++) { const a = rnd(0, 6.28), v = rnd(16, 30) * k; this.add(x + Math.sin(a) * 2, .5, z + Math.cos(a) * 2, Math.sin(a) * v, rnd(.5, 3), Math.cos(a) * v, rnd(.5, 1), 1.2 * k, rnd(3, 4.6) * k, 5, .62, .54, .45, 0, 3.4); }                       // anillo de polvo a ras de suelo

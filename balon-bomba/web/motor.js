@@ -64,7 +64,7 @@ export function combo({ dura = 2.6, escalones = [0, 5, 12, 25, 45] } = {}) { con
 
 // ---- guardado con versión: nunca borra lo de una versión anterior, lo completa
 export function guardado(clave, nuevo) { let d = JSON.parse(JSON.stringify(nuevo)); try { const v = JSON.parse(localStorage.getItem(clave)); if (v && typeof v === 'object') d = une(d, v); } catch { try { const x = localStorage.getItem(clave); if (x) localStorage.setItem(clave + '_copia', x); const v = JSON.parse(localStorage.getItem(clave + '_ant')); if (v && typeof v === 'object') { d = une(d, v); d.recu = 1; } else if (x) d.roto = 1; } catch {} }   // si está cortado, se aparta una copia antes de escribir encima
-  let nG = 0; return { d, guarda() { try { const x = JSON.stringify(d); localStorage.setItem(clave, x); if (nG++ % 5 === 0) try { localStorage.setItem(clave + '_ant', x); } catch {} return true; } catch { return false; } } }; }
+  let pre = null; try { const x = localStorage.getItem(clave); JSON.parse(x); pre = x; } catch {} return { d, guarda() { try { d.nv = (d.nv | 0) + 1; const x = JSON.stringify(d); localStorage.setItem(clave, x); try { localStorage.setItem(clave + '_ant', pre || x); } catch {} pre = x; return true; } catch { return false; } } }; }
 function une(a, b) { if (Array.isArray(a) || typeof a !== 'object' || a === null) return typeof b === typeof a && b !== null ? b : a; const o = { ...a }; for (const k in b) if (k !== '__proto__') o[k] = k in a ? une(a[k], b[k]) : b[k]; return o; }
 
 // ---- idiomas: textos = { es: {...}, en: {...} }; <b data-t="jugar"></b> se rellena solo. t('oleada', { n: 3 })

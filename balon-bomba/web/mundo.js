@@ -24,12 +24,12 @@ const SUELO = [
 // [foto, metros, tono, rugosidad, metal, relieve] de cada uno de los dos materiales
 const CAPAS = [
   [['dirty_concrete', 5.2, [.31, .285, .255], .80, 0, 1.1], ['dry_ground_rocks', 3.6, [.265, .205, .15], .95, 0, 1.6]],
-  [['rock_boulder_cracked', 12, [.16, .29, .37], .13, 0, .3], ['snow_02', 4.2, [.58, .66, .77], .85, 0, 1.6]],
+  [['rock_boulder_cracked', 12, [.16, .29, .37], .13, 0, .3], ['snow_02', 4.2, [.47, .545, .65], .85, 0, 1.6]],
   [['asphalt_02', 4.6, [.085, .085, .105], .62, 0, 1.3], ['metal_plate', 1.7, [.13, .125, .15], .42, .8, 1.6]],
   [['rock_pitted_mossy', 4.4, [.060, .069, .088], .84, 0, 1.35], ['gray_rocks', 2.5, [.054, .059, .073], .92, 0, 1.2]],
   [['metal_plate_02', 5.2, [.30, .32, .44], .44, .55, .8], ['metal_grate_rusty', 1.5, [.16, .17, .20], .42, .8, 1.6]],
 ];
-const BRILLO = [[2, 1, .4], [.12, .5, .7], [.75, .12, 1.15], [.44, .050, .006], [.3, 1.5, 2.4]], LINEA = [[.80, .74, .62], [.12, .30, .62], [.75, .78, .85], [.72, .62, .50], [.85, .62, .10]];
+const BRILLO = [[2, 1, .4], [.12, .5, .7], [.75, .12, 1.15], [.44, .050, .006], [.3, 1.5, 2.4]], LINEA = [[.80, .74, .62], [.008, .03, .20], [.75, .78, .85], [.72, .62, .50], [.85, .62, .10]];
 function horneaSuelo(ren, i, w) {
   const h = Math.round(w * AZ / AX), rt = (o = {}) => new T.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, anisotropy: 8, ...o }), A = rt(), B = rt(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), e = new T.Scene(), m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { fase: { value: 0 }, li: { value: new T.Vector3(...LINEA[i]) } }, vertexShader: `varying vec2 pv;void main(){pv=vec2(position.x*${AX.toFixed(1)},-position.y*${AZ.toFixed(1)});gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: `varying vec2 pv;vec2 p;uniform float fase;uniform vec3 li;${RUIDO}
@@ -40,7 +40,7 @@ function horneaSuelo(ren, i, w) {
       float an=atan(p.y,p.x);ln=max(ln,bd(abs(R-2.85),.15));float tr=max(R*.0,step(abs(R-1.75),.55)*step(.5,fract(an/6.2832*3.+.08))*step(fract(an/6.2832*3.+.08),.5+.33));ln=max(ln,tr);ln=max(ln,bd(R,.55));
       vec3 eq=p.y>0.?vec3(.05,.20,.62):vec3(.62,.05,.02);float z=smoothstep(23.9,24.,abs(p.y))*step(abs(p.x),10.85)*step(abs(p.y),${L + 6}.);float ra=bd(abs(fract((p.x+abs(p.y))*.16)-.75)*6.25,1.5625);
       vec3 c=mix(eq,li*.62,ln);float al=max(ln*.92,z*ra*.80)*(.45+.55*smoothstep(.62,.36,g));gl_FragColor=vec4(sqrt(clamp(c,0.,1.)),al);}` });
-  const q = new T.Mesh(new T.PlaneGeometry(2, 2), m); q.frustumCulled = false; e.add(q); const hornea = () => { for (const [k, r] of [[0, A], [1, B]]) { m.uniforms.fase.value = k; ren.setRenderTarget(r); ren.render(e, cam); } ren.setRenderTarget(null); m.dispose(); }; hornea(); return [A, B, hornea];
+  const q = new T.Mesh(new T.PlaneGeometry(2, 2), m); q.frustumCulled = false; e.add(q); const hornea = () => { for (const [k, r] of [[0, A], [1, B]]) { m.uniforms.fase.value = k; ren.setRenderTarget(r); ren.render(e, cam); } ren.setRenderTarget(null); m.dispose(); q.geometry.dispose(); }; hornea(); return [A, B, hornea];
 }
 // banderas que ondean y bengalas encendidas entre el público (dos dibujos en total)
 function banderas(g, fans, col, uG) {
@@ -74,7 +74,7 @@ export function creaSuelo(ren, i, marcas) {
       vec3 co=mix(ca*${v3(a[2])},cb0*${v3(b[2])},mk)*tb.g*2.;${i === 0 ? 'co=mix(co,co*vec3(1.55,.62,.24),tb.b*mix(.22,.85,smoothstep(15.,21.,abs(P.x))));' : ''}rg=mix(${a[3].toFixed(2)},${b[3].toFixed(2)},mk)+(.5-al)*.25;vec3 esp=vec3(0.);
       ${i === 4 ? 'if(mk>.01){vec3 vd=normalize(vW-cameraPosition);vec2 e=P+vd.xz/max(-vd.y,.2)*34.;float nb1=fb(vec3(e*.055,uT*.01)),nb2=fb(vec3(e*.09+9.,3.));esp=vec3(.42,.10,.95)*smoothstep(.46,.78,nb1)*1.3+vec3(.05,.55,.95)*smoothstep(.5,.8,nb2)*1.1;vec2 c=floor(e*1.15),f=fract(e*1.15)-.5;float h=h3(vec3(c,5.));esp+=vec3(2.4,2.5,2.9)*step(.86,h)*smoothstep(.16,.02,length(f-(vec2(h3(vec3(c,8.)),h3(vec3(c,2.)))-.5)*.6))*(.6+.4*sin(uT*2.+h*90.));float pd=distance(e,vec2(-6.,-46.));float pl=smoothstep(6.5,6.2,pd);vec2 lp=(e-vec2(-6.,-46.))/6.5;float ba=fb(vec3(lp.x*1.2,lp.y*7.,2.));vec3 pc=mix(vec3(.75,.20,.06),vec3(1.25,.8,.42),smoothstep(.35,.65,ba))*smoothstep(-.9,.7,dot(lp,vec2(.7,-.7))+.2);esp=mix(esp,pc,pl)+vec3(1.,.5,.2)*smoothstep(3.,0.,abs(pd-6.5))*.25;co=mix(co,vec3(.012,.014,.03),mk*.92);rg=mix(rg,.12,mk);nn*=1.-mk*.9;}' : ''}
       float pw=${i === 1 ? '0.' : 'smoothstep(.42,.60,tb.a+(.42-al)*.35)*(1.-mk*.8)'};co*=mix(1.,.38,pw);rg=mix(rg,.05,pw);nn*=1.-pw*.93;
-      float pa=ta.a*smoothstep(.10,.42,al+.12)*(1.-mk*.55);${i === 0 ? 'co*=vec3(.74,.55,.42);pa=min(1.,pa*1.5);' : ''}co=mix(co,ta.rgb*ta.rgb*(.55+.6*al)${i === 0 ? '*1.35' : ''},pa);rg=mix(rg,.55,pa*(1.-pw));
+      float pa=ta.a*smoothstep(.10,.42,al+.12)*(1.-mk*.55);${i === 0 ? 'co*=vec3(.74,.55,.42);pa=min(1.,pa*1.5);' : i === 1 ? 'pa=min(1.,ta.a*1.5);' : ''}co=mix(co,ta.rgb*ta.rgb*(.55+.6*al)${i === 0 ? '*1.35' : ''},pa);rg=mix(rg,.55,pa*(1.-pw));
       lz=${i === 0 ? '0.*' : ''}bri*tb.b*1.5*(.75+.25*sin(uT*1.7+P.x*.4+P.y*.3))${i === 3 ? '*smoothstep(.62,.18,al+(1.-tb.b)*.5)*(.4+.9*n3(vec3(P*.6,uT*.25)))*mix(.62,1.5,con)' : ''}+esp*mk*.75;
       co*=1.-tm.b*${i === 1 ? '.0' : '.62'};${i === 1 ? 'co=mix(co,vec3(.75,.85,.92),tm.b*.45);rg=mix(rg,.7,tm.b);' : ''}co*=1.-tm.r*.86;rg=mix(rg,.95,tm.r);lz*=1.-tm.r;{float cq=0.;for(int j=0;j<nC;j++)cq=max(cq,smoothstep(8.,3.,distance(P,coc[j].xy)));for(int j=0;j<nB;j++)cq=max(cq,smoothstep(8.5,3.5,distance(P,bom[j].xy)));lz*=1.-.75*cq;}
       for(int j=0;j<4;j++){float t=uT-bras[j].w;if(t<5.){float d=distance(P,bras[j].xy);float n=fb(vec3(P*1.9,j));float q=smoothstep(.38,.86,n+.25*(1.-d/bras[j].z)-t*.08)*smoothstep(bras[j].z,bras[j].z*.25,d);lz+=mix(vec3(1.3,.07,.01),vec3(${i === 2 || i === 3 ? '3.,.72,.12' : '5.,1.3,.2'}),q*(1.-t/5.))*q*(1.-t/5.);}}
@@ -86,7 +86,8 @@ export function creaSuelo(ren, i, marcas) {
         else{float d=distance(P,q.xy);lz+=cr*(aro(d,q.z,1.)+aro(d,q.z-1.2,.5)*.4);}}
       for(int j=0;j<nC;j++){vec4 q=coc[j];float d=distance(P,q.xy);co*=1.-(.5+.38*con)*smoothstep(q.z*(1.25+.35*con),q.z*(.3+.6*con),d)*smoothstep(6.,0.,q.w);float an=atan(P.x-q.x,q.y-P.y)/6.28318+.5;lz+=coC[j]*(aro(d,q.z*(1.+.2*gro),.09*gro)*.55*mix(.16,1.,step(an,coH[j]))+.05*smoothstep(q.z*1.3,0.,d));}
       if(yoC.w>=0.){float d=distance(P,yoC.xy),R=yoC.w*1.32;vec2 D=P-yoC.xy;float s=sin(yoC.z),c=cos(yoC.z);vec2 l=vec2(D.x*c-D.y*s,D.x*s+D.y*c);co*=1.-.8*smoothstep(.62,.22,abs(d-R));co*=1.-.85*smoothstep(.55,.2,abs(l.x)*.9+l.y-(R+1.35))*step(R+.1,l.y);float vi=mix(.3,1.,step(atan(-D.x,D.y)/6.28318+.5,coH[0]));lz+=yoK*(aro(d,R,.15)*vi+aro(d,R,.55)*${i === 1 ? '.0' : '.10'});float fl=smoothstep(.1,0.,abs(l.x)*.9+l.y-(R+1.35))*step(R+.4,l.y);lz=mix(lz,yoK*1.38,fl*.9);}
-      for(int j=0;j<nB;j++){vec4 q=bom[j],o=bo2[j];float d=distance(P,q.xy);co*=1.-.62*smoothstep(q.z*(1.05+o.y*.04),q.z*.2,d)*(1.-min(o.y*.04,.6));float an=atan(P.x-q.x,-(P.y-q.y))/6.2832+.5;float R=q.z*1.6;vec3 cb=mix(vec3(4.5,.25,.05),vec3(3.6,2.4,.35),smoothstep(.15,.6,q.w));float pu=q.w<.3?.65+.35*sin(uT*mix(36.,12.,q.w/.3)):1.;${i === 3 ? 'co*=mix(.35,1.,smoothstep(R,R*2.1,d));lz*=mix(.30,1.,smoothstep(R*.9,R*2.1,d));lz+=vec3(2.2)*aro(d,R*1.17,.10);' : ''}lz+=cb*pu*(aro(d,R,.15)*step(an,q.w)*1.1+aro(d,R,.15)*.06+.035*smoothstep(R*1.7,0.,d));}
+      ${i === 4 ? 'if(nB>1)lz*=.55;' : ''}
+      for(int j=0;j<nB;j++){vec4 q=bom[j],o=bo2[j];float d=distance(P,q.xy);co*=1.-.62*smoothstep(q.z*(1.05+o.y*.04),q.z*.2,d)*(1.-min(o.y*.04,.6));float an=atan(P.x-q.x,-(P.y-q.y))/6.2832+.5;float R=q.z*1.6;vec3 cb=mix(vec3(4.5,.25,.05),vec3(3.6,2.4,.35),smoothstep(.15,.6,q.w));float pu=q.w<.3?.65+.35*sin(uT*mix(36.,12.,q.w/.3)):1.;${i === 3 ? 'co*=mix(.35,1.,smoothstep(R,R*2.1,d));lz*=mix(.30,1.,smoothstep(R*.9,R*2.1,d));lz+=vec3(2.2)*aro(d,R*1.17,.10);' : ''}${i === 1 ? 'co*=1.-.8*smoothstep(.5,.2,abs(d-R));' : ''}float gr=mix(.09,.17,o.x);lz+=cb*pu*mix(.38,1.,o.x)*(aro(d,R,gr)*step(an,q.w)*1.1+aro(d,R,gr)*.06+.035*o.x*smoothstep(R*1.7,0.,d));}
       diffuseColor.rgb=co;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rg,.05,1.);').replace('#include <metalnessmap_fragment>', `float metalnessFactor=mix(${a[4].toFixed(2)},${b[4].toFixed(2)},mk);`)
       .replace('#include <normal_fragment_maps>', '{vec3 wn=normalize(vec3(nn.x,1.,-nn.y));vec3 g0=(vec4(normal,0.)*viewMatrix).xyz;wn=normalize(vec3(wn.x+g0.x,wn.y*g0.y,wn.z+g0.z));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}')

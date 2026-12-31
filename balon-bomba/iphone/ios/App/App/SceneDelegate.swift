@@ -17,10 +17,11 @@ class JuegoViewController: CAPBridgeViewController, WKScriptMessageHandler {
         control.add(self, name: "juego")
         golpes.forEach { $0.prepare() }
         // Si iOS ha vaciado el almacén de la web o el guardado está cortado, se recupera la copia guardada en la app antes de que arranque el juego.
+        // Cada guardado lleva un número que sube (nv): si la copia de la app es más nueva que la de la web, gana la de la app.
         // Si el jugador acaba de elegir «Empezar de cero» (marca 'cero'), no se restaura nada
         if let copia = UserDefaults.standard.string(forKey: "partida"), !copia.isEmpty,
            let datos = try? JSONSerialization.data(withJSONObject: [copia]), let texto = String(data: datos, encoding: .utf8) {
-            let guion = "try{if(!sessionStorage.getItem('cero')){var a=localStorage.getItem('balonbomba'),m=!a;if(a){try{JSON.parse(a)}catch(e){m=true;localStorage.setItem('balonbomba_copia',a)}}if(m)localStorage.setItem('balonbomba',\(texto)[0])}}catch(e){}"
+            let guion = "try{if(!sessionStorage.getItem('cero')){var a=localStorage.getItem('balonbomba'),c=\(texto)[0],m=!a;if(a){try{m=(JSON.parse(c).nv||0)>(JSON.parse(a).nv||0)}catch(e){m=true;localStorage.setItem('balonbomba_copia',a)}}if(m)localStorage.setItem('balonbomba',c)}}catch(e){}"
             control.addUserScript(WKUserScript(source: guion, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
     }
