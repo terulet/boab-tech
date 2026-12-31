@@ -89,7 +89,7 @@ function sucesos() {
 let supG = 0, mecG = 0;
 function pasoGuia(dt) {
   if (supG > 0) { if (mecG && !s.bombas.some(b => b.z > -2 && b.mecha < 4.2)) supG = 0; if ((supG -= dt) <= 0) { mecG = 0; guia(''); } return; } mecG = 0;
-  if ((D.vMec || 0) < 2 && MODO0() && cfg.tipo !== 'local' && s.fin === null) { const b = s.bombas.find(b => b.mecha < 4.2 && b.z > 4); if (b) { D.vMec = (D.vMec || 0) + 1; guia(t('t_mecha')); guiaT = 0; mecG = 1; supG = 3.6; return; } }
+  if ((D.vMec || 0) < 2 && MODO0() && s.modo !== 'caza' && cfg.tipo !== 'local' && s.fin === null) { const b = s.bombas.find(b => b.mecha < 4.2 && b.z > 4); if (b) { D.vMec = (D.vMec || 0) + 1; guia(t('t_mecha')); guiaT = 0; mecG = 1; supG = 3.6; return; } }
   if (guiaT > 0 && (guiaT -= dt) <= 0 && guiaP === 9) guia(''); if (guiaP > 4) return; if (guiaP === 0 && s.cuenta <= 0 && Ent.uso.mueve) { guiaP = 1; guiaT = 1; }
   if (guiaP === 1 && s.t > 25) guiaP = 2; if (guiaP === 2 && s.t > 45) guiaP = 3; const k = [s.cuenta > 0 && s.modo === 'duelo' ? 't_empuja' : tactil ? 't_mueve' : 't_mueve_pc', 't_empuja', 't_turbo', 't_caja', 't_arma'][guiaP], v = guiaT <= 0 && (guiaP !== 3 || s.cajas.length); guia(v ? t(k) : '');
 }
