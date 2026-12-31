@@ -84,6 +84,18 @@ function crearMotor() {
     return { m, caja: area ? [x0, y0, x1 + 1, y1 + 1] : null, cubre: area / n, liso };
   }
 
+  /** Elige sola la tolerancia: la del tramo donde el recorte menos cambia al moverla. */
+  function autoTolerancia(px, w, h) {
+    const T = [8, 13, 18, 24, 30, 37, 45, 54, 64, 76, 90], a = T.map(t => recortar(px, w, h, t)), c = a.map(r => r.cubre);
+    let mejor = 36, nota = INF;
+    for (let i = 1; i < T.length - 1; i++) {
+      if (c[i] < .015 || c[i] > .93) continue;
+      const v = (Math.abs(c[i + 1] - c[i]) + Math.abs(c[i] - c[i - 1])) / c[i] + Math.abs(T[i] - 32) * .0006;
+      if (v < nota) { nota = v; mejor = T[i]; }
+    }
+    return mejor;
+  }
+
   /** Distancia al cuadrado al píxel «encendido» más cercano, y cuál es (Felzenszwalb). */
   function distancias(enc, w, h) {
     const d = new Float64Array(w * h), cual = new Int32Array(w * h), L = Math.max(w, h);
@@ -748,6 +760,6 @@ function crearMotor() {
     return { ...s, cerrado: cerrada(m.tri), vertices: m.pos.length / 3, partes: partes.length, cobertura: vol.cobertura, liso: vista.liso, cubre: vista.cubre };
   }
 
-  return { construir, prepararVista, recortar };
+  return { construir, prepararVista, recortar, autoTolerancia };
 }
 if (typeof module !== "undefined") module.exports = crearMotor;

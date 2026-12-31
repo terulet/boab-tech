@@ -50,6 +50,15 @@ p{margin:0}
 .dos label{font-size:13px;display:flex;flex-direction:column;gap:4px}
 .barra{font-size:13px;display:grid;gap:2px}
 .barra input{width:100%;accent-color:var(--acento)}
+#cola{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:264px;overflow:auto}
+#cola li{display:grid;grid-template-columns:1fr auto;align-items:center;border:1px solid var(--linea);border-radius:6px}
+#cola li.actual{border-color:var(--acento);box-shadow:inset 3px 0 0 var(--acento)}
+#cola .ver{display:grid;grid-template-columns:40px minmax(0,1fr);gap:2px 10px;align-items:center;text-align:left;border:0;padding:6px 8px;min-width:0}
+#cola img{width:40px;height:40px;object-fit:contain;grid-row:1/3}
+#cola .nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cola .est{font-size:12px;font-weight:400;color:var(--suave)}
+#cola .est.listo{color:var(--acento)} #cola .est.error{color:var(--mal)}
+#cola .quitar{border:0;padding:8px 12px;color:var(--suave)}
 #vistas{position:absolute;top:16px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 #vistas>*{pointer-events:auto;background:var(--panel);font-size:13px;padding:6px 10px;border:1px solid var(--linea);border-radius:6px}
 #vistas label{display:flex;gap:6px;align-items:center;cursor:pointer}
@@ -100,34 +109,43 @@ button:disabled{opacity:.45;cursor:default}
       <div id="zona">
         <canvas id="recorte" width="240" height="240" aria-label="Objeto recortado"></canvas>
         <div class="grupo">
-          <label class="archivo">Elegir imagen<input type="file" id="fotoFrente" accept="image/*"></label>
-          <p class="nota">O arrástrala aquí. Sale mejor de frente, entera y con el fondo liso.</p>
+          <label class="archivo">Subir imágenes<input type="file" id="fotoFrente" accept="image/*" multiple></label>
+          <p class="nota">Una o varias, cada una con un objeto. Empieza solo: recorta, modela, revisa y corrige.</p>
         </div>
       </div>
-      <div class="barra"><label for="tolerancia">Recorte del fondo: súbelo si queda fondo, bájalo si se come el objeto</label>
-        <input type="range" id="tolerancia" min="6" max="120" value="36"></div>
+      <div class="grupo" id="cajaCola" hidden>
+        <h2>Tus modelos</h2>
+        <ul id="cola"></ul>
+        <div class="fila">
+          <button id="parar3d" hidden>Parar</button>
+          <button id="continuar" hidden>Continuar</button>
+          <button id="descargarTodo" hidden>Descargar todos</button>
+        </div>
+      </div>
       <div class="grupo">
-        <p class="nota">Si tienes más fotos del mismo objeto, el resultado se acerca mucho más al real:</p>
+        <label for="correccion"><h2>Corregir el que estás viendo</h2></label>
+        <textarea id="correccion" rows="2" placeholder="Ej.: la mochila debe ir detrás y ser más gorda"></textarea>
+        <div class="fila"><button id="corregir" disabled>Corregir con la IA</button><button id="crear3d" disabled>Rehacer entero</button><button id="anterior3d" disabled>Versión anterior</button></div>
+      </div>
+      <div class="grupo">
+        <p class="nota">Con más fotos del mismo objeto se acerca mucho más al real:</p>
         <div class="fila">
           <label class="archivo" id="cajaEspalda"><span>Por detrás</span><input type="file" id="fotoEspalda" accept="image/*"></label>
           <label class="archivo" id="cajaLado"><span>De lado, mirando a la izquierda</span><input type="file" id="fotoLado" accept="image/*"></label>
         </div>
       </div>
-      <div class="dos">
-        <label>Detalle de la malla<select id="detalle"><option value="90">Ligera (juegos, móvil)</option><option value="140" selected>Media</option><option value="210">Alta (impresión)</option></select></label>
-        <label>Altura final (mm)<input type="number" id="altura" min="5" max="5000" value="100"></label>
-      </div>
-      <div class="barra"><label for="grosor">Grosor</label><input type="range" id="grosor" min="0.4" max="1.8" step="0.05" value="1"></div>
-      <div class="fila">
-        <button id="crear3d" class="principal">Crear en 3D</button>
-        <button id="parar3d" hidden>Parar</button>
-        <button id="anterior3d" disabled>Versión anterior</button>
-      </div>
-      <div class="grupo">
-        <label for="correccion"><h2>Corregir</h2></label>
-        <textarea id="correccion" rows="2" placeholder="Ej.: la mochila debe ir detrás y ser más gorda"></textarea>
-        <div class="fila"><button id="corregir" disabled>Corregir con la IA</button></div>
-      </div>
+      <details>
+        <summary><h2 style="display:inline">Ajustes</h2></summary>
+        <div class="grupo" style="margin-top:10px">
+          <div class="dos">
+            <label>Detalle de la malla<select id="detalle"><option value="90">Ligera (juegos, móvil)</option><option value="140" selected>Media</option><option value="210">Alta (impresión)</option></select></label>
+            <label>Altura final (mm)<input type="number" id="altura" min="5" max="5000" value="100"></label>
+          </div>
+          <div class="barra"><label for="grosor">Grosor</label><input type="range" id="grosor" min="0.4" max="1.8" step="0.05" value="1"></div>
+          <div class="barra"><label for="tolerancia">Recorte del fondo (se elige solo): súbelo si queda fondo, bájalo si se come el objeto</label>
+            <input type="range" id="tolerancia" min="6" max="120" value="36"></div>
+        </div>
+      </details>
     </div>
 
     <div id="modoTexto" class="modo" role="tabpanel" aria-labelledby="tabTexto" hidden>
@@ -537,8 +555,7 @@ function guardar() {
   try { localStorage.setItem("generador3d", JSON.stringify({ codigo, valores, pedido: $("pedido").value })); } catch {}
 }
 function instantanea() {
-  return { codigo, valores, historial, pedido: $("pedido").value, modo, correccion: $("correccion").value, plano,
-    fotos: Object.fromEntries(Object.entries(fotos).map(([k, f]) => [k, f.url])), ajustes: AJUSTES.map(i => $(i).value) };
+  return { codigo, valores, historial, pedido: $("pedido").value, modo, correccion: $("correccion").value, ajustes: AJUSTES.map(i => $(i).value) };
 }
 
 function pintarMedidas(medidas) {
@@ -774,111 +791,133 @@ function escribe(n) {
   const b = new Uint8Array(n), v = new DataView(b.buffer); let p = 0;
   return { b, u16(x) { v.setUint16(p, x, true); p += 2; }, u32(x) { v.setUint32(p, x, true); p += 4; } };
 }
-async function paqueteImagen() {
-  const m = modelo3d, png = await pngDe(m), mm = escalaMM();
-  return zip({
+async function paquete(m) {
+  const png = await pngDe(m), mm = escalaMM(m);
+  return {
     "modelo.glb": glb(m, png, mm / 1000), "modelo.obj": obj(m, mm), "modelo.mtl": new TextEncoder().encode("newmtl textura\nKd 1 1 1\nmap_Kd textura.png\n"),
-    "textura.png": png, "modelo.stl": new Uint8Array(await stl(malla.datos).arrayBuffer())
-  });
+    "textura.png": png, "modelo.stl": new Uint8Array(await stl(triangulos(m).pos).arrayBuffer())
+  };
 }
+async function guardarArchivo(filename, data) {
+  if (descargas) return descargas.save({ filename, data });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(data); a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const nombreArchivo = t => t.normalize("NFD").replace(/[^\w -]/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "modelo";
 
 let descargas = null;
 $("descargar").onclick = async () => {
   try {
-    const conTex = modo === "imagen", data = conTex ? await paqueteImagen() : stl(malla.datos), filename = conTex ? "modelo-3d.zip" : "objeto.stl";
-    if (descargas) await descargas.save({ filename, data });
-    else {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(data); a.download = filename; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }
+    if (modo === "imagen") await guardarArchivo(nombreArchivo(actual.nombre) + ".zip", zip(await paquete(actual.modelo)));
+    else await guardarArchivo("objeto.stl", stl(malla.datos));
   } catch (e) {
     if (e.code !== "declined") decir("No se ha podido descargar. Inténtalo de nuevo.", true);
   }
 };
 
-/* ───── De imagen a 3D ───── */
+/* ───── De imagen a 3D, automático ─────
+   Cada imagen es un elemento de la cola:
+   { id, nombre, fotos: {frente, espalda, lado}, tolerancia, plano, planos, modelo, estado, detalle }
+   estado: espera · trabajando · listo · pausa · error · ejemplo */
 
-const AJUSTES = ["tolerancia", "detalle", "altura", "grosor"];
+const AJUSTES = ["detalle", "altura", "grosor"], REVISIONES = 2, MAX_COLA = 30;
 const motor = crearMotor();
-let fotos = {}, plano = null, planos = [], modelo3d = null, puedeVer = false, corte3d = null, obrero = null, esEjemplo = false;
-const escalaMM = () => Math.max(1, +$("altura").value || 100) / modelo3d.alto;
+let cola = [], actual = null, puedeVer = false, corte3d = null, enMarcha = null, conexion;
+const escalaMM = m => Math.max(1, +$("altura").value || 100) / m.alto;
 
 const aLienzo = (img, w, h, x = 0, y = 0, sw = w, sh = h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d", { willReadFrequently: true }).drawImage(img, x, y, sw, sh, 0, 0, w, h); return c; };
 const pixeles = c => ({ px: c.getContext("2d").getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height });
+const reducir = (o, L) => { const k = Math.min(1, L / Math.max(o.width, o.height)); return aLienzo(o, Math.max(1, Math.round(o.width * k)), Math.max(1, Math.round(o.height * k)), 0, 0, o.width, o.height); };
+const aBlob = c => new Promise(r => c.toBlob(r, "image/png"));
 
-/** Lee una imagen, encuadra el objeto y la deja lista en `fotos[cual]`. */
-async function ponerFoto(cual, url) {
+async function abrirImagen(url) {
   const img = new Image(); img.src = url;
   try { await img.decode(); } catch { throw new Error("Este archivo no se puede abrir como imagen. Prueba con JPG o PNG."); }
-  const W = img.naturalWidth, H = img.naturalHeight, e = Math.min(1, 512 / Math.max(W, H));
-  const mini = aLienzo(img, Math.max(1, Math.round(W * e)), Math.max(1, Math.round(H * e)), 0, 0, W, H), r = motor.recortar(pixeles(mini).px, mini.width, mini.height, +$("tolerancia").value);
+  return img;
+}
+/** Encuadra el objeto y elige el recorte. Devuelve { lienzo, url, tolerancia }. */
+async function prepararFoto(url) {
+  const img = await abrirImagen(url), W = img.naturalWidth || 900, H = img.naturalHeight || 900, e = Math.min(1, 384 / Math.max(W, H));
+  const mini = pixeles(aLienzo(img, Math.max(1, Math.round(W * e)), Math.max(1, Math.round(H * e)), 0, 0, W, H));
+  const tolerancia = motor.autoTolerancia(mini.px, mini.w, mini.h), r = motor.recortar(mini.px, mini.w, mini.h, tolerancia);
   let c = [0, 0, W, H];
   if (r.caja && r.liso && r.cubre < .9) {
     const m = Math.max(r.caja[2] - r.caja[0], r.caja[3] - r.caja[1]) * .06 + 3;
     c = [Math.max(0, (r.caja[0] - m) / e), Math.max(0, (r.caja[1] - m) / e), Math.min(W, (r.caja[2] + m) / e), Math.min(H, (r.caja[3] + m) / e)];
   }
   const w = c[2] - c[0], h = c[3] - c[1], k = Math.min(1, 1280 / Math.max(w, h));
-  const lienzoFoto = aLienzo(img, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), c[0], c[1], w, h);
-  fotos[cual] = { lienzo: lienzoFoto, url: lienzoFoto.toDataURL("image/png") };
+  const lienzo = aLienzo(img, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), c[0], c[1], w, h);
+  return { lienzo, url: lienzo.toDataURL("image/png"), tolerancia };
 }
 
-function verRecorte() {
-  const c = $("recorte"), g = c.getContext("2d");
-  g.clearRect(0, 0, 240, 240);
-  if (!fotos.frente) return;
-  const o = fotos.frente.lienzo, k = 240 / Math.max(o.width, o.height), m = aLienzo(o, Math.max(1, Math.round(o.width * k)), Math.max(1, Math.round(o.height * k)), 0, 0, o.width, o.height);
-  const p = pixeles(m), r = motor.recortar(p.px, p.w, p.h, +$("tolerancia").value), d = new ImageData(p.px, p.w, p.h);
+function recortado(it, L) {
+  const p = pixeles(reducir(it.fotos.frente.lienzo, L)), r = motor.recortar(p.px, p.w, p.h, it.tolerancia), c = document.createElement("canvas"), d = new ImageData(p.px, p.w, p.h);
   for (let i = 0; i < r.m.length; i++) if (!r.m[i]) d.data[i * 4 + 3] = 0;
-  g.putImageData(d, (240 - p.w) >> 1, (240 - p.h) >> 1);
+  c.width = p.w; c.height = p.h; c.getContext("2d").putImageData(d, 0, 0);
+  return c;
+}
+function verRecorte() {
+  const g = $("recorte").getContext("2d");
+  g.clearRect(0, 0, 240, 240);
+  if (actual) { const c = recortado(actual, 240); g.drawImage(c, (240 - c.width) >> 1, (240 - c.height) >> 1); }
 }
 
-function esculpir(pl) {
-  obrero?.();
+/* Motor */
+function esculpir(it, plano) {
+  it.anular?.();
   const url = URL.createObjectURL(new Blob([`const motor = (${crearMotor})();
     onmessage = e => { try { const r = motor.construir(e.data); postMessage(r, [r.pos.buffer, r.nor.buffer, r.uv.buffer, r.idx.buffer, r.tex.buffer]); } catch (x) { postMessage({ error: String(x && x.message || x) }); } };`], { type: "text/javascript" }));
   return new Promise((bien, mal) => {
-    const w = new Worker(url), fin = () => { w.terminate(); URL.revokeObjectURL(url); obrero = null; };
-    obrero = () => { fin(); mal({ anulado: true }); };
+    const w = new Worker(url), fin = () => { w.terminate(); URL.revokeObjectURL(url); it.anular = null; };
+    it.anular = () => { fin(); mal({ anulado: true }); };
     w.onmessage = ({ data }) => { fin(); data.error ? mal(new Error(data.error)) : bien(data); };
     w.onerror = e => { e.preventDefault(); fin(); mal(new Error(e.message || "El motor 3D no ha arrancado.")); };
-    const det = +$("detalle").value;
-    w.postMessage({ frente: pixeles(fotos.frente.lienzo), espalda: fotos.espalda && pixeles(fotos.espalda.lienzo), lado: fotos.lado && pixeles(fotos.lado.lienzo),
-      plano: pl, tolerancia: +$("tolerancia").value, detalle: det, textura: det > 200 ? 1536 : 1024, grosor: +$("grosor").value });
+    const det = +$("detalle").value, f = it.fotos;
+    w.postMessage({ frente: pixeles(f.frente.lienzo), espalda: f.espalda && pixeles(f.espalda.lienzo), lado: f.lado && pixeles(f.lado.lienzo),
+      plano, tolerancia: it.tolerancia, detalle: det, textura: det > 200 ? 1536 : 1024, grosor: +$("grosor").value });
   });
 }
-
-function mostrar3d() {
-  if (!modelo3d) return;
-  const m = modelo3d, n = m.idx.length, k = escalaMM(), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) {   // de Y arriba a Z arriba
+async function rehacer(it, plano = it.plano) {
+  const r = await esculpir(it, plano);
+  r.alto = 0; for (let i = 1; i < r.pos.length; i += 3) r.alto = Math.max(r.alto, r.pos[i]);
+  it.modelo = r;
+  if (it === actual) mostrar3d();
+  return r;
+}
+/** Triángulos sueltos en milímetros, de Y arriba a Z arriba. */
+function triangulos(m) {
+  const n = m.idx.length, k = escalaMM(m), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
     const j = m.idx[i];
     pos[i * 3] = m.pos[j * 3] * k; pos[i * 3 + 1] = -m.pos[j * 3 + 2] * k; pos[i * 3 + 2] = m.pos[j * 3 + 1] * k;
     nor[i * 3] = m.nor[j * 3]; nor[i * 3 + 1] = -m.nor[j * 3 + 2]; nor[i * 3 + 2] = m.nor[j * 3 + 1];
     uv[i * 2] = m.uv[j * 2]; uv[i * 2 + 1] = m.uv[j * 2 + 1];
   }
-  cargarMalla(pos, { nor, uv, tex: m.tex, tw: m.tw, th: m.th });
+  return { pos, nor, uv };
+}
+function cargarModelo(m) { const t = triangulos(m); cargarMalla(t.pos, { nor: t.nor, uv: t.uv, tex: m.tex, tw: m.tw, th: m.th }); }
+function mostrar3d() {
+  if (modo !== "imagen") return;
+  const m = actual?.modelo;
+  $("descargar").disabled = !m;
+  if (!m) return;
+  cargarModelo(m);
   const [x, y, z] = malla.tam.map(v => v.toFixed(0));
-  $("datos").textContent = `${esEjemplo ? "Ejemplo · " : ""}${x} × ${y} × ${z} mm · ${(n / 3).toLocaleString("es")} triángulos · textura ${m.tw}×${m.th} · ${m.cerrado ? "malla cerrada" : "malla abierta"}`;
-  $("descargar").disabled = false;
+  $("datos").textContent = `${actual.estado === "ejemplo" ? "Ejemplo · " : ""}${x} × ${y} × ${z} mm · ${(m.idx.length / 3).toLocaleString("es")} triángulos · textura ${m.tw}×${m.th} · ${m.cerrado ? "malla cerrada" : "malla abierta"}`;
+}
+/** Las cuatro vistas de un modelo, aunque en pantalla haya otro. */
+function vistasDe(it) {
+  const antes = malla;
+  cargarModelo(it.modelo);
+  const c = cuatroVistas();
+  if (it !== actual || modo !== "imagen") { if (modo === "imagen" && actual?.modelo) cargarModelo(actual.modelo); else if (antes) cargarMalla(antes.datos); }
+  return c;
 }
 
-async function rehacer(pl = plano) {
-  const r = await esculpir(pl);
-  r.alto = 0; for (let i = 1; i < r.pos.length; i += 3) r.alto = Math.max(r.alto, r.pos[i]);
-  modelo3d = r;
-  if (modo === "imagen") mostrar3d();
-  return r;
-}
-async function rehacerAviso() {
-  if (!fotos.frente) return;
-  try { decir("Esculpiendo…"); await rehacer(); decir(""); }
-  catch (e) { if (!e.anulado) decir(e.message, true); }
-}
-
-/** La imagen recortada con una cuadrícula numerada, para que la IA lea coordenadas. */
-function cuadricula() {
-  const o = fotos.frente.lienzo, v = motor.prepararVista(pixeles(o), +$("tolerancia").value), M = 44, E = .9, c = document.createElement("canvas"), g = c.getContext("2d");
+/* IA */
+function cuadricula(it) {
+  const o = it.fotos.frente.lienzo, v = motor.prepararVista(pixeles(o), it.tolerancia), M = 44, E = .9, c = document.createElement("canvas"), g = c.getContext("2d");
   c.width = v.W * E + M * 2; c.height = v.H * E + M * 2;
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
   g.drawImage(o, v.x0 - M / E / v.esc, v.y0 - M / E / v.esc, (v.W + 2 * M / E) / v.esc, (v.H + 2 * M / E) / v.esc, 0, 0, c.width, c.height);
@@ -888,83 +927,222 @@ function cuadricula() {
     if (i <= v.W + 1) { g.beginPath(); g.moveTo(p, 20); g.lineTo(p, c.height - 20); g.stroke(); g.fillText(i, p - 10, 14); }
     if (i <= v.H + 1) { g.beginPath(); g.moveTo(34, p); g.lineTo(c.width - 20, p); g.stroke(); g.fillText(i, 3, p + 4); }
   }
-  return { blob: new Promise(r => c.toBlob(r, "image/png")), medidas: `El objeto ocupa x de 0 a ${Math.round(v.W)} e y de 0 a ${Math.round(v.H)}. ${v.liso ? "El fondo es liso." : "El fondo NO es liso: da el contorno."}` };
+  return { blob: aBlob(c), medidas: `El objeto ocupa x de 0 a ${Math.round(v.W)} e y de 0 a ${Math.round(v.H)}. ${v.liso ? "El fondo es liso." : "El fondo NO es liso: da el contorno."}` };
 }
-
-const planoValido = p => p && Array.isArray(p.partes) && p.partes.length > 0;
-function ocupado3d(si) {
-  $("crear3d").disabled = si; $("parar3d").hidden = !si;
-  $("corregir").disabled = si || !puedeVer || !plano; $("anterior3d").disabled = si || !planos.length;
-  for (const i of ["fotoFrente", "fotoEspalda", "fotoLado", "tolerancia", "detalle", "grosor"]) $(i).disabled = si;
-}
-async function preguntar(texto, imagenes) {
-  const p = await sample.json(texto, { images: imagenes, modelTier: "complex", cache: false, signal: corte3d.signal });
-  if (!planoValido(p)) throw { code: "invalid_json" };
+async function preguntar(partes, images) {
+  const p = await sample.json(partes.filter(Boolean).join("\n\n"), { images, modelTier: "complex", cache: false, signal: corte3d.signal });
+  if (!(p && p.listo === true) && !(p && Array.isArray(p.partes) && p.partes.length)) throw { code: "invalid_json" };
   return p;
 }
-async function aplicar(nuevo) {
-  const antes = plano;
-  await rehacer(nuevo);
-  if (antes) planos = [...planos.slice(-9), antes];
-  plano = nuevo;
+async function aplicar(it, nuevo) {
+  await rehacer(it, nuevo);
+  if (it.plano) it.planos = [...(it.planos || []).slice(-9), it.plano];
+  it.plano = nuevo;
 }
 
-async function crear3d(correccion) {
-  if (!fotos.frente) { decir("Elige primero una imagen.", true); return; }
-  corte3d = new AbortController();
-  ocupado3d(true);
-  let fase = "";
-  try {
-    if (!correccion) { decir("Esculpiendo un primer volumen a partir de la silueta…"); if (!esEjemplo) { plano = null; planos = []; await rehacer(null); } }
-    if (!puedeVer) { if (esEjemplo) await rehacer(); decir(sample ? "Tu cuenta no permite enviar imágenes a la IA desde aquí. El volumen sale solo de la silueta." : ""); return; }
-    esEjemplo = false;
-    const c = cuadricula(), base = await c.blob, extras = [], notas = [];
-    for (const [k, t] of [["espalda", "por detrás"], ["lado", "de lado, con el frente mirando a la izquierda"]]) if (fotos[k]) { extras.push(await (await new Promise(r => fotos[k].lienzo.toBlob(r, "image/png")))); notas.push(`La imagen ${extras.length + 1} es el mismo objeto visto ${t}, sin cuadrícula: úsala para acertar el fondo y los colores.`); }
-    if (!correccion) {
-      decir("La IA está estudiando el volumen de cada parte… suele tardar uno o dos minutos.");
-      await aplicar(await preguntar([GUIA_IMAGEN, c.medidas, ...notas].join("\n\n"), [base, ...extras]));
-      fase = "revision";
+/** Todo el proceso de una imagen, de principio a fin. */
+async function procesar(it, correccion) {
+  const dice = t => { it.detalle = t; pintarCola(); };
+  it.estado = "trabajando";
+  if (!correccion) { dice("Sacando el volumen de la silueta"); await rehacer(it, it.plano); }
+  dice("Conectando con la IA");
+  await conexion;
+  if (!puedeVer) { it.estado = "listo"; dice("Solo silueta, sin IA"); return; }
+  const c = cuadricula(it), base = await c.blob, extras = [], notas = [];
+  for (const [k, t] of [["espalda", "por detrás"], ["lado", "de lado, con el frente mirando a la izquierda"]]) if (it.fotos[k]) { extras.push(await aBlob(it.fotos[k].lienzo)); notas.push(`La imagen ${extras.length + 1} es el mismo objeto visto ${t}, sin cuadrícula: úsala para acertar el fondo y los colores.`); }
+  if (!correccion && !it.creado) {
+    dice("La IA estudia el volumen (1 o 2 min)");
+    const p = await preguntar([GUIA_IMAGEN, c.medidas, ...notas], [base, ...extras]);
+    if (!p.partes) throw { code: "invalid_json" };
+    await aplicar(it, p);
+    it.creado = true;
+    if (typeof p.nombre === "string" && p.nombre.trim()) it.nombre = p.nombre.trim().slice(0, 60);
+    guardarCola();
+  }
+  const vueltas = correccion ? 1 : REVISIONES;
+  for (let n = 1; n <= vueltas; n++) {
+    dice(correccion ? "La IA aplica tu corrección" : `La IA compara y corrige (${n} de ${vueltas})`);
+    let p;
+    try {
+      p = await preguntar([GUIA_IMAGEN, c.medidas, GUIA_REVISION, correccion && "Lo más importante es esta corrección que pide la persona, así que esta vez no respondas «listo»: " + correccion, "JSON actual:\n" + JSON.stringify(it.plano)], [base, await vistasDe(it)]);
+      if (p.listo) break;
+      const antes = it.modelo.cobertura;
+      await aplicar(it, p);
+      if (!correccion && it.modelo.cobertura < antes - .08) { it.plano = it.planos.pop(); await rehacer(it); break; }   // ha empeorado
+    } catch (e) {
+      // ya hay un modelo: un fallo en la revisión no lo estropea, salvo que se haya parado o no quede uso
+      if (correccion || e.anulado || ["cancelled", "rate_limited", "not_granted", "session_expired"].includes(e.code)) throw e;
+      break;
     }
-    decir(correccion ? "La IA está corrigiendo el modelo…" : "Ya hay una versión. La IA la compara con tu imagen y la corrige…");
-    const vistas = await cuatroVistas();
-    await aplicar(await preguntar([GUIA_IMAGEN, c.medidas, GUIA_REVISION, correccion ? "Lo más importante es esta corrección que pide la persona: " + correccion : "", "JSON actual:\n" + JSON.stringify(plano)].join("\n\n"), [base, vistas]));
-    if (correccion) $("correccion").value = "";
-    decir("Modelo terminado. Gíralo para revisarlo.");
-  } catch (e) {
-    if (e.anulado) return;
-    if (e.code === "cancelled") decir("Detenido. Se queda la última versión.");
-    else if (fase === "revision") decir("Modelo creado. La revisión automática no se ha completado; puedes pedir correcciones a mano.");
-    else if (e.code === "invalid_json") decir("La IA no ha devuelto un modelo válido. Vuelve a intentarlo.", true);
-    else decir(MENSAJES[e.code] || (e.code ? "La IA no ha respondido. Vuelve a intentarlo." : e.message), true);
-  } finally { ocupado3d(false); }
+    guardarCola();
+  }
+  it.estado = "listo"; dice("Terminado");
 }
 
-async function elegir(cual, archivo) {
-  if (!archivo) return;
-  const url = URL.createObjectURL(archivo);
-  try {
-    await ponerFoto(cual, url);
-    if (cual === "frente") { fotos = { frente: fotos.frente }; plano = null; planos = []; esEjemplo = false; for (const i of ["cajaEspalda", "cajaLado"]) $(i).classList.remove("puesta"); }
-    if (cual !== "frente") $(cual === "espalda" ? "cajaEspalda" : "cajaLado").classList.add("puesta");
-    verRecorte();
-    await rehacerAviso();
-    if (cual === "frente" && !$("estado").classList.contains("error")) decir(puedeVer ? "Este es el volumen rápido de la silueta. Revisa el recorte y pulsa Crear en 3D." : "");
-  } catch (e) { decir(e.message, true); }
-  finally { URL.revokeObjectURL(url); ocupado3d(false); }
+function textoError(e) {
+  if (e.code === "invalid_json") return "La IA no ha devuelto un modelo válido. Vuelve a intentarlo.";
+  return MENSAJES[e.code] || (e.code ? "La IA no ha respondido. Vuelve a intentarlo." : e.message);
 }
-for (const [id, cual] of [["fotoFrente", "frente"], ["fotoEspalda", "espalda"], ["fotoLado", "lado"]]) $(id).onchange = e => { elegir(cual, e.target.files[0]); e.target.value = ""; };
-const zona = $("zona");
+
+/** Va sacando trabajo de la cola, de uno en uno, hasta vaciarla. */
+async function trabajar() {
+  if (enMarcha) return;
+  let it;
+  while ((it = cola.find(x => x.estado === "espera"))) {
+    enMarcha = it; corte3d = new AbortController();
+    const correccion = it.correccion; it.correccion = null;
+    if (!actual || actual.estado === "ejemplo") verModelo(it);
+    try {
+      await procesar(it, correccion);
+      if (correccion && $("correccion").value.trim() === correccion) $("correccion").value = "";
+    } catch (e) {
+      const parada = e.anulado || e.code === "cancelled", sinUso = ["rate_limited", "not_granted", "session_expired"].includes(e.code);
+      if (cola.includes(it)) {
+        it.correccion = correccion;
+        it.estado = parada || sinUso ? "pausa" : "error";
+        it.detalle = parada ? (it.plano ? "Parado; se guarda lo hecho" : "Parado") : textoError(e);
+      }
+      if (parada || sinUso) for (const x of cola) if (x.estado === "espera") { x.estado = "pausa"; x.detalle = "En pausa"; }
+      if (sinUso) decir(textoError(e), true);
+    }
+    enMarcha = null;
+    if (it !== actual) it.modelo = null;   // se rehace al abrirlo; así no llena la memoria
+    guardarCola(); pintarCola();
+  }
+}
+function encolar(it, correccion) { it.correccion = correccion || null; it.estado = "espera"; it.detalle = "En cola"; decir(""); pintarCola(); trabajar(); }
+
+/* Lista */
+function pintarCola() {
+  const mios = cola.filter(x => x.estado !== "ejemplo"), lista = $("cola");
+  $("cajaCola").hidden = !mios.length;
+  lista.replaceChildren(...mios.map(it => {
+    const li = document.createElement("li"), ver = document.createElement("button"), img = document.createElement("img"), nom = document.createElement("span"), est = document.createElement("span"), x = document.createElement("button");
+    li.className = it === actual ? "actual" : ""; ver.className = "ver"; nom.className = "nom"; x.className = "quitar";
+    est.className = "est " + (it.estado === "listo" ? "listo" : it.estado === "error" ? "error" : "");
+    img.src = it.mini ||= recortado(it, 80).toDataURL(); img.alt = "";
+    nom.textContent = it.nombre; est.textContent = it.detalle || ""; x.textContent = "✕"; x.setAttribute("aria-label", "Quitar " + it.nombre);
+    ver.onclick = () => verModelo(it);
+    x.onclick = () => quitar(it);
+    ver.append(img, nom, est); li.append(ver, x);
+    return li;
+  }));
+  const libre = actual && actual !== enMarcha && actual.estado !== "espera";
+  $("parar3d").hidden = !enMarcha;
+  $("continuar").hidden = !!enMarcha || !mios.some(x => x.estado === "pausa" || x.estado === "error");
+  $("descargarTodo").hidden = !!enMarcha || mios.filter(x => x.estado === "listo").length < 2;
+  $("corregir").disabled = !libre || !puedeVer || !actual.plano;
+  $("crear3d").disabled = !libre || !puedeVer;
+  $("anterior3d").disabled = !libre || !actual.planos?.length;
+  for (const i of ["fotoEspalda", "fotoLado", "tolerancia"]) $(i).disabled = !libre;
+  $("cajaEspalda").classList.toggle("puesta", !!actual?.fotos.espalda);
+  $("cajaLado").classList.toggle("puesta", !!actual?.fotos.lado);
+}
+function verModelo(it) {
+  if (actual && actual !== it && actual !== enMarcha) actual.modelo = null;
+  actual = it;
+  $("tolerancia").value = it.tolerancia;
+  verRecorte(); pintarCola();
+  if (it.modelo) mostrar3d(); else if (it !== enMarcha) rehacerAviso(); else { $("descargar").disabled = true; $("datos").textContent = "Construyendo…"; }
+}
+function quitar(it) {
+  if (it === enMarcha) corte3d.abort();
+  it.anular?.();
+  cola = cola.filter(x => x !== it);
+  if (it === actual) { actual = null; if (cola.length) verModelo(cola[0]); else ponerEjemplo(); }
+  guardarCola(); pintarCola();
+}
+async function rehacerAviso() {
+  const it = actual;
+  if (!it) return;
+  try { decir("Esculpiendo…"); await rehacer(it); decir(""); }
+  catch (e) { if (!e.anulado) decir(e.message, true); }
+}
+
+/* Entrada de imágenes */
+async function recibir(archivos) {
+  const fallos = [];
+  decir("");
+  for (const a of archivos) {
+    if (cola.length >= MAX_COLA) { fallos.push(`Caben ${MAX_COLA} modelos. Quita alguno para añadir más.`); break; }
+    const url = URL.createObjectURL(a);
+    try {
+      const f = await prepararFoto(url), it = { id: Date.now() + Math.random(), nombre: a.name.replace(/\.\w+$/, "") || "Imagen", fotos: { frente: f }, tolerancia: f.tolerancia, plano: null, planos: [], estado: "espera", detalle: "En cola" };
+      if (actual?.estado === "ejemplo") { cola = cola.filter(x => x !== actual); actual.anular?.(); actual = null; }
+      cola.push(it);
+      if (!actual) { actual = it; $("tolerancia").value = it.tolerancia; verRecorte(); }
+      pintarCola(); trabajar();
+    } catch (e) { fallos.push(`${a.name}: ${e.message}`); }
+    finally { URL.revokeObjectURL(url); }
+  }
+  guardarCola();
+  if (fallos.length) decir(fallos.join("\n"), true);
+}
+$("fotoFrente").onchange = e => { const f = [...e.target.files]; e.target.value = ""; recibir(f); };
+for (const [id, cual] of [["fotoEspalda", "espalda"], ["fotoLado", "lado"]]) $(id).onchange = async e => {
+  const a = e.target.files[0], it = actual; e.target.value = "";
+  if (!a || !it) return;
+  const url = URL.createObjectURL(a);
+  try {
+    it.fotos[cual] = await prepararFoto(url);
+    if (it.estado === "ejemplo") await rehacerAviso(); else it.creado = false, encolar(it);   // con más información, se rehace solo
+    pintarCola(); guardarCola();
+  } catch (x) { decir(x.message, true); }
+  finally { URL.revokeObjectURL(url); }
+};
+const zona = $("zona"), soloImagenes = l => [...(l || [])].filter(f => f.type.startsWith("image/"));
 zona.ondragover = e => { e.preventDefault(); zona.classList.add("encima"); };
 zona.ondragleave = () => zona.classList.remove("encima");
-zona.ondrop = e => { e.preventDefault(); zona.classList.remove("encima"); if (!$("crear3d").disabled) elegir("frente", [...e.dataTransfer.files].find(f => f.type.startsWith("image/"))); };
-addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/")); if (f && modo === "imagen" && !$("crear3d").disabled) elegir("frente", f); });
+zona.ondrop = e => { e.preventDefault(); zona.classList.remove("encima"); recibir(soloImagenes(e.dataTransfer.files)); };
+addEventListener("paste", e => { const f = soloImagenes(e.clipboardData?.files); if (f.length && modo === "imagen") recibir(f); });
+
 let esperaR;
-for (const i of ["tolerancia", "detalle", "grosor"]) $(i).addEventListener("input", () => { if (i === "tolerancia") verRecorte(); clearTimeout(esperaR); esperaR = setTimeout(rehacerAviso, 350); });
+const pronto = () => { clearTimeout(esperaR); esperaR = setTimeout(() => { if (actual !== enMarcha) rehacerAviso(); }, 350); };
+$("tolerancia").addEventListener("input", () => { if (!actual || actual === enMarcha) return; actual.tolerancia = +$("tolerancia").value; actual.mini = null; verRecorte(); pronto(); });
+for (const i of ["detalle", "grosor"]) $(i).addEventListener("input", pronto);
 $("altura").onchange = mostrar3d;
-$("crear3d").onclick = () => crear3d();
-$("corregir").onclick = () => { const t = $("correccion").value.trim(); if (t) crear3d(t); else decir("Escribe qué hay que corregir.", true); };
-$("parar3d").onclick = () => { corte3d?.abort(); };
-$("anterior3d").onclick = async () => { plano = planos.pop() || plano; await rehacerAviso(); ocupado3d(false); };
+$("crear3d").onclick = () => { actual.creado = false; encolar(actual); };
+$("corregir").onclick = () => { const t = $("correccion").value.trim(); if (t) encolar(actual, t); else decir("Escribe qué hay que corregir.", true); };
+$("parar3d").onclick = () => { corte3d?.abort(); enMarcha?.anular?.(); };
+$("continuar").onclick = () => { for (const x of cola) if (x.estado === "pausa" || x.estado === "error") { x.estado = "espera"; x.detalle = "En cola"; } decir(""); pintarCola(); trabajar(); };
+$("anterior3d").onclick = async () => { actual.plano = actual.planos.pop() || actual.plano; pintarCola(); await rehacerAviso(); guardarCola(); };
+$("descargarTodo").onclick = async () => {
+  const b = $("descargarTodo"), listos = cola.filter(x => x.estado === "listo"), todo = {};
+  b.disabled = true;
+  try {
+    for (const [i, it] of listos.entries()) {
+      decir(`Preparando ${i + 1} de ${listos.length}: ${it.nombre}`);
+      const m = it.modelo || await rehacer(it);
+      for (const [n, d] of Object.entries(await paquete(m))) todo[`${String(i + 1).padStart(2, "0")}-${nombreArchivo(it.nombre)}/${n}`] = d;
+      if (it !== actual) it.modelo = null;
+    }
+    await guardarArchivo("modelos-3d.zip", zip(todo)); decir("");
+  } catch (e) { decir(e.code === "declined" ? "" : "No se ha podido descargar. Inténtalo de nuevo.", e.code !== "declined"); }
+  b.disabled = false;
+};
+
+/* La cola se guarda en este navegador */
+const almacen = (modoTx, f) => new Promise((bien, mal) => {
+  const a = indexedDB.open("generador3d", 1);
+  a.onupgradeneeded = () => a.result.createObjectStore("datos");
+  a.onerror = () => mal(a.error);
+  a.onsuccess = () => { const q = f(a.result.transaction("datos", modoTx).objectStore("datos")); q.onsuccess = () => { a.result.close(); bien(q.result); }; q.onerror = () => { a.result.close(); mal(q.error); }; };
+});
+function guardarCola() {
+  const datos = cola.filter(x => x.estado !== "ejemplo").map(({ id, nombre, tolerancia, plano, planos, estado, detalle, correccion, creado, fotos }) =>
+    ({ id, nombre, tolerancia, plano, planos, estado, detalle, correccion, creado, fotos: Object.fromEntries(Object.entries(fotos).map(([k, f]) => [k, f.url])) }));
+  try { almacen("readwrite", s => s.put(datos, "cola")).catch(() => {}); } catch {}
+}
+async function recuperarCola() {
+  let datos; try { datos = await almacen("readonly", s => s.get("cola")); } catch {}
+  for (const d of datos || []) try {
+    const fotos = {};
+    for (const [k, u] of Object.entries(d.fotos)) { const i = await abrirImagen(u); fotos[k] = { url: u, lienzo: aLienzo(i, i.naturalWidth, i.naturalHeight) }; }
+    // lo que quedó a medias espera a que la persona pulse Continuar: así no gasta sin permiso
+    if (d.estado === "espera" || d.estado === "trabajando") { d.estado = "pausa"; d.detalle = "Se quedó a medias"; }
+    cola.push({ ...d, fotos });
+  } catch {}
+}
 
 function cambiarModo(m) {
   modo = m;
@@ -972,23 +1150,25 @@ function cambiarModo(m) {
   $("soloMalla").parentElement.hidden = m !== "imagen";
   $("descargar").disabled = true;
   decir("");
-  if (m === "texto") actualizar(); else if (modelo3d) mostrar3d(); else rehacerAviso();
+  if (m === "texto") actualizar(); else if (actual) verModelo(actual);
 }
 $("tabImagen").onclick = () => cambiarModo("imagen");
 $("tabTexto").onclick = () => cambiarModo("texto");
 
+async function ponerEjemplo() {
+  const f = await prepararFoto("data:image/svg+xml;charset=utf-8," + encodeURIComponent(EJEMPLO_IMAGEN.svg));
+  if (cola.length) return;
+  const it = { id: 0, nombre: "Ejemplo", fotos: { frente: f }, tolerancia: f.tolerancia, plano: EJEMPLO_IMAGEN.plano, planos: [], estado: "ejemplo" };
+  cola = [it]; verModelo(it);
+}
 async function arrancarImagen(previo) {
   try {
-    if (previo?.fotos?.frente) {
-      (previo.ajustes || []).forEach((v, i) => { $(AJUSTES[i]).value = v; });
-      for (const [k, u] of Object.entries(previo.fotos)) await ponerFoto(k, u);
-      plano = previo.plano || null; $("correccion").value = previo.correccion || "";
-    } else {
-      await ponerFoto("frente", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(EJEMPLO_IMAGEN.svg));
-      plano = EJEMPLO_IMAGEN.plano; esEjemplo = true;
-    }
-    verRecorte();
-    await rehacerAviso();
+    (previo?.ajustes || []).forEach((v, i) => { if (v) $(AJUSTES[i]).value = v; });
+    $("correccion").value = previo?.correccion || "";
+    const subidas = cola.length;
+    await recuperarCola();
+    if (subidas) return;
+    if (cola.length) verModelo(cola[cola.length - 1]); else await ponerEjemplo();
   } catch (e) { decir(e.message, true); }
 }
 
@@ -1000,7 +1180,7 @@ async function conectar() {
   sample = await claude.use("sample");
   if (!sample) $("sinIA").hidden = false;
   else puedeVer = !!(await sample.limits().catch(() => null))?.images;
-  $("corregir").disabled = !puedeVer || !plano || !$("parar3d").hidden;
+  pintarCola();
   ocupado(!$("parar").hidden);
 }
 
@@ -1012,12 +1192,12 @@ function arrancar(previo) {
     $("deshacer").disabled = !historial.length;
   }
   $("codigo").value = codigo;
+  conexion = conectar();
   cambiarModoInicial(previo);
-  conectar();
 }
 async function cambiarModoInicial(previo) {
-  if (previo?.modo === "texto") cambiarModo("texto");
   await arrancarImagen(previo);
+  if (previo?.modo === "texto") cambiarModo("texto");
 }
 window.claude?.hot?.snapshot?.(instantanea);
 if (window.claude?.hot?.ready) window.claude.hot.ready(arrancar);
