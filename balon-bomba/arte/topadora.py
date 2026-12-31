@@ -1,13 +1,37 @@
-# TOPADORA: excavadora corta con pala curva enorme, cabina atrás y ruedas gordas
-from piezas import *
-grupo('cuerpo',3.2); X,RR=1.12,.68; Z=(-.75,1.2)
-def cu(p):
-    q=mir(p); d=su(loft(p,[(-1.5,0,1.0,.56,.34,5),(-.4,0,1.06,.62,.38,5),(.3,0,1.08,.66,.38,5)]),loft(p,[(.1,0,.98,.7,.36,6),(1.9,0,1.0,.78,.4,6)]),.06); d=su(d,box(p,(0,2.18,.95),(.78,.07,.72),.05),.01); return d+rui(p,1.8,2)*.006
-pieza('pint',cu,.013); pieza('vidrio',lambda p:box(p,(0,1.72,.95),(.62,.42,.56),.08),.014)
-pieza('oscuro',lambda p:u(*[box(mir(p),(.66,1.75,z),(.05,.44,.05),.02) for z in(.36,1.52)],box(p,(0,.62,.2),(.5,.2,1.5),.05),*[box(p,(0,1.0+i*.12,-1.52),(.42,.025,.03),.01) for i in range(-2,3)]),.012)
-def pala(p): c=p[1]-.75; z=-2.02-.34*np.clip(np.abs(c)/.72,0,1.3)**2; d=np.maximum(np.maximum(np.abs(p[2]-z)*.75-.07,np.abs(c)-.74),np.abs(p[0])-1.42); return u(d,np.maximum(np.maximum(np.abs(mir(p)[0]-1.4)-.05,np.abs(c)-.76),np.abs(p[2]+2.12)-.32),*[box(p,(x,.8,-1.92),(.06,.6,.08),.02) for x in(-.8,0,.8)])
-pieza('pint',pala,.013); pieza('acero',lambda p:u(box(p,(0,.1,-2.4),(1.46,.08,.14),.02),*[cap(p,(x,.12,-2.4),(x,.08,-2.68),.09,.03) for x in np.linspace(-1.25,1.25,6)]),.011)
-pieza('acero',lambda p:u(tubo(mir(p),[(.72,1.05,.4),(.84,1.1,-.6),(.76,.7,-1.9)],[.11,.11,.1]),cil(mir(p),(.5,1.25,-.5),(.5,.95,-1.3),.09)),.012); pieza('cromo',lambda p:u(cil(mir(p),(.5,.98,-1.2),(.5,.78,-1.9),.05),re(tubo(p,[(.3,1.3,-.8),(.3,2.0,-.8),(.3,2.2,-.68)],.08),sph(p,(.3,2.24,-.62),.075),.01)),.009)
-pieza('luza',lambda p:u(cil(p,(0,2.24,1.2),(0,2.42,1.2),.12),),.009); pieza('luzb',lambda p:u(box(mir(p),(.55,2.2,.24),(.12,.07,.05),.02),box(mir(p),(.4,1.24,-1.5),(.1,.07,.05),.02)),.009); pieza('luz',lambda p:box(mir(p),(.6,1.2,1.92),(.1,.1,.04),.02),.009)
-pieza('ama',lambda p:u(box(p,(0,.9,1.98),(.8,.26,.1),.03)),.012); pieza('negro',lambda p:u(*[aleta_(mir(p),X,RR,z,.26,.035) for z in Z]),.012)
-grupo('rueda',1.2); rueda_(RR,.32,10,'ama'); guarda('topadora',cuatro(X,RR,*Z))
+# TOPADORA: camión pesado con hoja de bulldozer, brazos hidráulicos, jaula y chimeneas
+from duro import *
+grupo('cuerpo',3.2); X,RR=1.10,.62; Z=(-1.05,1.32)
+LAD=[(-1.78,.72),(-1.84,.92),(-1.80,1.40),(-.45,1.52),(-.45,.70)]; ANC=[(-1.9,.50),(-1.2,.56),(-.4,.62)]; SEC=[(.6,0),(1.3,0),(1.52,.10)]
+def cap_(p):   # capó y chasis
+    d=casco(p,LAD,ANC,SEC,.03); d=re(d,box(p,(0,1.10,-1.85),(.38,.24,.10),.02),.01); d=re(d,mx(lamas(mir(p),(.60,1.06,-1.10),(.06,.16,.34),7,'y',.5),-9),.004); return d+rui(p,1,2)*.003
+pieza('pint',cap_,.0095)
+CAB=[(-.50,.86),(-.52,1.48),(-.32,2.16),(.62,2.20),(.78,1.40),(.78,.86)]; ACA=[(-.6,.74),(.9,.76)]; SCA=[(.8,0),(1.45,0),(2.2,.12)]
+CA=lambda p:casco(p,CAB,ACA,SCA,.03); VL=[(-.36,1.50),(-.20,2.02),(.50,2.04),(.60,1.50)]
+def cab(p):
+    d=np.maximum(CA(p),-(CA(p)+.05)); d=re(d,placa(p,VL,'x',.3,1.4),.01); d=re(d,mx(np.abs(p[0])-.56,1.54-p[1],p[1]-2.04),.01); d=junta(d,p,[(-.42,.92),(-.42,1.44),(-.26,2.08),(.56,2.10),(.66,1.44),(.66,.92)],ex=-.0); return d+rui(p,1,2)*.002
+pieza('pint',cab,.0095); pieza('vidrio',lambda p:CA(p)+.03,.013)
+pieza('oscuro',lambda p:u(mx(np.abs(CA(p)-.02)-.010,placa(p,VL,'x',.3,1.4),np.abs(((p[2]/.11)%1)-.5)*.11-.012),mx(np.abs(CA(p)-.02)-.010,np.abs(p[0])-.56,1.54-p[1],p[1]-2.04,np.abs(((p[0]/.11)%1)-.5)*.11-.012)),.0085)
+def caj(p):   # caja trasera con chatarra y contrapeso
+    q=mir(p); a=re(box(p,(0,1.18,1.46),(.78,.36,.66),.02),box(p,(0,1.40,1.46),(.72,.42,.60),.02),.01); return u(a,*[box(q,(.79,1.20,z),(.03,.36,.035),.008) for z in(.90,1.28,1.66,2.04)],box(q,(.80,1.52,1.46),(.035,.035,.68),.01))
+pieza('blind',caj,.010)
+def tra(p):
+    r=np.random.RandomState(5); o=[]
+    for i in range(16): c=(r.uniform(-.5,.5),r.uniform(1.25,1.62),r.uniform(1.05,1.9)); q=rot(rot(mv(p,c),'y',r.uniform(0,180)),'x',r.uniform(-45,45)); o.append(box(q,(0,0,0),(r.uniform(.08,.28),r.uniform(.03,.10),r.uniform(.08,.24)),.01) if i%3 else cil3(q,(0,0,0),'y',r.uniform(.06,.12),r.uniform(.08,.2)))
+    return u(*o)
+pieza('acero',tra,.010); pieza('goma',lambda p:u(tor(rot(mv(p,(.25,1.66,1.62)),'x',24),(0,0,0),.27,.10),tor(rot(mv(p,(-.30,1.62,1.25)),'z',20),(0,0,0),.24,.09)),.010)
+# hoja
+PH=[(-2.62,.02),(-2.70,.05),(-2.52,.32),(-2.44,.62),(-2.50,.92),(-2.66,1.16),(-2.60,1.19),(-2.40,.98),(-2.32,.62),(-2.40,.28)]
+def hoj(p):
+    q=mir(p); d=placa(p,PH,'x',-1,1.50,.008); return u(d,*[box(q,(x,.62,-2.34),(.035,.52,.07),.01) for x in(.30,.86,1.42)],box(p,(0,.32,-2.32),(1.46,.05,.06),.01),box(p,(0,.94,-2.34),(1.46,.05,.06),.01),placa(q,[(-2.86,.02),(-2.72,1.24),(-2.30,1.10),(-2.30,.10)],'x',1.49,1.53,.008))
+pieza('acero',hoj,.0095); perno(hoj,[(x,.13,-4) for x in np.linspace(-1.35,1.35,13)],(0,0,1),.022); pieza('hueso',lambda p:u(*[placa(mv(mir(p),(x,0,0)),[(-2.88,.0),(-2.62,.10),(-2.58,.02)],'x',-.05,.05,.008) for x in(.16,.52,.88,1.24)]),.009)
+def bra(p):
+    q=mir(p); return u(placa(q,[(-2.36,.42),(-2.36,.60),(-1.0,.92),(.10,.86),(.10,.70),(-1.0,.72)],'x',.62,.72,.01) if 1 else 0,*[cil3(q,c,'x',.07,.09) for c in((.67,.52,-2.30),(.67,.78,0))])
+pieza('ama',bra,.0095)
+pieza('cromo',lambda p:u(cap(mir(p),(.46,1.16,-1.62),(.46,.92,-2.34),.030)),.008); pieza('oscuro',lambda p:u(cap(mir(p),(.46,1.28,-1.26),(.46,1.05,-1.95),.055),tubos(mir(p),[[(.50,1.30,-1.3),(.56,1.46,-1.6),(.50,1.12,-1.92)]],.012)),.008)
+pieza('oscuro',lambda p:u(box(p,(0,.66,.1),(.48,.13,1.95),.03),lamas(p,(0,1.10,-1.80),(.36,.22,.03),8,'x',.35),*[cil(p,(-.95,RR,z),(.95,RR,z),.11,.02) for z in Z],box(p,(0,.66,2.12),(.95,.08,.07),.015)),.011)
+pieza('pint',lambda p:u(*[arco(p,.86,1.42,RR,z,.018,.09,RR*1.0) for z in Z]),.0095)
+pieza('blind',lambda p:u(box(mir(p),(.88,.84,.20),(.13,.17,.26),.02),*[box(mir(p),(.95,y,.20),(.10,.012,.24),.006) for y in(.48,.62)],placa(p,[(-.62,-.62),(-.66,.70),(.66,.70),(.62,-.62)],'y',2.24,2.265,.008)),.0095)
+pieza('cromo',lambda p:u(*[re(u(cap(mir(p),(.70,1.30,-.52),(.70,2.34,-.50),.055),cap(mir(p),(.70,1.45,-.52),(.70,1.95,-.51),.078),cap(mir(p),(.70,2.34,-.50),(.70,2.50,-.42),.055)),cap(mir(p),(.70,2.42,-.47),(.70,2.66,-.33),.043),.005)]),.008)
+pieza('negro',lambda p:u(tubos(mir(p),[[(.62,1.44,-1.72),(.64,1.70,-1.66),(.66,2.26,-.66)],[(.66,2.26,-.60),(.68,2.28,.66),(.74,1.5,.86)]],.030),cap(p,(-.64,1.70,-1.66),(.64,1.70,-1.66),.028),*[faro(p,(x,2.36,-.60),.085,.055)[0] for x in(-.46,-.16,.16,.46)],*[faro(mir(p),(.46,1.60,-1.72),.095,.06)[0]]),.0085)
+pieza('luza',lambda p:u(*[faro(p,(x,2.36,-.60),.085,.055)[1] for x in(-.46,-.16,.16,.46)],torno(p,(0,2.30,.45),'y',[(-.03,.0),(-.03,.075),(.10,.065),(.14,.03),(.14,0)])),.0075); pieza('luzb',lambda p:faro(mir(p),(.46,1.60,-1.72),.095,.06)[1],.0075); pieza('luz',lambda p:box(mir(p),(.78,.68,2.195),(.09,.05,.012),.008),.0075)
+grupo('rueda',1.2); rueda_(RR,.25,16,'ama','acero'); guarda('topadora',cuatro(X,RR,*Z))

@@ -29,27 +29,52 @@ def pinta(n,a):
     for d in(f'dibujos/{n}.py',os.path.join(os.path.dirname(__file__),'dibujos',f'{n}.py')):
         if os.path.exists(d): e=importlib.util.spec_from_file_location('dib',d); m=importlib.util.module_from_spec(e); e.loader.exec_module(m); m.dibuja(k); break
     c,met,rug,d_,ox,su,alt=k.c,k.met,k.rug,k.des,k.ox,k.su,k.alt; suelo=y if not hasattr(k,'suelo') else k.suelo
-    # 1 variación y cantos gastados (can marca los cantos)
-    c=c*(1+.10*n1+.07*n2)[...,None]; con=np.clip(ss(.03,.30,1-can)*(1-ss(.1,.5,1-ao)),0,1)*ss(.22,.42,can); pint=(met<.3)&~es('goma','vidrio','saco','madera','luz','luza','gola')
-    w=ss(.42,.62,con*.95+n3*.22+n2*.18)*d_; chip=ss(.80,.92,n3*.7+n2*.5+con*.35)*d_; w=np.where(pint,np.maximum(w,chip),0); borde=np.where(pint,np.clip(Gf(w,2.2)*2.2,0,1)*(1-w),0)
-    c=mezcla(c,borde*.7,[.075,.034,.016]); c=c*(1-w[...,None])+np.array([.30,.295,.285],np.float32)*(1+.3*n4[...,None])*w[...,None]; met=met*(1-w)+.85*w; rug=rug*(1-w)+.38*w; alt=alt-w*.5
-    pul=np.where(~pint&(met>.4),ss(.25,.75,con)*d_,0); c=c*(1+pul[...,None]*1.1); rug=rug-pul*.14
-    # 2 óxido: en huecos y chorreando
-    q=np.clip(ss(.34,.8,(1-ao)*.6+n2*.42+hil*.36)*ox*(~es('goma','vidrio')),0,1)*.85; c=c*(1-q[...,None])+np.array([.19,.072,.022])*(1+.45*n3[...,None])*(1+.25*n4[...,None])*q[...,None]; met=met*(1-q*.9); rug=rug*(1-q)+.86*q; alt=alt+q*n4*.4
-    # 3 materiales con carácter: verdín, trama y veta
-    b=es('bronce'); c=np.where(b[...,None],c*np.array([1.1,1.18,1.]),c); rug=np.where(b,.3,rug); q=b*ss(.42,.95,(1-ao)*.95+n2*.35+hil*.25)*.85; c=c*(1-q[...,None])+np.array([.055,.20,.155])*(1+.4*n3[...,None])*q[...,None]; met=met*(1-q*.8); rug=rug*(1-q)+.8*q
-    b=es('saco'); tr=np.sin(x*150)*np.sin(y*170)*.5+np.sin(z*150)*np.sin(y*170)*.5; alt=alt+b*tr*.5; c=np.where(b[...,None],c*(1+.12*tr[...,None]+.16*n2[...,None]),c)
-    b=es('madera'); ve=rui((x*16,y*16,z*1.2),1,3,6); c=np.where(b[...,None],c*(1+.6*ve[...,None]),c); alt=alt+b*ve*.6
-    # 4 arañazos, mugre de rincones y polvo de abajo
-    q=ss(.93,1.05,np.abs(arr)+n2*.18)*d_*pint*.45; c=c*(1-q[...,None])+np.minimum(c*1.6+.05,.6)*q[...,None]
-    m=np.clip((ss(.25,.95,1-ao)*.62+ss(.45,1.05,hil*.8+(1-ao)*.6)*.42)*su,0,.8); c=mezcla(c,m,[.028,.02,.014]); rug=rug*(1-m*.7)+.88*m*.7; met=met*(1-m*.45)
-    if a.polvo: q=ss(1.15,.1,suelo+n1*.35)*a.polvo*(~es('luz','luza')); c=c*(1-q[...,None])+np.array([.20,.155,.105])*(1+.3*n2[...,None])*q[...,None]; rug=rug*(1-q)+.92*q; met=met*(1-q*.8)
-    c=c*(.6+.4*np.clip(ao*1.25,0,1))[...,None]*1.12; c=np.where((luz>0)[...,None],g3(i),c)
+    # normales de la forma, para proyectar las fotos
+    Po=np.stack([Gf(q,.8) for q in p],-1); gx_=np.gradient(Po,axis=1); gy_=np.gradient(Po,axis=0); nn=np.abs(np.cross(gx_,gy_)); nn/=np.maximum(nn.max(-1,keepdims=True),1e-9); nn=nn**6; W=np.moveaxis(nn/np.maximum(nn.sum(-1,keepdims=True),1e-9),-1,0)
+    e=a.escala; F=lambda n,q,t:foto(n,q,(k.lx,y,z),t*e,W); G2=lambda n,t:(lambda q:q/np.maximum(q.mean(),1e-4))(F(n,'c',t).mean(-1))
+    v_=val.astype(np.float32); med=Gf(can*v_,22)/np.maximum(Gf(v_,22),1e-3); con=np.clip(ss(.05,.24,med-can)+ss(.35,.75,1-can)*.35,0,1)*(1-ss(.15,.6,1-ao));   # canto = más saliente que su alrededor: así las chapas finas no salen peladas
+    pint=(met<.3)&~es('goma','vidrio','saco','madera','luz','luza','luzb','luzc','luzm','gola','roca','nieve','hueso','horm','hielo'); metal=(met>=.3)&~es('cromo','laton','bronce')
+    # 1 variación: la chapa real manda en los metales; en la pintura solo asoma
+    ch1=G2('metal_plate_02',1.7); ch2=G2('rusty_metal_04',1.1); al1=F('metal_plate_02','h',1.7); al1=al1-al1.mean()
+    c=c*(1+.07*n1+.05*n2)[...,None]; c=np.where(metal[...,None],c*np.clip(.35+.65*ch1,.35,1.9)[...,None],c); rug=np.where(metal,np.clip(rug+(1-ch1)*.22,.2,.95),rug); alt=alt+np.where(metal,al1*1.4,0)
+    c=np.where(pint[...,None],c*np.clip(.86+.14*ch1,.7,1.15)[...,None],c)
+    # 2 pintura saltada: el dibujo del desconchón sale de una chapa oxidada de verdad
+    R1=F('rusty_metal_02','c',.95); sat=np.clip((R1[...,0]-R1[...,2])/np.maximum(R1[...,0],1e-3),0,1); R4=F('rusty_metal_04','c',1.25); des4=np.clip((R4[...,0]-R4[...,2]*1.05)*9,0,1)*(1-np.clip(R4.mean(-1)*3,0,1))
+    baja=ss(.95,.25,suelo/a.alto) if a.polvo else 0*y
+    w=ss(.50,.66,con*.85+sat*.26+n3*.16+n2*.10+des4*.14+baja*.10)*d_; w=np.where(pint,w,0); ce=np.where(pint,ss(.40,.52,con*.85+sat*.26+n3*.16+n2*.10+des4*.14+baja*.10)*d_*(1-w),0)
+    c=mezcla(c,ce*.85,[.17,.155,.14]); alt=alt-ce*.25   # imprimación en el borde
+    acero=np.array([.27,.265,.26],np.float32)*np.clip(ch2,.3,2)[...,None]; rx=F('rust_coarse_01','c',.8)*1.15; ox1=np.clip(ss(.3,.75,n2*.5+(1-ao)*.5+sat*.6+.12)*(.35+ox),0,1)[...,None]; base=acero*(1-ox1)+rx*ox1
+    c=c*(1-w[...,None])+base*w[...,None]; met=met*(1-w)+(.85*(1-ox1[...,0]))*w; rug=rug*(1-w)+(.36+.45*ox1[...,0])*w; alt=alt-w*.65
+    pul=np.where(~pint&(met>.4),ss(.25,.75,con)*d_,0); c=c*(1+pul[...,None]*1.5); rug=rug-pul*.16
+    # 3 óxido real en huecos y chorreando
+    q=np.clip(ss(.36,.74,(1-ao)*.5+n2*.36+hil*.36+sat*.18+baja*.10)*ox*(~es('goma','vidrio')),0,1)*np.where(pint,.55,.92); c=c*(1-q[...,None])+rx*(1+.3*n4[...,None])*q[...,None]; met=met*(1-q*.92); rug=rug*(1-q)+.88*q; alt=alt+q*(sat-.5)*.7
+    b=es('bronce'); c=np.where(b[...,None],c*np.array([1.1,1.18,1.]),c); rug=np.where(b,.3,rug)
+    b=es('roca'); rk=F('rock_boulder_cracked','c',2.6); rk=rk/rk.mean(); rh=F('rock_boulder_cracked','h',2.6); c=np.where(b[...,None],c*np.clip(rk.mean(-1),.2,2.4)[...,None]*(1+.5*(rh-.5))[...,None],c); alt=alt+b*(rh-.5)*3
+    b=es('horm'); hc=F('dirty_concrete','c',2.2); hc=hc/hc.mean()*.30; hh=F('cracked_concrete_wall','h',1.6)-.5; c=np.where(b[...,None],hc*(1+.35*hh)[...,None],c); alt=alt+b*hh*2.2; rug=np.where(b,.8,rug); q=b*ss(.35,.8,con+n3*.25)*.7; c=mezcla(c,q,[.36,.34,.31])
+    b=es('hielo'); ih=rui(p,2.4*f,4,11); gr=1-ss(0,.06,np.abs(rui(p,1.3*f,3,12))); c=np.where(b[...,None],np.array([.10,.30,.42])*(.7+.6*ih[...,None])+np.array([.5,.62,.68])*(gr*.45+con*.7)[...,None],c); rug=np.where(b,.08+.30*np.clip(ih+.3,0,1),rug); alt=alt+b*(ih*.9+gr*.6)
+    b=es('nieve'); sh=F('snow_02','h',1.4)-.5; alt=alt+b*sh*1.5
+    b=es('goma'); c=np.where(b[...,None],c*(1+.5*n3[...,None]),c)
+    # 4 arañazos, hollín, grasa de rincones, barro y polvo de abajo
+    q=ss(.95,1.08,np.abs(arr)+n2*.18)*d_*pint*.4; c=c*(1-q[...,None])+np.minimum(c*1.6+.05,.6)*q[...,None]
+    if hasattr(k,'hollin'): q=np.clip(k.hollin,0,1)*.85; c=mezcla(c,q,[.012,.011,.010]); rug=rug*(1-q)+.9*q; met=met*(1-q)
+    m=np.clip((ss(.25,.95,1-ao)*.72+ss(.45,1.05,hil*.8+(1-ao)*.6)*.5)*su,0,.88); c=mezcla(c,m,[.018,.014,.011]); rug=rug*(1-m*.7)+.86*m*.7; met=met*(1-m*.45)
+    if a.polvo: tie=F('brown_mud_dry','c',.9)*.8; q=ss(.95,.08,suelo/a.alto+n1*.22-(sat-.4)*.2+(k.parte>0)*(.55+ao*.35))*a.polvo*(~es('luz','luza','luzb','luzc','luzm')); c=c*(1-q[...,None])+tie*q[...,None]; rug=rug*(1-q)+.93*q; met=met*(1-q*.85); alt=alt+q*n4*.35
+    q=ss(.35,.9,W[1]*(.5+n2*.5))*a.polvo*.30*(~es('luz','luza','luzb','luzc','luzm','vidrio')); c=mezcla(c,q,[.16,.13,.10]); rug=rug*(1-q)+.85*q
+    c=c*(.5+.5*np.clip(ao*1.25,0,1))[...,None]*1.10; c=np.where((luz>0)[...,None],g3(i),c)
     # 5 relieve fino sumado al horneado
     N=D['nor'].copy(); alt=alt+n4*.10*(~es('vidrio','luz','luza','cromo')); gy,gx=np.gradient(Gf(alt,.8)); X=N*2-1; X[...,0]-=gx*1.6; X[...,1]+=gy*1.6; X/=np.maximum(np.linalg.norm(X,axis=-1,keepdims=True),1e-6); X=np.where((val&(N.sum(-1)>.05))[...,None],X,np.array([0,0,1.])); X[...,1]*=-1
     M=np.stack([luz,np.clip(rug+n3*.06,.08,1),np.clip(met,0,1)],-1); os.makedirs(a.salida,exist_ok=True)
     im=lambda q,s,f,cal:Image.fromarray((np.clip(q,0,1)*255+.5).astype(np.uint8)).resize((s,s),Image.LANCZOS).save(f'{a.salida}/{n}_{f}.webp',quality=cal,method=5)
     im(srgb(c),a.color,'c',a.calidad); im(X*.5+.5,a.relieve,'n',a.calidad); im(M,a.rug,'m',84); print(n,'oclusión mediana',round(float(np.median(ao[val])),2),'(si es casi 0, las caras están del revés)'); return D
+_F={}
+def lin(a): return np.where(a<.04045,a/12.92,((a+.055)/1.055)**2.4)
+def foto(n,q,p,paso,W):   # material fotografiado proyectado por los tres ejes (W: pesos por eje)
+    if (n,q) not in _F:
+        a=np.asarray(Image.open(f'fotos/{n}_{q}.jpg').convert('RGB' if q=='c' else 'L').resize((1024,1024)),np.float32)/255; _F[n,q]=lin(a) if q=='c' else a
+    a=_F[n,q]; x,y,z=p; o=0
+    for w,(u,v) in zip(W,((z,y),(x,z),(x,y))):
+        U=(u/paso%1)*1023.99; V=((-v/paso)%1)*1023.99; r=a[V.astype(int),U.astype(int)]; o=o+(r*w[...,None] if r.ndim==3 else r*w)
+    return o
 def g3(i): return np.array([MAT[m]['c'] for m in IDS],np.float32)[i]
 def malla(n,P,N,U,I):   # posiciones 16 bits, normales 8 bits, UV en coma flotante, índices 16 bits
     assert len(P)<65536,'demasiados vértices para una parte'; lo,hi=P.min(0),P.max(0); s=np.maximum(hi-lo,1e-5); q=np.concatenate([np.round((P-lo)/s*65535).astype('<u2'),np.zeros((len(P),1),'<u2')],1); nq=np.concatenate([np.round(N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-6)*127).astype('i1'),np.zeros((len(N),1),'i1')],1)
@@ -57,6 +82,6 @@ def malla(n,P,N,U,I):   # posiciones 16 bits, normales 8 bits, UV en coma flotan
 if __name__=='__main__':
     A=argparse.ArgumentParser(); A.add_argument('modelo'); A.add_argument('--salida',default=os.environ.get('SALIDA','../web/mod'))
     for q,v in(('color',1024),('relieve',1024),('rug',512),('calidad',86)): A.add_argument('--'+q,type=int,default=v)
-    A.add_argument('--escala',type=float,default=1.); A.add_argument('--polvo',type=float,default=.55); a=A.parse_args(); n=a.modelo; D=pinta(n,a); J=json.load(open(f'b/{n}.grp')); I=D['I'].reshape(-1,3); G=np.round(D['P'][I][:,:,0].mean(1)/PASO).astype(int); R=[]
+    A.add_argument('--escala',type=float,default=1.); A.add_argument('--polvo',type=float,default=.55); A.add_argument('--alto',type=float,default=1.); a=A.parse_args(); n=a.modelo; D=pinta(n,a); J=json.load(open(f'b/{n}.grp')); I=D['I'].reshape(-1,3); G=np.round(D['P'][I][:,:,0].mean(1)/PASO).astype(int); R=[]
     for j,q in enumerate(J['g']): t=I[G==j]; u,v=np.unique(t.ravel(),return_inverse=True); R.append(malla(q,D['P'][u]-np.array([PASO*j,0,0],np.float32),D['N'][u],D['U'][u],v))
     json.dump(dict(modelo=n,montaje=J['e'],partes=R),open(f'{a.salida}/{n}.json','w'),separators=(',',':'))
