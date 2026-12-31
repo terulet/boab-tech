@@ -674,7 +674,7 @@ function crearAcabado(F) {
     const e = 4 / c.tam, r = toma(T.liso, x * e, y * e, z * e) * .7 + toma(T.liso, x * e * 2.7, y * e * 2.7, z * e * 2.7) * .35;
     if (c.tipo === "manchas") { const u = 1.6 - 3.2 * c.cantidad, k = Math.max(b * 2, px / c.tam * 3); return c.fuerza * suave(u - k, u + k, r); }
     if (c.tipo === "desgaste") return c.fuerza * suave(.25, .75, cur * (.6 + c.cantidad * 1.6) + r * .28 * Math.min(1, cur * 4) - .1);
-    if (c.tipo === "suciedad") return c.fuerza * suave(.1, .8, rin * (.5 + c.cantidad * 1.4) + r * .16 * Math.min(1, rin * 3));
+    if (c.tipo === "suciedad") return c.fuerza * Math.min(.92, .3 + c.cantidad * .65) * suave(.14, .98, rin * (.5 + c.cantidad * .9) + r * .2 * Math.min(1, rin * 3));
     return 0;
   }
   const TINTE = { madera: .2, piedra: .16, goma: .035, metal: .012, cuero: .06, tela: .05, pelo: .16, piel: .04, plastico: .015 };

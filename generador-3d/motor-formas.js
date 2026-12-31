@@ -367,10 +367,12 @@ function crearFormas() {
           for (let j = 1; j < 5; j++) val[j] = h0 * A[j] + h1 * T[i][j] + h2 * B[j] + h3 * T[i + 1][j];
           if (val[3] < MIN) val[3] = MIN; if (val[4] < MIN) val[4] = MIN;
         };
+        // puntas: cuánto se redondean los dos extremos, de 0 (corte plano) a 1 (media bola). Lo vivo sale redondo y lo duro, con el canto matado
+        const blando = /^(piel|pelo|carne|cera|lana)$/.test(limpiaMaterial(p.material)) ? .75 : /^(tela|cuero)$/.test(limpiaMaterial(p.material)) ? .3 : 0, punta = k => { const g = Math.min(k[3], k[4]); return g <= MIN * 1.5 ? 0 : Math.min(g * (p.puntas == null ? blando || Math.min(.15, 8 / g) : lim(num(p.puntas, 0), 0, 1)), (a1 - a0) * .45); }, Da = punta(S[0]), Db = punta(S[n - 1]), am = (a0 + a1) / 2;
         const d = (x, y, z) => {
           en(lim(x, a0, a1)); const Y = Math.abs(y - val[1]) / val[3], Z = Math.abs(z - val[2]) / val[4];
-          const k = e === 2 ? hip(Y, Z) : Math.pow(Math.pow(Y, e) + Math.pow(Z, e), 1 / e), v = (k - 1) * Math.min(val[3], val[4]), c = Math.max(a0 - x, x - a1);
-          return v > 0 && c > 0 ? hip(v, c) : Math.max(v, c);
+          const k = e === 2 ? hip(Y, Z) : Math.pow(Math.pow(Y, e) + Math.pow(Z, e), 1 / e), v = (k - 1) * Math.min(val[3], val[4]), c = Math.max(a0 - x, x - a1), D = x < am ? Da : Db;
+          if (!(D > 0)) return v > 0 && c > 0 ? hip(v, c) : Math.max(v, c); const V = v + D, C = c + D; return V > 0 && C > 0 ? hip(V, C) - D : Math.max(v, c);
         };
         const m = er => {
           const us = [a0];
@@ -379,8 +381,10 @@ function crearFormas() {
             for (const t of [.25, .5, .75]) { en(A[0] + (B[0] - A[0]) * t); for (let j = 1; j < 5; j++) k = Math.max(k, Math.ceil(Math.sqrt(Math.abs(val[j] - A[j] - (B[j] - A[j]) * t) / er * 1.1))); }
             k = Math.min(k, 10); for (let q = 1; q <= k; q++) us.push(A[0] + (B[0] - A[0]) * q / k);
           }
+          const arco = D => { const k = D > er * .2 ? Math.max(2, cuartos(D, er) + 1) : 0; return Array.from({ length: k + 1 }, (_, i) => { const f = k ? i / k * Math.PI / 2 : Math.PI / 2; return [D * (1 - Math.cos(f)), D * (1 - Math.sin(f))]; }); };
+          const an = [...arco(Da).map(([x, q]) => [a0 + x, q]), ...us.filter(u => u > a0 + Da + (a1 - a0) * .004 && u < a1 - Db - (a1 - a0) * .004).map(u => [u, 0]), ...arco(Db).reverse().map(([x, q]) => [a1 - x, q])];
           const N = Math.max(e > 2.5 ? 12 : 8, Math.ceil(lados(Math.max(...S.map(k => Math.max(k[3], k[4]))), er) / 4) * 4), po = v => Math.sign(v) * Math.pow(Math.abs(v), ie);
-          const r = piel(us.map(u => { en(u); return circulo(N, (a, b) => [u, val[1] + val[3] * po(a), val[2] + val[4] * po(b)]); }));
+          const r = piel(an.map(([u, q]) => { en(u); const k = 1 - q / Math.min(val[3], val[4]); return k < .02 ? [[u, val[1], val[2]]] : circulo(N, (a, b) => [u, val[1] + val[3] * k * po(a), val[2] + val[4] * k * po(b)]); }));
           return r;
         };
         const lim2 = [INF, -INF, INF, -INF]; for (let i = 0; i < n - 1; i++) for (let q = 0; q <= 12; q++) { en(S[i][0] + (S[i + 1][0] - S[i][0]) * q / 12); for (const j of [0, 1]) { lim2[j * 2] = Math.min(lim2[j * 2], val[j + 1] - val[j + 3] - .5); lim2[j * 2 + 1] = Math.max(lim2[j * 2 + 1], val[j + 1] + val[j + 3] + .5); } }
