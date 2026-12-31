@@ -1246,6 +1246,15 @@ function crearMotor(F, A, E, S, X) {
   }
   const gruposDe = partes => { const c = new Set(); for (const p of partes) if (p.movil && !p.resta) c.add(p.movil); return ["", ...[...c].slice(0, 12)]; };
 
+  /** Un tornillo escrito de espaldas, con la cabeza metida en lo que sujeta, se da la vuelta. */
+  function tornillos(plano, partes) {
+    const vuelta = new Set(), derecho = p => F.matriz(p.rot) || [1, 0, 0, 0, 1, 0, 0, 0, 1]; for (const [i, p] of plano.partes.entries()) {
+      if (!p || p.tipo !== "tornillo" || p.en) continue; const L = partes.filter(q => q.orden === i); if (!L.length) continue;
+      const alReves = q => { const k = q.caja, R = derecho(p), z = F.lleva(q.A, R[2], R[5], R[8]), h = Math.max(1, num(p.alto, num(p.r, 7) * .8)) / 2 + 1.5, d = s => { const [x, y, w] = [0, 1, 2].map(e => (k[e] + k[e + 3]) / 2 + z[e] * h * s); let m = INF; for (const o of partes) if (!o.resta && o.orden !== i && x > o.caja[0] && x < o.caja[3] && y > o.caja[1] && y < o.caja[4] && w > o.caja[2] && w < o.caja[5]) m = Math.min(m, o.d(x, y, w)); return m; }; return d(1) < 0 && d(-1) > 0; };
+      if (L.every(alReves)) vuelta.add(i);
+    }
+    return vuelta.size ? { ...plano, partes: plano.partes.map((p, i) => vuelta.has(i) ? { ...p, rot: derecho(p).map((v, k) => k % 3 === 1 ? v : -v || 0) } : p) } : plano;
+  }
   function construirEspacio(o) {
     let plano = { ...o.plano }; const recto = !!o.frente && !(Array.isArray(plano.fotos) && plano.puntos), hecho = plano.ajustado === true; const eje = recto ? -1 : plano.simetria === "z" ? 2 : plano.simetria === "x" ? 0 : -1, plano0 = eje === 2 ? num(plano.ejeZ, 0) : num(plano.ejeX, 500);
     const imagenes = !o.frente ? [] : recto ? [o.frente] : [o.frente, ...(o.otras || [])], fotos = recto ? [{}] : (plano.fotos || []).slice(0, imagenes.length);
@@ -1281,6 +1290,7 @@ function crearMotor(F, A, E, S, X) {
     const escala = num(plano.escala, 1), donde = p => ` (con centro en [${[0, 1, 2].map(e => Math.round((p.caja[e] + p.caja[e + 3]) / 2 / escala * (e === 1 && !o.frente ? -1 : 1)) || 0)}])`;
     const junta = hecho ? { mueve: new Map(), sueltas: [] } : arrimar(partes, donde, escala); if (junta.mueve.size) { plano = moverPlano(plano, (x, y, z, i) => junta.mueve.get(i) || [0, 0, 0], eje, plano0); partes = F.leerPartes(plano); }
     let sinSitio = []; if (conPegadas) { const r = pegar({ ...plano, partes: plano.partes.map((p, i) => p || conPegadas[i]) }, partes, vistas, recto); plano = r.plano; sinSitio = r.fallos; partes = F.leerPartes(plano); }
+    const derechos = tornillos(plano, partes); if (derechos !== plano) { plano = derechos; partes = F.leerPartes(plano); }
     const conTodas = (plano.partes || []).filter(p => p && !p.deEsparce).length, estilo = S && S.ESTILOS[o.estilo] ? o.estilo : null;
     if (estilo) {      // el modelo del que sale el estilo no necesita mucho detalle; en pocas caras, lo diminuto solo haría ruido
       const talla = o.talla || S.tallaDe(estilo, partes); o = { ...o, talla, triangulos: S.ESTILOS[estilo].triangulos(talla), textura: 1024, calidad: .45, niveles: o.niveles && [] };

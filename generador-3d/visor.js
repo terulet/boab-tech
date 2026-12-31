@@ -24,9 +24,9 @@ function crearVisor(lienzo) {
   /* ───── El estudio de fotos: cúpula clara, tres pantallas de luz y suelo oscuro ───── */
   const PANTALLAS = [[-38, 46, .62, .42, [5.8, 5.65, 5.4]], [72, 18, .26, .62, [2.1, 2.25, 2.5]], [165, 30, .8, .11, [2.4, 2.5, 2.65]], [-105, 12, .14, .7, [1.3, 1.3, 1.4]]].map(([az, el, a, b, c]) => { az *= Math.PI / 180; el *= Math.PI / 180; const n = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], u = unit(cruz([0, 1, 0], n)); return { n, u, v: cruz(n, u), a, b, c }; });
   const paso = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-  /** Suma en s la luz que llega de la dirección d. espejo: lo que se refleja, con más contraste que lo que ilumina, como en una foto de estudio. */
+  /** Suma en s la luz que llega de la dirección d. espejo: lo que se refleja, con más contraste que lo que ilumina, como en una foto de estudio, y con el suelo claro a lo lejos y oscuro bajo el objeto. */
   function estudio(d, s, m, espejo) {
-    const t = paso(-.12, .1, d[1]), h = Math.max(0, d[1]), c = espejo ? .62 + .3 * h : 1, f = espejo ? 1.7 : 1; let r = .15 * f + ((.42 + .32 * h) * c - .15 * f) * t, g = .143 * f + ((.433 + .34 * h) * c - .143 * f) * t, b = .139 * f + ((.453 + .37 * h) * c - .139 * f) * t;
+    const t = paso(-.12, .1, d[1]), h = Math.max(0, d[1]), c = espejo ? .62 + .3 * h : 1, f = espejo ? 2.9 - 1.5 * paso(.1, .7, -d[1]) : 1; let r = .15 * f + ((.42 + .32 * h) * c - .15 * f) * t, g = .143 * f + ((.433 + .34 * h) * c - .143 * f) * t, b = .139 * f + ((.453 + .37 * h) * c - .139 * f) * t;
     for (const p of PANTALLAS) { const k = punto(d, p.n); if (k <= .05) continue; const x = Math.abs(punto(d, p.u) / k), y = Math.abs(punto(d, p.v) / k), w = (1 - paso(p.a * .93, p.a * 1.05, x)) * (1 - paso(p.b * .93, p.b * 1.05, y)); if (w) { r += p.c[0] * w; g += p.c[1] * w; b += p.c[2] * w; } }
     s[0] += r * m; s[1] += g * m; s[2] += b * m;
   }

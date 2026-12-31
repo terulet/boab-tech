@@ -173,7 +173,9 @@ function crearAcabado(F) {
       const k = n * 14, N = A[k + 9], mx = masa[n * 3] / N, my = masa[n * 3 + 1] / N, mz = masa[n * 3 + 2] / N, g = .02 * N; masa[n * 3] = masa[n * 3 + 1] = masa[n * 3 + 2] = 0;
       const a = A[k] + g, b = A[k + 1], c = A[k + 2], d = A[k + 3] + g, e = A[k + 4], f = A[k + 5] + g, r0 = A[k + 6] + g * mx, r1 = A[k + 7] + g * my, r2 = A[k + 8] + g * mz;
       const c0 = d * f - e * e, c1 = c * e - b * f, c2 = b * e - c * d, D = a * c0 + b * c1 + c * c2; let x = (c0 * r0 + c1 * r1 + c2 * r2) / D, y = (c1 * r0 + (a * f - c * c) * r1 + (b * c - a * e) * r2) / D, z = (c2 * r0 + (b * c - a * e) * r1 + (a * d - b * b) * r2) / D;
-      if (!(Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < A[k + 13] * .62)) { x = mx; y = my; z = mz; }
+      const L = A[k + 13] * .62; if (!(Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < L)) {      // el canto cae en la celda de al lado: el mejor punto sin salir de esta, no uno cualquiera, o quedarían mellas
+        x = mx; y = my; z = mz; const w = 1 / (N + g); for (let i = 0; i < 40; i++) { const u = (a * x + b * y + c * z - r0) * w, v = (b * x + d * y + e * z - r1) * w, q = (c * x + e * y + f * z - r2) * w; x = lim(x - u, -L, L); y = lim(y - v, -L, L); z = lim(z - q, -L, L); if (Math.abs(u) + Math.abs(v) + Math.abs(q) < L * .002) break; }
+      }
       pos[n * 3] = A[k + 10] + x; pos[n * 3 + 1] = A[k + 11] + y; pos[n * 3 + 2] = A[k + 12] + z;
     }
     return { pos, tri: Uint32Array.from(tri) };
@@ -833,7 +835,8 @@ function crearAcabado(F) {
       P2.forEach(([x, y, g], n) => { const [l, i] = donde[n], s = l.m.islas[i], q = l.sitios[i], z = k * q.peso; q.k = z; if (g) { q.E1 = s.Y; q.E2 = s.X.map(v => -v); q.x = x + M0 - s.y0 * z; q.y = y + M0 + (s.x0 + s.w) * z; } else { q.E1 = s.X; q.E2 = s.Y; q.x = x + M0 - s.x0 * z; q.y = y + M0 - s.y0 * z; } });
       marca("reparto");
 
-      const nw = Math.min(W, o.relieve || 2048), nh = nw * H / W, tex = new Uint8ClampedArray(W * H * 4), nrm = new Uint8ClampedArray(nw * nh * 4), mr = new Uint8ClampedArray(nw * nh * 4), propio = new Uint8Array(W * H), altos = C.moldes.some(m => m.islas.some(s => s.flu)) ? new Float32Array(nw * nh) : null, fino = [], CUATRO = [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]];
+      const nw = Math.min(W, o.relieve || 2048), nh = nw * H / W, tex = new Uint8ClampedArray(W * H * 4), nrm = new Uint8ClampedArray(nw * nh * 4), mr = new Uint8ClampedArray(nw * nh * 4), gordo = new Int8Array(nw * nh * 2), propio = new Uint8Array(W * H), altos = C.moldes.some(m => m.islas.some(s => s.flu)) ? new Float32Array(nw * nh) : null, fino = [], CUATRO = [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]];
+      const h3 = s => { const h = hip(s[0], s[1], s[2]) || 1; s[0] /= h; s[1] /= h; s[2] /= h; };
       /** Recorre los píxeles de una isla en un lienzo W×H; esc: su tamaño respecto a la textura de color. */
       const trama = (l, i, W, H, esc, f) => {
         const s = l.m.islas[i], muchas = l.m.lista.length > 3 ? l.m : null, q = l.sitios[i], P = l.m.malla.pos, n = s.v.length, X = new Float32Array(n), Y = new Float32Array(n); for (let j = 0; j < n; j++) { const a = s.v[j] * 3; X[j] = (q.x + q.k * (P[a] * q.E1[0] + P[a + 1] * q.E1[1] + P[a + 2] * q.E1[2])) * esc; Y[j] = (q.y + q.k * (P[a] * q.E2[0] + P[a + 1] * q.E2[1] + P[a + 2] * q.E2[2])) * esc; }
@@ -853,15 +856,19 @@ function crearAcabado(F) {
           a *= 3; b *= 3; c *= 3; if (flu[a] * flu[b] + flu[a + 1] * flu[b + 1] + flu[a + 2] * flu[b + 2] < 0) w1 = -w1; if (flu[a] * flu[c] + flu[a + 1] * flu[c + 1] + flu[a + 2] * flu[c + 2] < 0) w2 = -w2;
           let x = flu[a] * w0 + flu[b] * w1 + flu[c] * w2, y = flu[a + 1] * w0 + flu[b + 1] * w1 + flu[c + 1] * w2, z = flu[a + 2] * w0 + flu[b + 2] * w1 + flu[c + 2] * w2, h = x * nx + y * ny + z * nz; x -= nx * h; y -= ny * h; z -= nz * h; h = hip(x, y, z) || 1; U[0] = x /= h; U[1] = y /= h; U[2] = z /= h; U[3] = ny * z - nz * y; U[4] = nz * x - nx * z; U[5] = nx * y - ny * x;
         };
-        // relieve, rugosidad, metal y sombra
-        trama(l, i, nw, nh, nw / W, (o, a, b, c, w0, w1, w2) => {
+        // relieve, rugosidad, metal y sombra de un punto, en Q
+        const Q = [0, 0, 0, 0, 0, 0, 0, 0], hundido = (o, a, b, c, w0, w1, w2) => {
           const ia = V[a] * 3, ib = V[b] * 3, ic = V[c] * 3; let x = P[ia] * w0 + P[ib] * w1 + P[ic] * w2, y = P[ia + 1] * w0 + P[ib + 1] * w1 + P[ic + 1] * w2, z = P[ia + 2] * w0 + P[ib + 2] * w1 + P[ic + 2] * w2;
           let nx = S[a * 3] * w0 + S[b * 3] * w1 + S[c * 3] * w2, ny = S[a * 3 + 1] * w0 + S[b * 3 + 1] * w1 + S[c * 3 + 1] * w2, nz = S[a * 3 + 2] * w0 + S[b * 3 + 2] * w1 + S[c * 3 + 2] * w2, h = hip(nx, ny, nz) || 1; nx /= h; ny /= h; nz /= h;
-          const f1 = f(x + eps, y - eps, z - eps), f2 = f(x - eps, y - eps, z + eps), f3 = f(x - eps, y + eps, z - eps), f4 = f(x + eps, y + eps, z + eps), dueno = p0 ? sola : M.manda[DUENO]; let gx = f1 - f2 - f3 + f4, gy = -f1 - f2 + f3 + f4, gz = -f1 + f2 - f3 + f4; h = hip(gx, gy, gz) || 1; gx /= h; gy /= h; gz /= h;
-          const casa = gx * nx + gy * ny + gz * nz; if (casa < .3) { gx = nx; gy = ny; gz = nz; } else { const d = lim((f1 + f2 + f3 + f4) / 4, -e * 4 - 1, e * 4 + 1); x -= gx * d; y -= gy * d; z -= gz * d; if (casa > .994) { const w = suave(.9985, .994, casa); gx = nx + (gx - nx) * w; gy = ny + (gy - ny) * w; gz = nz + (gz - nz) * w; h = hip(gx, gy, gz) || 1; gx /= h; gy /= h; gz /= h; } }      // una curva hecha de tramitos se ve lisa
+          let f1, f2, f3, f4, gx, gy, gz, casa, d = 0, dueno = sola; const tope = e * 4 + 1;
+          for (let vez = 0; vez < 2; vez++) {      // la malla pasa un poco por dentro o por fuera de la forma: la inclinación se mide en la forma, no en la malla
+            f1 = f(x + eps, y - eps, z - eps); f2 = f(x - eps, y - eps, z + eps); f3 = f(x - eps, y + eps, z - eps); f4 = f(x + eps, y + eps, z + eps); if (!p0) dueno = M.manda[DUENO]; gx = f1 - f2 - f3 + f4; gy = -f1 - f2 + f3 + f4; gz = -f1 + f2 - f3 + f4; h = hip(gx, gy, gz) || 1; gx /= h; gy /= h; gz /= h;
+            casa = gx * nx + gy * ny + gz * nz; if (casa < .3) break; d = lim((f1 + f2 + f3 + f4) / 4, -tope, tope); x -= gx * d; y -= gy * d; z -= gz * d; if (Math.abs(d) < .15) break;
+          }
+          if (casa < .3) { gx = nx; gy = ny; gz = nz; } else { if (casa > .994) { const w = suave(.9985, .994, casa); gx = nx + (gx - nx) * w; gy = ny + (gy - ny) * w; gz = nz + (gz - nz) * w; h = hip(gx, gy, gz) || 1; gx /= h; gy /= h; gz /= h; } }      // una curva hecha de tramitos se ve lisa
           // ejes de la textura sobre la superficie
           let h1 = E1x * nx + E1y * ny + E1z * nz, tx = E1x - nx * h1, ty = E1y - ny * h1, tz = E1z - nz * h1; h = hip(tx, ty, tz) || 1; tx /= h; ty /= h; tz /= h; let bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx; if (bx * E2x + by * E2y + bz * E2z > 0) { bx = -bx; by = -by; bz = -bz; }
-          const mat = materialDe(partes[dueno]), g = mat.grano, fibra = veta(nx, ny, nz); let rug = mat.rug, ox = gx, oy = gy, oz = gz;
+          const mat = materialDe(partes[dueno]), g = mat.grano, fibra = veta(nx, ny, nz); let rug = mat.rug, ox = gx, oy = gy, oz = gz; Q[6] = gx * tx + gy * ty + gz * tz; Q[7] = gx * bx + gy * by + gz * bz;
           const wx = A[0] * x + A[1] * y + A[2] * z + t0[0], wy = A[3] * x + A[4] * y + A[5] * z + t0[1], wz = A[6] * x + A[7] * y + A[8] * z + t0[2], vx = A[0] * gx + A[1] * gy + A[2] * gz, vy = A[3] * gx + A[4] * gy + A[5] * gz, vz = A[6] * gx + A[7] * gy + A[8] * gz;
           if (g && g[0] === "pelo" && flu) {
             peina(a, b, c, w0, w1, w2, nx, ny, nz); const tam = Math.max(g[1], 2.6 / pasoTex), d = tam / 7, h0 = hebras(tam, x, y, z, ...U), hu = (hebras(tam, x + U[3] * d, y + U[4] * d, z + U[5] * d, ...U) - h0) * g[2] * Math.min(1, g[1] / tam) * 1.6; ox -= U[3] * hu; oy -= U[4] * hu; oz -= U[5] * hu; rug += h0 * g[3] * .5; altos[o >> 2] = h0;
@@ -881,9 +888,17 @@ function crearAcabado(F) {
           const s1 = lim(1 - union(wx + vx * 9, wy + vy * 9, wz + vz * 9) / 8, 0, 1), s2 = lim(1 - union(wx + vx * 22, wy + vy * 22, wz + vz * 22) / 20, 0, 1), s3 = lim(1 - union(wx + vx * 46, wy + vy * 46, wz + vz * 46) / 42, 0, 1), ao = 1 - lim(s1 * .3 + s2 * .4 + s3 * .4, 0, .92);
           const pd = partes[dueno]; let met = mat.metal && mat.metal * pulido(pd.pintar && pd.color || tonos[M.de[dueno + 1] - 1]); const cp = leerCapas(pd);
           if (cp) { let cur = 0; if (cp.some(c => c.tipo === "desgaste")) { const h = 2.2; cur = lim((f(x + tx * h, y + ty * h, z + tz * h) + f(x - tx * h, y - ty * h, z - tz * h) + f(x + bx * h, y + by * h, z + bz * h) + f(x - bx * h, y - by * h, z - bz * h)) / h, 0, 2); } for (const c of cp) { const cm = c.metal ?? (mat.metal && c.color ? mat.metal * pulido(c.color) : null); if (c.rug == null && cm === null) continue; const w = tapaCapa(c, ...suyo(pd, x, y, z), cur, 1 - ao, p0 ? [gx, gy, gz] : giraA(pd, gx, gy, gz), 1 / pasoTex); if (c.rug != null) rug += (c.rug - rug) * w; if (cm !== null) met += (cm - met) * w; } }
-          const tr = (Math.imul(o, 0x9E3779B1) >>> 24) / 256 - .5; nrm[o] = 127.5 + 127.5 * (ox * tx + oy * ty + oz * tz) + tr; nrm[o + 1] = 127.5 + 127.5 * (ox * bx + oy * by + oz * bz) - tr; nrm[o + 2] = 127.5 + 127.5 * Math.max(.08, ox * nx + oy * ny + oz * nz); nrm[o + 3] = 255;
-          mr[o] = 255 * ao; mr[o + 1] = 255 * lim(rug, .04, 1); mr[o + 2] = 255 * met; mr[o + 3] = 255;
+          Q[0] = ox * tx + oy * ty + oz * tz; Q[1] = ox * bx + oy * by + oz * bz; Q[2] = Math.max(.08, ox * nx + oy * ny + oz * nz); Q[3] = ao; Q[4] = lim(rug, .04, 1); Q[5] = met;
+        }, apunta = (o, q) => {
+          const tr = (Math.imul(o, 0x9E3779B1) >>> 24) / 256 - .5; nrm[o] = 127.5 + 127.5 * q[0] + tr; nrm[o + 1] = 127.5 + 127.5 * q[1] - tr; nrm[o + 2] = 127.5 + 127.5 * q[2]; nrm[o + 3] = 255; mr[o] = 255 * q[3]; mr[o + 1] = 255 * q[4]; mr[o + 2] = 255 * q[5]; mr[o + 3] = 255;
+        };
+        trama(l, i, nw, nh, nw / W, (o, a, b, c, w0, w1, w2) => { hundido(o, a, b, c, w0, w1, w2); apunta(o, Q); gordo[o >> 1] = 127 * Q[6]; gordo[(o >> 1) + 1] = 127 * Q[7]; });
+        // en los cantos finos se miran cuatro puntos por píxel: sin escalones en los brillos
+        const canto = []; if (!o.avance) trama(l, i, nw, nh, nw / W, (o, a, b, c, w0, w1, w2, ux, vx, uy, vy) => {
+          const j = o >> 1; let salto = 0; for (const d of [-2, 2, -nw * 2, nw * 2]) { const m = j + d; if (nrm[m * 2 + 3]) salto = Math.max(salto, Math.abs(gordo[m] - gordo[j]), Math.abs(gordo[m + 1] - gordo[j + 1])); } if (salto < 18) return;
+          const s = [0, 0, 0, 0, 0, 0]; for (const [dx, dy] of CUATRO) { const p = w1 + ux * dx + uy * dy, q = w2 + vx * dx + vy * dy; hundido(o, a, b, c, 1 - p - q, p, q); for (let k = 0; k < 6; k++) s[k] += Q[k] / 4; } h3(s); canto.push([o, s]);
         });
+        for (const [o, s] of canto) apunta(o, s);
         // color
         const RGB = [0, 0, 0], tinte = (a, b, c, w0, w1, w2, o) => {
           const ia = V[a] * 3, ib = V[b] * 3, ic = V[c] * 3; let x = P[ia] * w0 + P[ib] * w1 + P[ic] * w2, y = P[ia + 1] * w0 + P[ib + 1] * w1 + P[ic + 1] * w2, z = P[ia + 2] * w0 + P[ib + 2] * w1 + P[ic + 2] * w2;
