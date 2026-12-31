@@ -26,6 +26,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Para guardar en tus fotos la imagen de tu mejor jugada.</string>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLName</key><string>balonbomba.reto</string><key>CFBundleURLSchemes</key><array><string>balonbomba</string></array></dict></array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>

@@ -6,7 +6,7 @@ float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
 float fb(vec3 p){return n3(p)*.5+n3(p*2.1+3.)*.27+n3(p*4.3+7.)*.15+n3(p*8.7)*.08;}`;
 const rnd = (a, b) => a + Math.random() * (b - a);
 // ---- escalera de calidad: lado de la sombra, muestras de borde, partículas, público, modelos ligeros. La resolución la baja motor.js, y es lo último
-const NIVEL = [[1536, 4, 1, 1, 0], [1024, 4, .85, .85, 0], [1024, 2, .7, .7, 0], [1024, 2, .55, .5, 1], [1024, 2, .55, .5, 2], [768, 2, .5, .5, 2], [768, 2, .45, .4, 2], [768, 0, .4, .3, 2]];
+const NIVEL = [[1536, 4, 1, 1, 0], [1024, 4, .85, .85, 0], [1024, 2, .7, .7, 1], [1024, 2, .55, .5, 2], [1024, 2, .55, .5, 2], [768, 2, .5, .5, 2], [768, 2, .45, .25, 2], [768, 0, .4, 0, 2]];
 export const CAL = { n: 0, sombra: 1536, bordes: 4, par: 1, gente: 1, bajo: 0 };
 export function ponCalidad(V, n) { CAL.n = n = Math.max(0, Math.min(NIVEL.length - 1, n)); [CAL.sombra, CAL.bordes, CAL.par, CAL.gente, CAL.bajo] = NIVEL[n]; const s = V.luz.sol.shadow, m = V.post.main; if (s.mapSize.x !== CAL.sombra) { s.mapSize.set(CAL.sombra, CAL.sombra); s.map?.dispose(); s.map = null; } if (m.samples !== CAL.bordes) { m.samples = CAL.bordes; m.dispose(); } }
 
@@ -89,7 +89,7 @@ export class Particulas {
       if(k>2.5&&k<3.5){float a=smoothstep(.72,.96,d)*smoothstep(1.,.97,d)*(1.-l)*(1.-l);gl_FragColor=vec4(co*a,a*.1);return;}
       if(k>3.5&&k<4.5){float a=pow(1.-d,2.2)*(1.-l);gl_FragColor=vec4(co*a,0.);return;}
       float n=n3(vec3(u*2.4+sd*40.,sd*9.+l*1.8))*.65+n3(vec3(u*6.+sd*17.,l*3.))*.35;float a=smoothstep(1.,k>.5&&k<1.5?.62:.25,d+n*(k>.5&&k<1.5?1.05:.75)-.25+l*.35);float li=.55+.45*u.y+.25*(n-.5);
-      if(k<.5||k>4.5){a*=(1.-l)*smoothstep(0.,.06,l)*(k<.5?.62:.4);vec3 c=co*(uA*.8+uSc*.2*li);gl_FragColor=vec4(mix(c,uF,.12)*a,a);return;}
+      if(k<.5||k>4.5){a*=(1.-l)*smoothstep(0.,.06,l)*(k<.5?.62:.4);vec3 c=co*(uA*.8+uSc*.2*li);if(k<.5&&co.r<.3)c+=vec3(1.1,.26,.04)*pow(1.-l,7.)*smoothstep(.5,-.8,u.y);gl_FragColor=vec4(mix(c,uF,.12)*a,a);return;}
       float t=(1.-pow(l,.75))*(1.4-d)*(.45+n*1.2);vec3 f=mix(vec3(.75,.085,.015),vec3(3.1,.62,.05),smoothstep(.34,.9,t));f=mix(f,vec3(5.,2.9,1.),smoothstep(1.05,1.6,t));f*=kf;vec3 sm=vec3(.09,.075,.07)*(uA+uSc*.15*li);float fu=smoothstep(.24,.56,t);a*=1.-smoothstep(.42,.96,l);gl_FragColor=vec4(mix(sm,f,fu)*a,a*mix(.8,.72,fu));}` });
     const q = this.malla = new T.Mesh(g, m); q.frustumCulled = false; q.renderOrder = 6; esc.add(q);
   }
@@ -101,7 +101,7 @@ export class Particulas {
     this.add(x, y + 1, z, 0, 0, 0, .10, 5 * k, 8.5 * k, 4, 4, 2, .7, 0, 1); this.add(x, 0, z, 0, 0, 0, .5, 1, 19 * k, 3, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, 0, 1); this.add(x, 0, z, 0, 0, 0, .85, 1, 27 * k, 3, 1.1, .95, .8, 0, 1);
     for (let i = 0; i < 14 * k; i++) { const a = rnd(0, 6.28), v = rnd(16, 30) * k; this.add(x + Math.sin(a) * 2, .5, z + Math.cos(a) * 2, Math.sin(a) * v, rnd(.5, 3), Math.cos(a) * v, rnd(.5, 1), 1.2 * k, rnd(3, 4.6) * k, 5, .62, .54, .45, 0, 3.4); }                       // anillo de polvo a ras de suelo
     for (let i = 0; i < 20 * k; i++) { const a = rnd(0, 6.28), v = rnd(3, 11) * k; this.add(x + Math.sin(a), y + 1, z + Math.cos(a), Math.sin(a) * v, rnd(3, 9) * k, Math.cos(a) * v, rnd(1.5, 2.8), 2.4 * k, rnd(4.5, 7) * k, 0, .085, .072, .065, -1.6, 2.2); }   // columna de humo
-    for (let i = 0; i < 24 * k; i++) { const a = rnd(0, 6.28), v = rnd(3, 19) * k; this.add(x + Math.sin(a), y + rnd(0, 1.5), z + Math.cos(a), Math.sin(a) * v, rnd(3, 16) * k, Math.cos(a) * v, rnd(.4, 1.05), 1.2 * k, rnd(2.2, 4.2) * k, 1, 1, 1, 1, -3, 3.2); }
+    for (let i = 0; i < 24 * k; i++) { const a = rnd(0, 6.28), v = rnd(3, 19) * k; this.add(x + Math.sin(a), y + rnd(0, 1.5), z + Math.cos(a), Math.sin(a) * v, rnd(3, 16) * k, Math.cos(a) * v, rnd(.5, 1.35), 1.2 * k, rnd(2.2, 4.2) * k, 1, 1, 1, 1, -3, 3.2); }
     for (let i = 0; i < 7 * k; i++) { const a = rnd(0, 6.28), v = rnd(11, 21) * k, vy = rnd(12, 22) * k, sx = Math.sin(a) * v, sz = Math.cos(a) * v; for (let q = 0; q < 5; q++) this.add(x, y + 1, z, sx * (1 - q * .09), vy * (1 - q * .09), sz * (1 - q * .09), rnd(.7, 1.1) - q * .06, .9 * k - q * .1, 1.5 * k, 1, 1, 1, 1, 26, .5); }   // lenguas de fuego que salen volando
     this.chispas(x, y + 1, z, 26 * k, 26 * k, c);
   }

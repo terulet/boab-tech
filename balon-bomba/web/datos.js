@@ -4,9 +4,9 @@ export const CAMPO = { W: 21, L: 34, RC: 11, GW: 7.5, GF: 4.5 };   // media anch
 // Cada coche se conduce distinto y tiene una habilidad propia. gan = cuánto cuesta; est = estrellas que hacen falta
 export const COCHES = [
   { id: 'bruto',    punta: 26,   acel: 34, giro: 6.2, agarre: 5.6, masa: 1.0,  R: 2.0,  hab: 'canon',   precio: 0 },
-  { id: 'avispa',   punta: 28.8, acel: 58, giro: 8.8, agarre: 9.0, masa: .95,  R: 1.75, hab: 'recarga', precio: 400 },   // ligera: gira en el sitio y frena en seco, pero la empujan
+  { id: 'avispa',   punta: 29, acel: 58, giro: 8.8, agarre: 9.0, masa: 1.1,  R: 1.75, hab: 'recarga', precio: 400 },   // ligera: gira en el sitio y frena en seco, pero la empujan
   { id: 'yunque',   punta: 22.5, acel: 24, giro: 4.7, agarre: 6.2, masa: 2.1,  R: 2.25, hab: 'roca',    precio: 1200 },   // lento de arrancar; lanzado arrolla sin turbo
-  { id: 'cometa',   punta: 33,   acel: 44, giro: 6.2, agarre: 4.2, masa: 1.05,  R: 1.95, hab: 'turbo',   precio: 3000 },  // el más rápido: derrapa largo
+  { id: 'cometa',   punta: 33,   acel: 44, giro: 6.4, agarre: 4.6, masa: 1.18,  R: 1.95, hab: 'turbo',   precio: 3000 },  // el más rápido: derrapa largo
   { id: 'topadora', punta: 22,   acel: 29, giro: 5.1, agarre: 9.0, masa: 1.35, R: 2.35, hab: 'pala',    precio: 6000, jefe: 2 },  // no derrapa: lleva la bomba pegada a la pala
   { id: 'tiburon',  punta: 29,   acel: 42, giro: 7.0, agarre: 5.6, masa: 1.05, R: 2.0,  hab: 'armas',   precio: 12000, jefe: 4 },   // los dos mejores piden además haber ganado a un jefe
 
@@ -15,6 +15,7 @@ export const PINTURAS = [
   { id: 'azul', c: 0x1470ff, precio: 0 }, { id: 'naranja', c: 0xff6a00, precio: 0 }, { id: 'lima', c: 0x7be000, precio: 150 }, { id: 'rosa', c: 0xff2d8a, precio: 150 }, { id: 'turquesa', c: 0x00c9b7, precio: 250 },
   { id: 'amarillo', c: 0xffc400, precio: 250 }, { id: 'morado', c: 0x7a35ff, precio: 400 }, { id: 'blanco', c: 0xe8ecf2, precio: 400 }, { id: 'negro', c: 0x15171c, precio: 700 }, { id: 'oro', c: 0xd99a1c, precio: 1500 }, { id: 'cromo', c: 0xc9d4e0, precio: 0, reto: 'racha' }, { id: 'lava', c: 0xc2200a, precio: 0, reto: 'pesadilla' }, { id: 'esmeralda', c: 0x00a060, precio: 0, reto: 'copa' }, { id: 'zafiro', c: 0x1c2fa8, precio: 0, reto: 'copa15' }, { id: 'leyenda', c: 0xffb35c, precio: 0, reto: 'copa20' },
   ...[0x3fd0ff, 0x6b3a1c, 0xff8fc8, 0xb8ff3a, 0x2a3f8f, 0xffe9a8, 0x00ffb0, 0x8c4bff, 0x9aa4ae, 0x0b6c54, 0xff7a4a, 0xd6c2ff].map((c, i) => ({ id: 't' + i, c, precio: 0, reto: 'temp', temp: i })),   // una pintura distinta cada temporada de cuatro semanas
+  ...[0x2a4a86, 0xe8d21a, 0x7d8a5c, 0xff4a1c, 0xc98a2e, 0x35607a].map((c, i) => ({ id: 'e' + i, c, precio: 0, reto: 'edi', edi: i })),   // la de cada coche, por superar sus tres pruebas
   ...[[2, 0x5b8cff], [3, 0xffd23f], [4, 0x34c06a], [6, 0xff5f8f], [7, 0x7ad9ff], [8, 0xb06a2c], [9, 0x9b5cff], [11, 0x2fd6a5], [12, 0xff8a1f], [13, 0x4a5a7a], [14, 0xe6ff5a], [16, 0xd94bff], [17, 0x1fa8c9], [18, 0xff3f5e], [19, 0xf2f0d8]].map(([n, c]) => ({ id: 'd' + n, c, precio: 0, reto: 'div', div: n })),   // cada división de la copa trae la suya
 ];
 export const ROJO = 0xff2a1a;
@@ -52,7 +53,7 @@ const TABLAP = [   // la vuelta Pesadilla: rivales mucho mejores, otro orden y u
   [['duelo', 3, 'canon', 'corta+xxl'], ['caza', 1, 'embes', 'turbo'], ['demolicion', 0, 'limite', 'corta'], ['patata', 4, 'pases', 'patin+turbo'], ['solo', 5, 'canon', 'xxl'], ['jefe', 0, 'espalda', 'corta']],
 ];
 // medido con pruebas/afina.mjs: [nivel del rival o meta de daño, número de la tercera estrella]. Un piloto de nivel medio gana del 93 % al 65 %, bajando poco a poco; en Pesadilla, uno algo mejor, del 67 % al 45 %
-const AJ = [[.05, 4], [80, 5], [.05, 6], [.34, 6], [.05, 3], [1.87, 3], [.09, 4], [.49, 4], [.1, 5], [172, 4], [.04, 2], [.04, 3], [120, 1], [.16, 1], [.16, 2], [.09, 1], [.5, 5], [1.63, 9], [.03, 7], [.58, 2], [.38, 5], [.27, 3], [.56, 2], [1.91, 1], [.29, 2], [.04, 4], [155, 4], [.03, 3], [.12, 2], [.06, 2], [.09, 4], [.29, 4], [.89, 8], [.09, 3], [218, 4], [2.28, 4], [.43, 3], [.04, 6], [.43, 1], [126, 6], [.71, 1], [.5, 2], [.56, 2], [.44, 6], [.83, 3], [.43, 2], [.76, 3], [2.28, 4], [218, 3], [.83, 4], [.29, 2], [.67, 5], [.44, 5], [1.96, 6], [.94, 3], [.29, 7], [218, 3], [.29, 6], [.83, 3], [.2, 2]];
+const AJ = [[.04, 4], [48, 4], [.16, 7], [.04, 6], [.09, 2], [.18, 2], [.04, 3], [.56, 4], [-.25, 4], [46, 3], [.16, 2], [.06, 3], [62, 1], [.03, 1], [.49, 1], [.04, 1], [.14, 6], [.1, 8], [.09, 7], [.16, 2], [.04, 4], [.04, 3], [.78, 2], [2.28, 1], [.16, 2], [.14, 4], [91, 4], [.32, 3], [.1, 1], [.99, 2], [.73, 4], [.16, 5], [.24, 7], [.83, 2], [132, 3], [.67, 4], [.26, 3], [.7, 8], [.22, 1], [74, 5], [.85, 1], [.75, 2], [.29, 3], [.14, 4], [.83, 3], [.56, 4], [.56, 3], [1.39, 4], [138, 3], [1.09, 3], [.29, 2], [.18, 5], [.29, 5], [2.5, 7], [.29, 4], [.27, 6], [97, 2], [1, 6], [.56, 4], [.3, 3]];
 const fila = (k, i, pes) => { const [modo, rival, e, regla] = (pes ? TABLAP : TABLA)[k][i], id = k * 6 + i + (pes ? 30 : 0), [aj, m3] = AJ[id]; return { id, estadio: k, i, modo, rival, e: [e, m3], regla, n: modo === 'demolicion' ? .1 + .12 * k + (pes ? .3 : 0) : aj, meta: modo === 'demolicion' ? aj : modo === 'caza' ? 3 + (k > 1 ? 1 : 0) + (pes ? 1 : 0) : undefined, cor: modo === 'patata' ? 4 : undefined, rivales: modo === 'patata' ? 2 + (k > 1 || pes ? 1 : 0) : modo === 'caza' ? 2 + (k > 2 || pes ? 1 : 0) : undefined, pes: pes ? 1 : 0 }; };
 export const LIGA = [0, 1].flatMap(p => ESTADIOS.flatMap((_, k) => TABLA[k].map((_, i) => fila(k, i, p))));
 export const partida = m => ({ modo: m.modo, estadio: m.estadio, nivel: m.n, meta: m.meta, rivales: m.rivales, rival: m.rival, regla: m.regla, pes: m.pes, cor: m.cor });
@@ -65,10 +66,19 @@ export const COPA = 7, DIVS = 20;
 const DOS = { duelo: ['corta+xxl', 'luna+xxl', 'patin+turbo', 'corta+turbo', 'doble+xxl', 'luna+turbo'], caza: ['turbo+xxl', 'luna+turbo', 'patin+turbo', 'doble+corta'], patata: ['luna+turbo', 'patin+turbo', 'luna+patin'], resiste: ['luna+turbo', 'patin+turbo'], demolicion: ['corta+xxl', 'luna+xxl', 'patin+turbo', 'corta+turbo'], jefe: ['turbo+xxl', 'luna+turbo', 'corta+turbo', 'patin+xxl'] };
 export function copa(sem, div, azar) {
   const r = azar(sem * 53 + div * 7 + 1), M = ['demolicion', 'resiste', 'patata', 'duelo', 'equipo']; for (let i = 4; i > 0; i--) { const j = r() * (i + 1) | 0; [M[i], M[j]] = [M[j], M[i]]; } const m = [...M.slice(0, 3), r() < .5 ? 'solo' : 'caza', ...M.slice(3), 'jefe'], e0 = r() * 5 | 0;
-  return m.map((modo, i) => { const q = Math.min(1.15, .08 + .07 * (div - 1) + .035 * i), L = DOS[modo] || DOS.duelo, R = L[r() * L.length | 0].split('+'), est = (e0 + i * 2) % 5, regla = (div < 2 && i < 2 ? R.slice(1) : R).filter(k => !(k === 'patin' && est === 1) && !(k === 'doble' && est === 4)).join('+'), corta = R.includes('corta');
-    return { modo, estadio: est, regla, rival: r() * 6 | 0, nivel: { resiste: q * 1.1, jefe: (est === 1 || est === 4 ? .1 : .8) + q * 1.5, patata: q * .6, solo: q * .8, caza: q * .8 }[modo] ?? q, meta: modo === 'demolicion' ? Math.round((86 + 108 * q) * (corta ? .85 : 1) * (R.includes('xxl') ? 1.2 : 1)) : modo === 'caza' ? 3 + (div > 3 ? 1 : 0) : undefined, rivales: modo === 'patata' ? 3 : modo === 'caza' ? 2 : undefined, cor: modo === 'patata' ? 4 : undefined, semilla: sem * 100 + div * 10 + i + 1 }; });
+  return m.map((modo, i) => { const q = Math.min(1.1, -.04 + .062 * (div - 1) + .03 * i), L = DOS[modo] || DOS.duelo, R = L[r() * L.length | 0].split('+'), est = (e0 + i * 2) % 5, regla = (div < 2 && i < 2 ? R.slice(1) : R).filter(k => !(k === 'patin' && est === 1) && !(k === 'doble' && est === 4)).join('+'), corta = R.includes('corta');
+    return { modo, estadio: est, regla, rival: r() * 6 | 0, nivel: { resiste: q * 1.1, jefe: (est === 1 || est === 4 ? .1 : .7) + q * 1.5, patata: q * .6, solo: q * .8, caza: q * .8 }[modo] ?? q, meta: modo === 'demolicion' ? Math.round((74 + 96 * q) * (corta ? .85 : 1) * (R.includes('xxl') ? 1.2 : 1)) : modo === 'caza' ? 3 + (div > 3 ? 1 : 0) : undefined, rivales: modo === 'patata' ? 3 : modo === 'caza' ? 2 : undefined, cor: modo === 'patata' ? 4 : undefined, semilla: sem * 100 + div * 10 + i + 1 }; });
 }
-export const ABRE = [0, 7, 17, 28, 40];   // estrellas para abrir cada estadio
+// Tres pruebas propias de cada coche, para sacarle partido a lo que tiene de especial. Se juegan con ese coche aunque no sea tuyo: [modo, estadio, rival, nivel, regla, extras]
+export const PRUEBAS = [
+  [['duelo', 0, 1, .05], ['demolicion', 2, 0, .3, 'turbo', { meta: 100 }], ['jefe', 0, 0, 1.9]],
+  [['caza', 1, 3, .95, null, { meta: 3, rivales: 2 }], ['patata', 4, 4, .22, 'turbo', { cor: 3, rivales: 3 }], ['solo', 2, 0, .25, 'turbo']],
+  [['caza', 0, 1, .95, null, { meta: 3, rivales: 2 }], ['resiste', 3, 0, .22], ['caza', 4, 5, .9, 'turbo', { meta: 4, rivales: 3 }]],
+  [['duelo', 3, 0, .12, 'turbo'], ['demolicion', 4, 0, .3, 'corta', { meta: 105 }], ['patata', 1, 2, .35, 'patin', { cor: 3, rivales: 3 }]],
+  [['resiste', 1, 0, -.05], ['equipo', 2, 3, .2, 'xxl'], ['jefe', 1, 0, .8]],
+  [['solo', 4, 1, .02, 'xxl'], ['duelo', 2, 4, .35, 'corta'], ['jefe', 4, 0, 2]],
+], PREM_P = [150, 250, 400];
+export const ABRE = [0, 8, 20, 35, 50];   // estrellas para abrir cada estadio
 export const RACHA = [100, 150, 200, 250, 300, 400, 600];   // premio de cada día seguido; el séptimo trae además una pintura que no se vende
 export const ENCARGOS = [['canon', 8], ['plenos', 6], ['ko', 3], ['sup', 3], ['limite', 2], ['embes', 4], ['armas', 6], ['gana', 3], ['toques', 40]];
 export const METAS = [['ko', 40], ['canon', 80], ['plenos', 60], ['gana', 20], ['sup', 30], ['embes', 35], ['armas', 60], ['limite', 15]];   // metas de la semana: tres, largas

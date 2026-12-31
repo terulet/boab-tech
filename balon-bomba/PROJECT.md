@@ -68,6 +68,16 @@
 - Dos en un móvil: cuenta atrás de la bomba para los dos lados, aros de color más gruesos y botón de otra ronda en el lado rojo.
 - Red de seguridad: barra de carga real, botón para salir si un archivo no llega en 12 s, un corte de red ya no estropea un estadio, «Empezar de cero» pide confirmación y la copia se recupera en Ajustes. Un reto propio sin jugar no paga, y la racha pide ganar o hacer 400 puntos.
 - Modelos mínimos para la calidad baja (desde el quinto nivel): entre un 25 y un 45 % menos de triángulos.
+- **Aporrear ya no renta tanto**: con menos de un tercio de turbo, o pulsando otra vez sin haber dado a nada, el arranque sale ahogado (sin tirón ni cañonazo); el súper tirado lejos dura la mitad; empujar a toquecitos seguidos empuja menos; la ayuda de puntería se retira poco a poco (entera en Desguace, casi nada en Pesadilla).
+- **Tres pruebas propias de cada coche** (18 en total) desde el garaje. Se juegan con ese coche aunque no sea tuyo, dan monedas y, con las tres, la pintura «Edición» del coche. Datos en `PRUEBAS` (`datos.js`).
+- **Retos iguales de verdad**: mismo coche (sin taller), mismas bombas y mismas cajas para los dos, con azar propio para cada cosa. En duelo y caza manda el resultado: ganar suma 5000, más tiempo sobrante y base que te queda.
+- **Demolición** premia acertar: +15 % por gol seguido, los tiros rápidos hacen casi el doble y dejarla morir al lado hace solo 4.
+- **Saques variados**: la bomba nueva cae en sitios distintos, siempre a la misma distancia de las dos puertas.
+- **Menos espera**: la presentación entera sale solo la primera vez con cada rival, «Siguiente» juega ya y el panel del final llega 0,8 s antes.
+- La primera vez que coges cada arma, el juego dice en una frase qué hace.
+- **Cámara**: ángulo menos abierto (la bomba ya no se ve ovalada en los bordes) y comprobación final para que la bomba más cercana quepa junto a tu coche.
+- Si el móvil pierde los gráficos, la partida se pausa y lo dice. La calidad automática recuerda el nivel que falló y no vuelve a él en 2,5 minutos.
+- iPhone: enlaces `balonbomba://CODIGO` abren el reto, la pantalla solo se queda encendida al jugar y la vibración está preparada de antes (sin compilar todavía).
 
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.
@@ -79,16 +89,20 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
+- Tras los cambios de habilidad (unas 500 partidas por piloto): liga normal, piloto medio 78 %, bueno 86 %, uno que solo persigue la bomba y aporrea 70 %, el mismo con manos torpes 45 %. Pesadilla: 56, 67, 45 y 21 %.
+- Dos personas con la misma semilla ven las bombas en el mismo sitio el 95-100 % de las veces (antes el 9 %).
+- Con el piloto medio, el quinto estadio se abre a los 37-39 minutos (antes 22-25) y las 60 misiones se ganan en 2 horas y media largas, sin contar copa, sin fin ni pruebas de coche.
+- La bomba más cercana queda fuera de la pantalla entre el 1 y el 8 % del tiempo (antes hasta el 17 %).
+- Móvil simulado que no aguanta: entre 2 y 8 cambios de calidad en 10 minutos (antes unos 70).
 - Liga: las 60 misiones acaban siempre. El mismo piloto medio gana sobre el 85-95 % al principio, el 55-80 % al final de la liga normal y del 85 % al 30 % en Pesadilla (`pruebas/liga.mjs`, 40 partidas por prueba; error de unos 8 puntos). Sin contar la ayuda de las primeras partidas.
 - Primera misión con un jugador simulado que solo persigue la bomba: gana el 90 % con la ayuda (32 % sin ella).
 - Sin tocar nada se gana como mucho un 20 % de las veces en una misión.
 - Copa (`pruebas/copa.mjs`): un piloto bueno gana la copa el 91 % de las veces en la división 1, el 42 % en la 6 y el 2 % en la 20 (8 partidas por prueba: cifras muy orientativas).
 - Habilidad en Pesadilla (60 partidas): piloto flojo, medio y bueno ganan 35, 52 y 62 % en la prueba 54 (mecha corta y bomba gigante) y 38, 48 y 77 % en la 46.
-- Los seis coches en duelo (60 partidas cada uno): ganan entre el 50 % (Avispa) y el 75 % (Topadora).
+- Los seis coches en duelo (120 partidas cada uno): ganan entre el 50 % (Avispa) y el 71 % (Topadora).
 - Tras una explosión se vuelve a tocar la bomba en unos 2,1 s de mediana (antes de 3,5 a 4,2). En patata, lejos de la bomba o sin ella un tercio del tiempo (antes la mitad).
-- Contra jefes, la bomba queda fuera de la pantalla entre el 2 y el 10 % del tiempo (antes hasta el 25 %).
 - Triángulos por fotograma, sombra incluida: hasta 212.000 en duelo y 262.000 en 2 contra 2; hasta 105 dibujos.
-- Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del cuarto.
+- Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del tercero, poco a poco.
 - En la calidad mínima, 2 contra 2: entre 107.000 y 166.000 triángulos, sombra incluida.
 - Caza: el rato más largo sin que te pase nada baja a unos 5 s de mediana (antes entre 6 y 14).
 - El juego se recupera si iOS le quita los gráficos (comprobado forzándolo en el simulador).
