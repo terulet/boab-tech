@@ -5,7 +5,7 @@ export const tactil = matchMedia('(pointer:coarse)').matches;
 export const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 export const suave = (a, b, vel, dt) => a + (b - a) * (1 - Math.exp(-vel * dt));   // mismo resultado a 30, 60 o 120 fps
 
-// ---- escalera de calidad: mira el ritmo por ventanas de 45 fotogramas y devuelve el nivel (0 = todo). Baja tras dos ventanas malas; sube tras 10 s
+// ---- escalera de calidad: mira el ritmo por ventanas de 45 fotogramas y devuelve el nivel (0 = todo). Baja tras 3 s seguidos malos (un tirón suelto no cuenta); sube tras 10 s
 // holgados, y si al subir vuelve a ahogarse espera el doble la próxima vez (hasta 160 s), y al nivel que falló no se vuelve en 2,5 minutos (5, 10...), para no ir y venir. Un ritmo clavado en 30 suele ser el
 // bajo consumo del iPhone: se comprueba una sola vez aligerando todo 2 s (y otra vez cada 5 minutos); si sigue clavado en 30 no era falta de fuerza, y se deja todo como estaba. Si se suelta, sí lo era: se baja un nivel desde donde estaba, y otro si hace falta.
 export function escalera(max, cambia) {
@@ -15,7 +15,7 @@ export function escalera(max, cambia) {
     if (pr) { pr.v++; if (a > .3) { const q = pr.n; falla(q); pr = null; bien = 0; desde = 0; firme = 120; va(q + 1); } else if (b < .85) { pr = null; } else if (pr.v >= 2) { va(pr.n); pr = null; ahorro = 1; tA = 0; } return; }   // en prueba: ¿se suelta del 30?
     if (ahorro && (tA += t) > 300) { ahorro = 0; tA = 0; } if (a >= .9) ahorro = 0; else if (b >= .9 && !ahorro && firme <= 0) { malas = 0; if (n === max) ahorro = 1; else { pr = { n, v: 0 }; va(max); } return; }
     if (a >= .9 || (ahorro && b >= .9)) { malas = 0; bien += t; if (desde > 60 && espera > 10 && desde < 1e8) { espera /= 2; desde = 0; } if (n && bien >= espera && (veto <= 0 || n - 1 > mal)) { bien = 0; desde = 0; va(n - 1); } return; }
-    bien = 0; if (a > .75) { malas = 0; return; } if (++malas < 2) return; malas = 0; if (desde < 20) espera = Math.min(160, espera * 2); desde = 1e9; falla(n); va(n + 1);
+    bien = 0; if (a > .75) { malas = 0; return; } if ((malas += t) < 3.3) return; malas = 0; if (desde < 20) espera = Math.min(160, espera * 2); desde = 1e9; falla(n); va(n + 1);
   } };
 }
 // ---- bucle con calidad automática. tick(dt) mueve el juego; pinta() dibuja; talla(ancho, alto, densidad) ajusta el lienzo

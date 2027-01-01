@@ -316,6 +316,25 @@ e_vuelta_1: Devuelve una bomba a su puerta|Torna una bomba a la seva porta|Retur
 e_pases_1: Pasa la bomba una vez|Passa la bomba un cop|Pass the bomb once|Passe la bombe une fois|Gib die Bombe einmal weiter|Passa la bomba una volta|Passe a bomba uma vez
 e_canon_1: Da un cañonazo|Fes una canonada|Land a power shot|Fais un coup de canon|Schaffe einen Kanonenschuss|Fai una cannonata|Dê um canhonaço
 e_portal_1: Marca una tras pasar por un portal|Marca'n una després d'un portal|Score one through a portal|Marque une fois via un portail|Triff einmal durch ein Portal|Segna una volta passando da un portale|Marque uma por um portal
+asc: Ascenso|Ascens|Ranked|Classé|Rangliste|Classificata|Ranqueada
+as_0: Chatarra|Ferralla|Scrap|Ferraille|Schrott|Rottame|Sucata
+as_1: Hierro|Ferro|Iron|Fer|Eisen|Ferro|Ferro
+as_2: Acero|Acer|Steel|Acier|Stahl|Acciaio|Aço
+as_3: Cromo|Crom|Chrome|Chrome|Chrom|Cromo|Cromo
+as_4: Titanio|Titani|Titanium|Titane|Titan|Titanio|Titânio
+as_5: Leyenda|Llegenda|Legend|Légende|Legende|Leggenda|Lenda
+c_titanio: Titanio|Titani|Titanium|Titane|Titan|Titanio|Titânio
+as_exp: Gana y subes; pierde y bajas. Cada paso trae rivales más duros|Guanya i puges; perd i baixes. Cada pas porta rivals més durs|Win to climb, lose to drop. Every step brings tougher rivals|Gagne et tu montes, perds et tu descends. Les rivaux durcissent|Siege bringen dich hoch, Niederlagen runter. Die Gegner werden härter|Vinci e sali, perdi e scendi. A ogni passo rivali più duri|Ganhe e suba; perca e desça. A cada passo, rivais mais duros
+as_sube: ¡Subes a {n}!|Puges a {n}!|Promoted to {n}!|Promu : {n} !|Aufstieg: {n}!|Sali a {n}!|Subiu para {n}!
+as_baja: Bajas a {n}|Baixes a {n}|Dropped to {n}|Tu descends : {n}|Abstieg: {n}|Scendi a {n}|Caiu para {n}
+as_pr: Premio de liga: {n}|Premi de lliga: {n}|League reward: {n}|Prime de ligue : {n}|Ligabonus: {n}|Premio di lega: {n}|Prêmio da liga: {n}
+as_sale: Si sales o reinicias, cuenta como derrota|Si surts o reinicies, compta com a derrota|Quitting or restarting counts as a loss|Quitter ou recommencer compte comme une défaite|Abbrechen oder Neustart zählt als Niederlage|Uscire o ricominciare vale come sconfitta|Sair ou reiniciar conta como derrota
+pr_asc3: Llega a Cromo en Ascenso|Arriba a Crom a Ascens|Reach Chrome in Ranked|Atteins Chrome en Classé|Erreiche Chrom in der Rangliste|Arriva a Cromo in Classificata|Chegue a Cromo na Ranqueada
+pr_asc4: Llega a Titanio en Ascenso|Arriba a Titani a Ascens|Reach Titanium in Ranked|Atteins Titane en Classé|Erreiche Titan in der Rangliste|Arriva a Titanio in Classificata|Chegue a Titânio na Ranqueada
+pr_asc5: Llega a Leyenda en Ascenso|Arriba a Llegenda a Ascens|Reach Legend in Ranked|Atteins Légende en Classé|Erreiche Legende in der Rangliste|Arriva a Leggenda in Classificata|Chegue a Lenda na Ranqueada
+pegado: ¡Muy pegado!|Massa enganxat!|Too close!|Trop près !|Zu nah!|Troppo vicino!|Perto demais!
+pronto: ¡Muy pronto!|Massa aviat!|Too early!|Trop tôt !|Zu früh!|Troppo presto!|Cedo demais!
+robs: Tuercas, Chispa, Remache, Bujía, Pistón, Biela|Rosca, Espurna, Rebló, Bugia, Pistó, Biela|Nuts, Spark, Rivet, Sparkplug, Piston, Crank|Boulon, Étincelle, Rivet, Bougie, Piston, Bielle|Schraube, Funke, Niete, Kerze, Kolben, Pleuel|Bullone, Scintilla, Rivetto, Candela, Pistone, Biella|Parafuso, Faísca, Rebite, Vela, Pistão, Biela
 anterior: Anterior|Anterior|Previous|Précédent|Zurück|Precedente|Anterior
 fallo: No se ha podido abrir|No s'ha pogut obrir|Could not open|Ouverture impossible|Start fehlgeschlagen|Impossibile aprire|Não foi possível abrir
 otra_vez: Probar otra vez|Torna-ho a provar|Try again|Réessayer|Nochmal versuchen|Riprova|Tentar de novo

@@ -56,7 +56,7 @@
 - Fuera del primer estadio el saque sale desviado: ir recto no basta. Con bombas gigantes, mechas cortas o dos bombas cada gol quita menos, para que mande la habilidad.
 - **Patata caliente con círculo que se cierra**: no se puede ir a esconder, la mecha es más corta, quien lleva la bomba corre cada vez más y estar cerca recarga turbo y súper.
 - La bomba vuelve a caer en menos de un segundo tras una mecha y en 1,2 tras un gol; un anillo y la flecha dicen dónde cae.
-- **Golpe perfecto**: turbo justo antes de tocar la bomba da más fuerza, puntos y turbo.
+- **Golpe perfecto con dos bordes**: turbo ni muy lejos ni pegado a la bomba. La franja es ancha al empezar y se estrecha con los estadios. El aro de la bomba y el botón de turbo se encienden en verde en el momento justo, y si fallas te dice si fue pronto o tarde.
 - Retos con nombre y marcador contra cada amigo (guardado en el móvil, cada código cuenta una vez). Sin fin trae un jefe distinto por tramo.
 - Repetición encuadrada en el hueco que deja el resultado, con tu coche siempre dentro. En apaisado la cámara enseña la puerta rival, y contra jefes se abre para que se vea la bomba.
 - Un enlace de reto roto, un guardado cortado, quedarse sin red al cargar o no tener 3D enseñan un aviso; ninguno deja la pantalla en negro. Una pausa pedida mientras carga se cumple al terminar.
@@ -82,7 +82,7 @@
 - Modelos mínimos para la calidad baja (desde el quinto nivel): entre un 25 y un 45 % menos de triángulos.
 - **Aporrear ya no renta tanto**: con menos de un tercio de turbo, o pulsando otra vez sin haber dado a nada, el arranque sale ahogado (sin tirón ni cañonazo); el súper tirado lejos dura la mitad; empujar a toquecitos seguidos empuja menos; la ayuda de puntería se retira poco a poco (entera en Desguace, casi nada en Pesadilla).
 - **Tres pruebas propias de cada coche** (18 en total) desde el garaje. Se juegan con ese coche aunque no sea tuyo, dan monedas y, con las tres, la pintura «Edición» del coche. Datos en `PRUEBAS` (`datos.js`).
-- **Retos iguales de verdad**: mismo coche (sin taller), mismas bombas y mismas cajas para los dos, con azar propio para cada cosa. En duelo y caza manda el resultado: ganar suma 5000, más tiempo sobrante y base que te queda.
+- **Retos iguales de verdad**: mismo coche (sin taller), mismas bombas y mismas cajas para los dos, con azar propio para cada cosa. En caza manda el resultado: ganar suma 5000, más el tiempo que sobra. En duelo se juega el minuto entero, las puertas no caen y cuenta todo el daño hecho menos el recibido, más los golpes perfectos.
 - **Demolición** premia acertar: +15 % por gol seguido, los tiros rápidos hacen casi el doble y dejarla morir al lado hace solo 4.
 - **Saques variados**: la bomba nueva cae en sitios distintos, siempre a la misma distancia de las dos puertas.
 - **Menos espera**: la presentación entera sale solo la primera vez con cada rival, «Siguiente» juega ya y el panel del final llega 0,8 s antes.
@@ -131,6 +131,17 @@
 - Si pasas un rato sin tocar nada, te sale una caja en el camino.
 - Bomba más urgente con aro fuerte y las demás apagadas; gol con más fuego; líneas del hielo en azul oscuro; rocas que tapan el coche recortadas en redondo, sin puntitos; cámara más alta junto a tu puerta. Logros, copa y Hoy con fotos y medallas con relieve.
 - Si no llega el código del juego, la página lo dice y deja reintentar. La copia del guardado va siempre una acción por detrás, no cinco. Cada guardado lleva un número (`nv`) y la app se queda con el más nuevo. Las flechas del borde respetan la isla del iPhone. Los encargos gastan de la misma bolsa de días que la racha. «Letra grande» ya no corta palabras en los botones del garaje ni de dos en un móvil.
+- **Ascenso**: modo con seis ligas (Chatarra, Hierro, Acero, Cromo, Titanio y Leyenda) de tres pasos. Ganar suma puntos, perder o salir a medias resta, y cada paso trae rivales más duros y reglas nuevas. Temporada de cuatro semanas con premio por liga; tres estelas que solo se ganan ahí.
+- **Primera partida**: la bomba y el rival esperan quietos, con la puerta cerrada, hasta tu primer cañonazo (o 48 segundos).
+- Como mucho tres consejos por partida y nunca dos en menos de 8 segundos; el de «va a explotar» y los de los mandos pasan siempre. El consejo se aclara si tapa tu coche o la bomba.
+- Repetición con cámara nueva: busca un sitio desde el que se vean tu coche y el golpe, sin rocas ni bombas delante. La foto para compartir elige entre cuatro instantes y evita bombas y rivales delante del coche.
+- Avisos de peligro solo con el borde hasta el último momento; remolino más suave; avisos ya vistos más pequeños. Fuego del suelo con forma de llama. Público lejano apagado. Tu coche más claro en Neón, Volcán y Órbita. Muros con piedras de distinto largo. Presentación con tu coche entero.
+- Dos en un móvil: en iPhone pequeño los botones ya no tapan las puertas; coches más parejos en caza. Menús tumbados a dos columnas.
+- **Si la partida no llega a cargar no se pierde nada**: ni vida de copa, ni ronda, ni intento de reto, ni puntos de Ascenso.
+- **Premios semanales**: el del evento se paga una sola vez por semana aunque se cambie el reloj, y adelantar semanas gasta de una bolsa de cuatro que se rellena jugando.
+- La calidad solo baja tras 3 segundos seguidos malos; un tirón suelto ya no cuenta. Restos del Desguace con texturas más ligeras.
+- Robots con nombre en los siete idiomas. Un archivo mal descargado ya no ofrece empezar de cero. La pausa no tapa Ajustes. Pantallas muy pequeñas tumbadas recolocadas. Icono y descripción en la versión web.
+- Jefes: a partir de la segunda derrota, sus avisos duran más y el momento débil también.
 
 ## Decidido
 - Los rivales automáticos se llaman «Robot …»: nunca se hacen pasar por personas.
@@ -142,21 +153,24 @@
 - Objetos con aspecto de juguete, plastilina, muñecos o cubos lisos. Los coches son lo que más mira: siempre serios y con detalle.
 
 ## Medido (simulador, piloto medio)
-- Habilidad (unas 12 partidas por misión, sin la ayuda de las primeras partidas), quien aporrea / flojo / medio / bueno: misiones 1 a 30, 44 / 59 / 77 / 91 %; en Pesadilla (unas 7 por misión), 27 / 34 / 57 / 72 %.
-- Retos con la misma semilla (90 parejas): el muy bueno gana al que aporrea el 90 % en duelo, 100 % en caza y 89 % en demolición; al medio, el 67, 76 y 66 %.
+- Habilidad (unas 12 partidas por misión, sin la ayuda de las primeras partidas), quien aporrea / flojo / medio / bueno: misiones 1 a 30, 46 / 65 / 79 / 90 %; en Pesadilla (unas 7 por misión), 20 / 34 / 58 / 78 %.
+- Retos con la misma semilla (90 parejas): el muy bueno gana al medio el 84 % en duelo, el 76 % en caza y el 66 % en demolición; al que aporrea, el 100 % en caza y el 89 % en demolición.
 - Dos personas con la misma semilla ven las bombas en el mismo sitio el 95-100 % de las veces (antes el 9 %).
 - Una hora desde cero (3 veces por piloto): el medio gana las 30 pruebas normales y abre el quinto estadio a los 30-38 minutos; el flojo y el que aporrea se quedan entre 22 y 24.
 - La bomba más cercana queda fuera de la pantalla entre el 1 y el 8 % del tiempo (antes hasta el 17 %).
 - Móvil simulado que no aguanta: entre 2 y 8 cambios de calidad en 10 minutos (antes unos 70).
-- Liga, dificultad ajustada misión a misión (50 partidas cada una, piloto medio): del 94 % en la primera al 68 % en la 30; en Pesadilla, del 62 al 46 % (`pruebas/afina.mjs`; error de unos 7 puntos).
-- Ratos de más de 4 s sin que te pase nada, misiones 1 a 30: 21 % del tiempo (antes 26 %).
+- Liga, dificultad ajustada misión a misión (50 partidas cada una, piloto medio): del 94 % en la primera al 68 % en la 30; en Pesadilla, del 78 al 46 % (`pruebas/afina.mjs`; error de unos 7 puntos).
+- Ratos de más de 4 s sin que te pase nada, misiones 1 a 30: 19 % del tiempo (antes 26 %); en Pesadilla, 20 %.
+- Golpe perfecto por habilidad (flojo / medio / bueno): 32 / 42 / 61 % de los cañonazos.
+- Ascenso, 120 partidas seguidas: el flojo acaba en Acero, el medio en Titanio y el bueno en Leyenda.
+- Texturas en memoria: unos 164 MB en el primer duelo y contra el jefe del Desguace (antes 193).
 - Primera misión con un jugador simulado que solo persigue la bomba: gana el 90 % con la ayuda (32 % sin ella).
 - Sin tocar nada se gana como mucho un 20 % de las veces en una misión (Resiste: entre 0 y 15 %, 40 partidas por misión).
 - Copa (piloto medio, coche sin mejorar, cada prueba suelta): división 1, entre el 60 y el 100 %; división 10, del 53 al 68 %; división 20, del 41 al 68 % (24 partidas por prueba en cuatro semanas).
 - Habilidad en Pesadilla (60 partidas): piloto flojo, medio y bueno ganan 35, 52 y 62 % en la prueba 54 (mecha corta y bomba gigante) y 38, 48 y 77 % en la 46.
 - Los seis coches en duelo (120 partidas cada uno): ganan entre el 47 % (Tiburón) y el 62 % (Yunque).
 - Tras una explosión se vuelve a tocar la bomba en unos 2,1 s de mediana (antes de 3,5 a 4,2). En patata, lejos de la bomba o sin ella un tercio del tiempo (antes la mitad).
-- Triángulos por fotograma, sombra incluida, a calidad máxima: hasta 263.000 en vertical y 324.000 en apaisado (cuatro coches y rocas en Desguace); hasta 128 dibujos. Con cuatro coches se usan antes los modelos ligeros y, en apaisado, también el decorado ligero.
+- Triángulos por fotograma, sombra incluida, a calidad máxima: hasta 271.000 en vertical y 324.000 en apaisado (cuatro coches y rocas en Desguace); hasta 128 dibujos. Con cuatro coches se usan antes los modelos ligeros y, en apaisado, también el decorado ligero.
 - Calidad en 8 niveles: baja sola si el móvil va justo y vuelve a subir. La resolución se toca a partir del tercero, poco a poco.
 - En la calidad mínima, 2 contra 2 tumbado: hasta 157.000 triángulos en Desguace y 155.000 en Volcán; el resto, menos de 112.000 (antes, 221.000 en Desguace en la misma jugada que ahora da 150.000). Lo vigila `pruebas/peso.mjs`.
 - Caza: el rato más largo sin que te pase nada baja a unos 5 s de mediana (antes entre 6 y 14).
