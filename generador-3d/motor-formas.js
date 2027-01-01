@@ -312,14 +312,23 @@ function crearFormas() {
   }
   /** Pelo de una cabeza realista: un casco con la línea de nacimiento que se ve en la foto, a ras de piel en el borde. */
   function esculpirPelo(p, m) {
-    const Y = y => m.a(m.ox + (y - m.oy) * -m.s, m.oy + (y - m.oy) * m.c, 0)[1], alto = (v, d) => Number.isFinite(v) ? Y(v) : d, fr = alto(p.frente, -78), en = alto(p.entradas, fr + 6), pa = alto(p.patilla, 18), nu = alto(p.nuca, 62), M = num(p.grueso, 0) / m.k;
-    const arriba = lim(Number.isFinite(p.alto) ? -112 - Y(p.alto) : M || 12, 2, 90), lados = lim(Number.isFinite(p.ancho) ? p.ancho / 2 / m.lado * 70 - 70 : M || 9, 1.5, 80), atras = lim(num(p.atras, 0) > 0 ? p.atras / m.F : M || (arriba + lados) / 2, 2, 90), rizo = lim(num(p.rizo, .3), 0, 1), linea = regla([[0, fr], [.3, fr + .3 * (en - fr)], [.72, en], [1.08, Math.min(-22, (en + pa) / 2)], [1.24, pa], [1.42, pa], [1.58, -22], [1.72, -18], [1.95, 24], [2.3, nu - 10], [2.7, nu], [3.2, nu]]);
-    const cara = formaLisa({ tipo: "cuerpo", eje: "y", material: "piel", cuadrado: .12, puntas: .6, secciones: [[-46, 0, 14, 66, 78], [-18, 0, 20, 68, 69], [4, 0, 26, 68, 59], [26, 0, 28, 67, 57], [48, 0, 32, 62 * m.quijada, 54], [80, 0, 46, 50 * m.quijada, 42]] }).d, f = 4 + 9 * (1 - rizo);
-    return (x0, y, z) => {
-      const x = Math.abs(x0), d = une(huevo(x, y, z, 0, -38, -2, 73, 75, 97), cara(x, y, z), 16); if (d > 130) return d - 95; let nuca = d; if (z < 60) nuca = une(d, palo(x, y, z, [0, 20, -38, 50], [0, 110, -28, 42]), 20);
-      const g = Math.atan2(x / 70, z / 90), l = hip(x / 73, (y + 38) / 75, z / 97) || 1, a = (x / 73 / l) ** 2, b = y < -38 ? ((y + 38) / 75 / l) ** 2 : 0, e = Math.max(0, 1 - a - b), T = (arriba * b + lados * a + (arriba * .75 * escalon(-20, 20, z) + atras * escalon(20, -20, z)) * e) * (1 - .6 * escalon(-35, 40, y)), h = linea(g) + 2.5 * ruido(x0 / 6, 3, z / 6), cae = (linea(g + .05) - linea(g - .05)) / 7.6, al = (h - y) / (1 + (Math.sqrt(1 + cae * cae) - 1) * escalon(75, 15, h - y)), s = escalon(-5, 6 + T * (1.5 + 1.5 * escalon(0, -40, z)), al);
-      const q = ruido(x0 / (7 + f), y / (11 + f), z / (7 + f) + 9), r = ruido(x0 / 4.5 + 3 * q, y / 10 + 2 * q, z / 4.5); return Math.max(nuca + 4 - (T + 4) * s - s * Math.min(1, T / 8) * ((1 + 4 * rizo) * q + (.6 + 1.2 * rizo) * r), (-3 - al) * .8);
+    const Y = y => m.a(m.ox + (y - m.oy) * -m.s, m.oy + (y - m.oy) * m.c, 0)[1], alto = (v, d) => Number.isFinite(v) ? Y(v) : d, fr = alto(p.frente, -78), en = alto(p.entradas, fr + 6), pa = lim(alto(p.patilla, 18), -10, 60), nu = alto(p.nuca, 62), M = num(p.grueso, 0) / m.k;
+    const arriba = lim(Number.isFinite(p.alto) ? -112 - Y(p.alto) : M || 12, 2, 90), lados = lim(Number.isFinite(p.ancho) ? p.ancho / 2 / m.lado * 70 - 70 : M || 9, 1.5, 80), atras = lim(num(p.atras, 0) > 0 ? p.atras / m.F : M || (arriba + lados) / 2, 2, 90), rizo = lim(num(p.rizo, .3), 0, 1);
+    // la línea de nacimiento, de la frente a la nuca: la patilla, recta; encima de la oreja, a ras de ella; por detrás la rodea
+    const linea = regla([[0, fr], [.3, fr + .3 * (en - fr)], [.72, en], [1.08, Math.min(-26, (en + pa) / 2)], [1.21, pa - 8], [1.34, pa], [1.42, pa - 2], [1.5, -9], [1.78, -9], [1.95, 22], [2.3, nu - 10], [2.7, nu], [3.2, nu]]);
+    const cara = formaLisa({ tipo: "cuerpo", eje: "y", material: "piel", cuadrado: .12, puntas: .6, secciones: [[-46, 0, 14, 66, 78], [-18, 0, 20, 68, 69], [4, 0, 26, 68, 59], [26, 0, 28, 67, 57], [48, 0, 32, 62 * m.quijada, 54], [80, 0, 46, 50 * m.quijada, 42]] }).d;
+    /** Mechones: nacen en la coronilla y bajan; con rizo se tuercen. Devuelve el bulto de cada mechón, sus hebras y las hebras finas, de -1 a 1. */
+    const k = .5 + 1.5 * rizo, R = 6.2, hebras = (x, y, z) => {
+      const r = hip(x, z + 22) || 1, a = x / r, c = (z + 22) / r, b = Math.atan2(r, -38 - y) * 82, w = ruido(a * 4 + 7, b / 17, c * 4), v = ruido(a * 5, b / 15 + 20, c * 5 + 3), q = ruido(a * R + k * w, b / (30 - 16 * rizo) + .8 * v * k, c * R + k * v);
+      const s = ruido(a * R * 2.6 + 2 * k * w + q, b / (34 - 14 * rizo), c * R * 2.6 + 2 * k * v), t = ruido(a * R * 6 + 3 * k * w + 2 * q, b / 30 + s, c * R * 6 + 3 * k * v); return [q, 1 - Math.abs(s) * 3.2, t, escalon(12, 38, b)];      // en el remolino se juntan todas: ahí, lisas
     };
+    const rostro = esculpirCara({ ...m, barba: 0 }), d = (x0, y, z) => {
+      const x = Math.abs(x0), d = une(huevo(x, y, z, 0, -38, -2, 73, 75, 97), cara(x, y, z), 16); if (d > 130) return d - 95; let nuca = d; if (z < 60) nuca = une(d, palo(x, y, z, [0, 20, -36, 50], [0, 110, -18, 43]), 20);
+      const g = Math.atan2(x / 70, z / 90), l = hip(x / 73, (y + 38) / 75, z / 97) || 1, a = (x / 73 / l) ** 2, b = y < -38 ? ((y + 38) / 75 / l) ** 2 : 0, e = Math.max(0, 1 - a - b), oreja = escalon(1.36, 1.5, g) * escalon(2, 1.84, g), delante = escalon(1.5, 1.38, g), patilla = delante * escalon(.98, 1.1, g), baja = escalon(-5, Math.max(20, nu), y), [q, s1, s2, n] = hebras(x0, y, z); if (patilla > 0 && y > -60 && d < 30) nuca += (rostro(x0, y, z) - nuca) * patilla * escalon(-60, -40, y);      // la patilla va pegada a la cara de verdad
+      const T = Math.max(3 + .3 * patilla, (arriba * b + lados * a + (arriba * .75 * escalon(-20, 20, z) + atras * escalon(20, -20, z)) * e) * (1 - .82 * escalon(-50, 4, y) * patilla) * (1 - .6 * escalon(-58, -6, y) * (1 - patilla) * escalon(1, 1.2, g) * escalon(2.15, 1.85, g)) * (1 - .72 * baja * (1 - delante))), h = linea(g) + (2 * ruido(x0 / 6, 3, z / 6) + 3.5 * q) * (1 - .75 * oreja) * (1 - .6 * patilla), cae = (linea(g + .05) - linea(g - .05)) / 7.6, al = (h - y) / (1 + (Math.sqrt(1 + cae * cae) - 1) * escalon(75, 15, h - y) * (1 - oreja)), s = escalon(-5, 6 - 2 * patilla + T * ((1.5 - patilla + 1.5 * escalon(0, -40, z)) * (1 - oreja) + .35 * oreja), al);
+      return Math.max(nuca + 4 - (T + 4) * s - s * n * Math.min(1, T / 9) * (1 - .6 * patilla * escalon(-45, -15, y)) * ((2 + 4.5 * rizo) * q + (.9 + 1.1 * rizo) * s1 + .6 * s2), (-3 - al) * .8);
+    };
+    return { d, tono: (x, y, z) => { const [q, s, t, n] = hebras(x, y, z); return lim((.55 * q + .4 * s + .5 * t) * n, -1, 1); } };
   }
 
   /** Cadena de cápsulas con radio que cambia. pts: [x, y, z, r, medio ancho]. ancho: el mayor medio ancho plano en z (cinta), 0 si es redonda. */
@@ -608,8 +617,8 @@ function crearFormas() {
         const C = [m.ox, m.oy + (m.T + m.my) / 2, m.z0]; return { ...centrada(p, C, [0, 1, 2].map(i => Math.max(P[i + 3] - C[i], C[i] - P[i])), (x, y, z) => { const q = m.a(x + C[0], y + C[1], z + C[2]); return f(q[0], q[1], q[2]) * k; }, null, 5 * k), detalle: lim(600 / (m.my - m.T), 1.5, 6), rostro: m };
       }
       case "peinado": {      // el pelo corto o medio de esa cabeza
-        const m = p.cabeza && medirCara(p.cabeza); if (!m) return null; const f = esculpirPelo(p, m), k = m.k, g = Math.max(num(p.grueso, 0), num(p.atras, 0), Number.isFinite(p.ancho) ? p.ancho / 2 - m.lado : 0, Number.isFinite(p.alto) ? m.oy + m.T - p.alto : 0, 14 * k) + 8 * k, C = [m.ox, m.oy, m.z0];
-        return { ...centrada(p, C, [m.lado * 1.1 + g, Math.max(-m.T * 1.05 + g, m.my * .9), 100 * m.F + g], (x, y, z) => { const q = m.a(x + C[0], y + C[1], z + C[2]); return f(q[0], q[1], q[2]) * k; }, null, 4 * k), detalle: lim(200 / (m.my - m.T), 1, 2.5) };
+        const m = p.cabeza && medirCara(p.cabeza); if (!m) return null; const { d: f, tono } = esculpirPelo(p, m), k = m.k, g = Math.max(num(p.grueso, 0), num(p.atras, 0), Number.isFinite(p.ancho) ? p.ancho / 2 - m.lado : 0, Number.isFinite(p.alto) ? m.oy + m.T - p.alto : 0, 14 * k) + 8 * k, C = [m.ox, m.oy, m.z0];
+        return { ...centrada(p, C, [m.lado * 1.1 + g, Math.max(-m.T * 1.05 + g, m.my * .9), 100 * m.F + g], (x, y, z) => { const q = m.a(x + C[0], y + C[1], z + C[2]); return f(q[0], q[1], q[2]) * k; }, null, 4 * k), detalle: lim(200 / (m.my - m.T), 1, 2.5), tono: (x, y, z) => tono(...m.a(x, y, z)) };
       }
       case "esfera": case "elipsoide": {
         const c = v3(p.c, 0), r = (Array.isArray(p.r) ? v3(p.r, 50) : [p.r, p.r, p.r].map(n => num(n, 50))).map(n => Math.max(MIN, Math.abs(n))), corto = Math.min(...r) ** 2, q = r.indexOf(Math.min(...r)), [i, j] = [(q + 1) % 3, (q + 2) % 3];
