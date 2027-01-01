@@ -321,7 +321,7 @@ function pintarTomas(suelto) {
   $("notaTomas").textContent = it.tomas.length > 2 ? "Puedes añadir más tomas; el modelo se rehace solo." : "Para que sea fiel alrededor, añade tomas del otro lado, de detrás y de arriba, con el objeto entero.";
 }
 function verModelo(it) { if (actual && actual !== it && actual !== enMarcha) { actual.anular?.(); actual.modelo = null; if (actual.estado === "ejemplo") { const e = actual; cola = cola.filter(x => x !== e); } } const otro = actual !== it; actual = it; if (otro) { elegir(-1); clearTimeout(esperaM); clearTimeout(esperaR); Object.assign(vista, { giro: .6, alza: .22, zoom: 1, dx: 0, dy: 0 }); $("animacion").value = ""; if (!it.modelo) visor.vaciar(); } pintarCola(); pintarMarcha(); if (it.modelo) mostrar(); else { mostrar(); if (it !== enMarcha && it.estado !== "espera") rehacerAviso(); } }
-function quitar(it) { if (it === enMarcha) corte3d.abort(); it.anular?.(); cola = cola.filter(x => x !== it); if (it === actual) { actual = null; elegir(-1); if (cola.length) verModelo(cola[cola.length - 1]); else ponerEjemplo(); } guardarCola(); pintarCola(); }
+function quitar(it, deLejos) { if (!deLejos) nube.borra(it); if (it === enMarcha) corte3d.abort(); it.anular?.(); cola = cola.filter(x => x !== it); if (it === actual) { actual = null; elegir(-1); if (cola.length) verModelo(cola[cola.length - 1]); else ponerEjemplo(); } guardarCola(); pintarCola(); }
 let turnoAviso = 0;
 /** Rehace el modelo en pantalla con los ajustes de ahora, contando cómo va. */
 async function rehacerAviso() {
@@ -470,7 +470,7 @@ async function descargarVarios(listos, nombre, c) {
 }
 $("descargarTodo").onclick = () => descargarVarios(cola.filter(x => x.estado === "listo"), "modelos 3d");
 
-/* ───── La cola se guarda en este navegador ───── */
+/* ───── La cola se guarda en este navegador y, desde aquí, en la cuenta de la persona (nube.js) ───── */
 
 const almacen = (modoTx, f) => new Promise((bien, mal) => { const a = indexedDB.open("generador3d", 1); a.onupgradeneeded = () => a.result.createObjectStore("datos"); a.onerror = () => mal(a.error); a.onsuccess = () => { const q = f(a.result.transaction("datos", modoTx).objectStore("datos")); q.onsuccess = () => { a.result.close(); bien(q.result); }; q.onerror = () => { a.result.close(); mal(q.error); }; }; });
 const SE_GUARDA = ["id", "tipo", "nombre", "estado", "detalle", "hecho", "ia", "alto", "altoFijo", "versiones", "mini", "motor", "correccion", "tolerancia", "metodo", "pedido", "codigo", "valores", "retoques", "estilo", "tallas", "aspecto", "habla", "conjunto", "puesto"];
@@ -483,24 +483,21 @@ function alDia(c) {
   }
   return sale + c.slice(i);
 }
-function guardarCola() {
-  const datos = cola.filter(x => x.estado !== "ejemplo").map(it => ({ ...Object.fromEntries(SE_GUARDA.map(k => [k, it[k]])), ...(it.fotos ? { plano: it.plano, tomas: it.tomas.map(({ url, vista, contorno, tolerancia }) => ({ url, vista, contorno, tolerancia })), fotos: { frente: it.fotos.frente.url }, principal: { vista: it.fotos.frente.vista, contorno: it.fotos.frente.contorno } } : {}) }));
-  try { almacen("readwrite", s => s.put(datos, "cola")).catch(() => {}); } catch {}
-}
-async function recuperarCola() {
-  let datos; try { datos = await almacen("readonly", s => s.get("cola")); } catch {}
-  for (const d of datos || []) try {
-    const it = { ...base(), ...d, tipo: d.tipo || "imagen", habla: 2 }; if (d.habla !== 2) { if (d.codigo) it.codigo = alDia(d.codigo); it.versiones = (it.versiones || []).map(v => v.codigo ? { ...v, codigo: alDia(v.codigo) } : v); }
-    if (d.fotos) {
-      const abre = async (url, m) => ({ ...m, url, lienzo: reducir(await lienzoDe(url), 1280) }); it.fotos = { frente: await abre(d.fotos.frente, { ...d.principal, tolerancia: d.tolerancia }) }; it.tomas = []; for (const t of d.tomas || []) it.tomas.push(await abre(t.url, t));
-      if (d.motor !== 2) {      // hecho con el motor anterior: se conserva, y con «Hacer de nuevo» sale mejor
-        if (d.plano && !d.metodo) it.metodo = "recto"; for (const k of ["espalda", "lado"]) if (d.fotos[k]) { it.tomas.push(await abre(d.fotos[k], { tolerancia: 36 })); it.metodo = null; it.plano = null; } if (it.plano?.partes) it.plano = { ...it.plano, partes: nombrar(it.plano.partes.filter(Boolean)) };
-        it.versiones = []; it.hecho = d.creado && it.plano ? { mirar: true, crear: true, comparar1: true, comparar2: true } : {}; if (d.estado === "listo") it.detalle = "Pulsa «Hacer de nuevo» para sacarlo con el motor nuevo";
-      }
-    } else if (!d.codigo && !d.pedido) continue;
-    // lo que quedó a medias espera a que la persona pulse Continuar: así no gasta sin permiso
-    if (d.estado === "espera" || d.estado === "trabajando") { it.estado = "pausa"; it.detalle = "Se quedó a medias: pulsa Continuar"; } cola.push(it);
-  } catch {}
+const paraGuardar = it => ({ ...Object.fromEntries(SE_GUARDA.map(k => [k, it[k]])), ...(it.fotos ? { plano: it.plano, tomas: it.tomas.map(({ url, vista, contorno, tolerancia }) => ({ url, vista, contorno, tolerancia })), fotos: { frente: it.fotos.frente.url }, principal: { vista: it.fotos.frente.vista, contorno: it.fotos.frente.contorno } } : {}) });
+function guardarCola() { const datos = cola.filter(x => x.estado !== "ejemplo").map(paraGuardar); try { almacen("readwrite", s => s.put(datos, "cola")).catch(() => {}); } catch {} nube.anota(); }
+async function recuperarCola() { let datos; try { datos = await almacen("readonly", s => s.get("cola")); } catch {} for (const d of datos || []) try { const it = await revivir(d); if (it) cola.push(it); } catch {} }
+/** De lo guardado a un modelo de la cola. Devuelve null si no hay con qué. */
+async function revivir(d) {
+  const it = { ...base(), ...d, tipo: d.tipo || "imagen", habla: 2 }; if (d.habla !== 2) { if (d.codigo) it.codigo = alDia(d.codigo); it.versiones = (it.versiones || []).map(v => v.codigo ? { ...v, codigo: alDia(v.codigo) } : v); }
+  if (d.fotos) {
+    const abre = async (url, m) => ({ ...m, url, lienzo: reducir(await lienzoDe(url), 1280) }); it.fotos = { frente: await abre(d.fotos.frente, { ...d.principal, tolerancia: d.tolerancia }) }; it.tomas = []; for (const t of d.tomas || []) it.tomas.push(await abre(t.url, t));
+    if (d.motor !== 2) {      // hecho con el motor anterior: se conserva, y con «Hacer de nuevo» sale mejor
+      if (d.plano && !d.metodo) it.metodo = "recto"; for (const k of ["espalda", "lado"]) if (d.fotos[k]) { it.tomas.push(await abre(d.fotos[k], { tolerancia: 36 })); it.metodo = null; it.plano = null; } if (it.plano?.partes) it.plano = { ...it.plano, partes: nombrar(it.plano.partes.filter(Boolean)) };
+      it.versiones = []; it.hecho = d.creado && it.plano ? { mirar: true, crear: true, comparar1: true, comparar2: true } : {}; if (d.estado === "listo") it.detalle = "Pulsa «Hacer de nuevo» para sacarlo con el motor nuevo";
+    }
+  } else if (!d.codigo && !d.pedido) return null;
+  // lo que quedó a medias espera a que la persona pulse Continuar: así no gasta sin permiso
+  if (d.estado === "espera" || d.estado === "trabajando") { it.estado = "pausa"; it.detalle = "Se quedó a medias: pulsa Continuar"; } return it;
 }
 
 /* ───── Arranque ───── */
@@ -512,5 +509,5 @@ async function conectar() {
 const instantanea = () => ({ ...piezaExacta.guardable(), modo, correccion: $("correccion").value, idea: $("idea").value, cuantos, ajustes2: leerAjustes(), viendo: actual?.estado === "ejemplo" ? null : actual?.id });
 async function arrancar(previo) {
   let ajustes = previo?.ajustes2; if (!ajustes) try { ajustes = JSON.parse(localStorage.getItem("generador3d-ajustes")); } catch {} ponerAjustes(ajustes); piezaExacta.recuperar(previo); $("correccion").value = previo?.correccion || ""; $("idea").value = previo?.idea || ""; elegirCuantos(previo?.cuantos); vestir(); conexion = conectar();
-  viendo = previo?.viendo; try { await recuperarCola(); cambiarModo(["texto", "pieza"].includes(previo?.modo) ? previo.modo : "imagen"); pintarCola(); } catch (e) { decir(e.message, true); }
+  viendo = previo?.viendo; try { await recuperarCola(); cambiarModo(["texto", "pieza"].includes(previo?.modo) ? previo.modo : "imagen"); pintarCola(); } catch (e) { decir(e.message, true); } nube.empezar();
 }

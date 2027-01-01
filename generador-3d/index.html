@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Generador de objetos 3D</title>
-<meta name="claude:search" content="Generador de modelos 3D hechos con código: subes fotos de un objeto o personaje, o lo describes con palabras, y sale un modelo con malla, textura, materiales, piezas móviles y esqueleto con animaciones. Se gira, se edita tocando cada pieza y se descarga en GLB, FBX para Unity y Unreal, USDZ para iPhone, OBJ y STL. Convierte imagen o texto a 3D, parecido a Meshy o Tripo.">
+<meta name="claude:search" content="Generador de modelos 3D hechos con código: subes fotos de un objeto o personaje, o lo describes con palabras, y sale un modelo con malla, textura, materiales, piezas móviles y esqueleto con animaciones. Se gira, se edita tocando cada pieza y se descarga en GLB, FBX para Unity y Unreal, USDZ para iPhone, OBJ y STL. Los modelos se guardan en la cuenta de cada persona y salen en todos sus aparatos; se puede instalar como app de ordenador. Convierte imagen o texto a 3D, parecido a Meshy o Tripo.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
@@ -184,6 +184,7 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
           <button id="descargarTodo" hidden>Descargar todos</button>
         </div>
       </div>
+      <p id="nube" class="nota" hidden></p>
       <div class="grupo" id="cajaEstilo" hidden>
         <h2 id="tituloEstilo">Estilo</h2>
         <div class="fichas" id="estilos" role="group" aria-labelledby="tituloEstilo"><button data-e="" aria-pressed="true">Normal</button><button data-e="lowpoly" aria-pressed="false">Low poly</button><button data-e="voxel" aria-pressed="false">Cubos</button><button data-e="ladrillos" aria-pressed="false">Ladrillos</button></div>
@@ -318,6 +319,7 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
 <script src="pasadas.js"></script>
 <script src="app.js"></script>
 <script src="pieza-exacta.js"></script>
+<script src="nube.js"></script>
 <script src="escritorio.js"></script>
 <script>
 window.claude?.hot?.snapshot?.(instantanea);
