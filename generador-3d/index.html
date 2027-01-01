@@ -147,6 +147,7 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
         <button role="tab" id="tabTexto" aria-controls="modoTexto" aria-selected="false">Con palabras</button>
         <button role="tab" id="tabPieza" aria-controls="modoPieza" aria-selected="false">Pieza exacta</button>
       </div>
+      <button id="instalarApp" hidden>Instalar como app</button>
     </header>
 
     <p id="sinIA" class="nota" hidden>La IA solo responde al abrir esta página en claude.ai. Aquí puedes ver los ejemplos, editarlos y descargarlos.</p>
@@ -317,6 +318,7 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
 <script src="pasadas.js"></script>
 <script src="app.js"></script>
 <script src="pieza-exacta.js"></script>
+<script src="escritorio.js"></script>
 <script>
 window.claude?.hot?.snapshot?.(instantanea);
 if (window.claude?.hot?.ready) window.claude.hot.ready(arrancar); else arrancar(window.claude?.hot?.data);

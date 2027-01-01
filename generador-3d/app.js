@@ -273,7 +273,7 @@ async function trabajar() {
       if ((parada && cola.includes(it)) || sinUso) for (const x of cola) if (x.estado === "espera") { x.estado = "pausa"; x.detalle = "En pausa"; } if (!parada && it === actual || sinUso) decir(textoError(e), true);
     }
     enMarcha = null; if (it === actual && (it.modelo?.rapido || it.modelo?.previo) && (it.plano || it.codigo)) rehacerAviso(); if (it !== actual) it.modelo = null;   // se rehace al abrirlo; así no llena la memoria
-    guardarCola(); pintarCola(); pintarMarcha();
+    guardarCola(); pintarCola(); pintarMarcha(); if (it.estado === "listo" || it.estado === "error") dispatchEvent(new CustomEvent("modelo-acabado", { detail: it }));
   }
   try { vigilia?.release(); } catch {}
 }
