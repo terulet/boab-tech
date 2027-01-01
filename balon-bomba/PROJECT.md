@@ -144,6 +144,7 @@
 - Dos en un móvil: ahora gana quien juega mejor y no quien aporrea el turbo (medido: el medio gana al que aporrea cerca del 65 %, el bueno el 83 %).
 - Resiste con menos ratos vacíos (de 36-56 % a 30-50 % del tiempo). Devorador lanza como mucho dos bombas; las ayudas contra los jefes finales son más fuertes.
 - En apaisado tu coche ya no se sale por abajo. «Recuperar copia» funciona aunque la copia sea más antigua. Un cierre inesperado en Ascenso devuelve los puntos, y sus premios se cobran una vez.
+- En 2 contra 2 ya no se gana sin tocar la pantalla: si no conduces, tu compañero casi no hace daño (0 de 18). La primera partida, sin cajas.
 - Jefes: a partir de la segunda derrota, sus avisos duran más y el momento débil también.
 
 ## Decidido
