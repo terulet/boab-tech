@@ -794,8 +794,8 @@ function crearMotor(F, A, E, S, X) {
    * El contorno de la foto manda: los pliegues de un pantalón, el vuelo de una falda. Compara la silueta del modelo con la de la foto y da, para cada punto de la
    * imagen, cuánto hay que correr el modelo para que su borde caiga en el de la foto. Por dentro no se mueve nada. Devuelve null si no se parecen o no se gana.
    */
-  function cenir(v, partes) {
-    const C = A.crearConchas(partes, gruposDe(partes)); A.mallar(C, 1.5, .3); A.mirarDesde(v, partes, C.lista);
+  function cenir(v, partes, C) {
+    A.mirarDesde(v, partes, C.lista);
     quitarSombra(v);
     const P = 2, w = Math.ceil(v.zw / v.ex / P), h = Math.ceil(v.zh / v.ey / P), n = w * h, F = new Float32Array(n), dentroM = new Uint8Array(n), fija = new Uint8Array(n), TOPE = 24 / P;
     for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) { const X = Math.min(v.zw - 1, Math.round((x + .5) * P * v.ex)), Y = Math.min(v.zh - 1, Math.round((y + .5) * P * v.ey)), q = Y * v.zw + X; F[o] = v.sdw[q] / v.ex / P; dentroM[o] = v.id[q] ? 1 : 0; const p = v.id[q] && partes[v.id[q] - 1]; if (p && p.def && (p.def.tipo === "cabeza" || p.def.tipo === "peinado")) fija[o] = p.def.tipo === "cabeza" ? 1 : 2; }      // una cara ya va medida en la foto
@@ -823,12 +823,17 @@ function crearMotor(F, A, E, S, X) {
   function mover(m, f, s, cine) {
     const q = [0, 0, 0, 0, 0], D = (x, y, z) => { f(x, -y, z, q); const [a, b] = cine(q[0], q[1]); return [a / s, -b / s]; }, nv = m.pos.length / 3, CON = ["pos", "nor", "uv", "tan", "pz"].filter(k => m[k] && m[k].length && m[k].length % nv === 0), T = Object.fromEntries(CON.map(k => [k, Array.from(m[k])])), de = Object.fromEntries(CON.map(k => [k, m[k].length / nv]));
     const P = T.pos, M = []; for (let i = 0; i < nv; i++) M.push(...D(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]));
-    let I = m.idx, G = m.grupos || null;
-    if (I) for (let vez = 0; vez < 4; vez++) {
-      const medio = new Map(), parte = (a, b) => {
-        const k = a < b ? a * 2097152 + b : b * 2097152 + a; if (medio.has(k)) return medio.get(k); const L = (P[a * 3] - P[b * 3]) ** 2 + (P[a * 3 + 1] - P[b * 3 + 1]) ** 2 + (P[a * 3 + 2] - P[b * 3 + 2]) ** 2; let r = -1;
-        if (L > 36) { const c = [0, 1, 2].map(e => (P[a * 3 + e] + P[b * 3 + e]) / 2), d = D(...c); let peor = Math.hypot(d[0] - (M[a * 2] + M[b * 2]) / 2, d[1] - (M[a * 2 + 1] + M[b * 2 + 1]) / 2); if (peor < .7 && L > 400) for (const w of [.25, .75]) { const e = D(...[0, 1, 2].map(e => P[a * 3 + e] * (1 - w) + P[b * 3 + e] * w)); peor = Math.max(peor, Math.hypot(e[0] - M[a * 2] * (1 - w) - M[b * 2] * w, e[1] - M[a * 2 + 1] * (1 - w) - M[b * 2 + 1] * w)); }
-          if (peor > .7) { r = P.length / 3; for (const k of CON) for (let e = 0; e < de[k]; e++) { const x = T[k][a * de[k] + e], y = T[k][b * de[k] + e]; T[k].push(k === "pz" || (k === "tan" && e === 3) ? x : (x + y) / 2); } if (T.nor) { const j = r * 3, h = Math.hypot(T.nor[j], T.nor[j + 1], T.nor[j + 2]) || 1; for (let e = 0; e < 3; e++) T.nor[j + e] /= h; } M.push(...d); } }
+    let I = m.idx, G = m.grupos || null, quedan = I ? I.length / 3 * .21 : 0;
+    if (I) for (let vez = 0; vez < 4 && quedan > 2; vez++) {
+      const medio = new Map(), onda = (a, b) => { const L = (P[a * 3] - P[b * 3]) ** 2 + (P[a * 3 + 1] - P[b * 3 + 1]) ** 2 + (P[a * 3 + 2] - P[b * 3 + 2]) ** 2; if (L <= 36) return 0; let peor = 0; for (const w of L > 400 ? [.5, .25, .75] : [.5]) { const e = D(...[0, 1, 2].map(e => P[a * 3 + e] * (1 - w) + P[b * 3 + e] * w)); peor = Math.max(peor, Math.hypot(e[0] - M[a * 2] * (1 - w) - M[b * 2] * w, e[1] - M[a * 2 + 1] * (1 - w) - M[b * 2 + 1] * w)); } return peor; };
+      // primero lo que más ondula: cada arista partida son dos triángulos más, y el modelo no puede pasarse de los que se han pedido
+      const ya = new Map(), sitio = (i, e) => Math.round(P[i * 3 + e] * 50), firma = (a, b) => { const p = `${sitio(a, 0)},${sitio(a, 1)},${sitio(a, 2)}`, q = `${sitio(b, 0)},${sitio(b, 1)},${sitio(b, 2)}`; return p < q ? p + "|" + q : q + "|" + p; }; let mide = null;
+      for (let i = 0; i < I.length; i += 3) for (const [a, b] of [[I[i], I[i + 1]], [I[i + 1], I[i + 2]], [I[i + 2], I[i]]]) { const k = a < b ? a * 2097152 + b : b * 2097152 + a; if (ya.has(k)) continue; ya.set(k, onda(a, b)); }
+      const L = [...ya].filter(k => k[1] > .7).sort((a, b) => b[1] - a[1]); if (!L.length) break; const van = new Set(); mide = quedan / 2; for (const [k] of L) { const f = firma(Math.floor(k / 2097152), k % 2097152); if (van.has(f)) continue; if (mide < 1) break; mide--; van.add(f); } quedan = mide * 2;
+      const parte = (a, b) => {
+        const k = a < b ? a * 2097152 + b : b * 2097152 + a; if (medio.has(k)) return medio.get(k); let r = -1;
+        if (ya.get(k) > .7 && van.has(firma(a, b))) { const c = [0, 1, 2].map(e => (P[a * 3 + e] + P[b * 3 + e]) / 2), d = D(...c);
+          { r = P.length / 3; for (const k of CON) for (let e = 0; e < de[k]; e++) { const x = T[k][a * de[k] + e], y = T[k][b * de[k] + e]; T[k].push(k === "pz" || (k === "tan" && e === 3) ? x : (x + y) / 2); } if (T.nor) { const j = r * 3, h = Math.hypot(T.nor[j], T.nor[j + 1], T.nor[j + 2]) || 1; for (let e = 0; e < 3; e++) T.nor[j + e] /= h; } M.push(...d); } }
         medio.set(k, r); return r;
       };
       const N = [], GN = [], tri = (desde, n) => { for (let i = desde; i < desde + n; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2], x = parte(a, b), y = parte(b, c), z = parte(c, a), k = (x >= 0) + (y >= 0) + (z >= 0);
@@ -1384,8 +1389,10 @@ function crearMotor(F, A, E, S, X) {
       if (estilo === "lowpoly") { partes = S.preparar(partes, talla); o.tope = lim(1400 / Math.sqrt(talla), 12, 34); }
     }
     if (recto && vistas.length === 1) { const con = conOrejas(plano, vistas[0]); if (con !== plano) { plano = con; partes = F.leerPartes(plano); } }
-    const cine = recto && !estilo && vistas.length === 1 ? cenir(vistas[0], partes) : null, suya = cine && vistas[0].cam.f; if (cine) vistas[0].cam.f = (x, y, z, sal) => { suya(x, y, z, sal); const [a, b] = cine(sal[0], sal[1]); sal[0] += a; sal[1] += b; return sal; };
-    const grupos = gruposDe(partes), s = A.acabar({ partes, estilo, grupos, vistas, bilineal, eje, plano0, triangulos: o.avance ? Math.max(o.triangulos, Math.min(60000, partes.length * 55)) : o.triangulos, tope: o.tope, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, fiel: recto, holgura: plano.esqueleto ? 40 : 0, calidad: o.calidad || 1, niveles: o.niveles });
+    const C0 = recto && !estilo && vistas.length === 1 ? A.crearConchas(partes, gruposDe(partes)) : undefined; if (C0) { C0.holgura = plano.esqueleto ? 40 : 0; A.mallar(C0, .5, o.calidad || 1); }      // la misma malla sirve después para acabarlo
+    const cine = C0 ? cenir(vistas[0], partes, C0) : null, suya = cine && vistas[0].cam.f; if (cine) vistas[0].cam.f = (x, y, z, sal) => { suya(x, y, z, sal); const [a, b] = cine(sal[0], sal[1]); sal[0] += a; sal[1] += b; return sal; };
+    if (cine) o = { ...o, triangulos: o.triangulos > 0 ? o.triangulos * .82 : o.triangulos, niveles: o.niveles && o.niveles.map(([q, ...r]) => [q > 0 ? q * .82 : q, ...r]) };      // se deja sitio para los vértices que pida el contorno
+    const grupos = gruposDe(partes), s = A.acabar({ partes, C: C0, estilo, grupos, vistas, bilineal, eje, plano0, triangulos: o.avance ? Math.max(o.triangulos, Math.min(60000, partes.length * 55)) : o.triangulos, tope: o.tope, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, fiel: recto, holgura: plano.esqueleto ? 40 : 0, calidad: o.calidad || 1, niveles: o.niveles });
     const { C, manchas, ...listo } = s, entera = o.niveles && (!estilo || estilo === "lowpoly") ? unirTodo(partes, C.lista.map(c => c.ids), estilo, num(o.impresion, 100)) : null, salen = [listo, ...s.niveles], todo = [...salen, ...(entera ? [entera] : [])], grueso = num(o.grosor, 1); if (cine) { vistas[0].cam.f = suya; for (const m of todo) mover(m, suya, vistas[0].cam.s, cine); }
     const M = recto ? enderezar(plano) : null; if (M) for (const m of todo) for (const [a, n] of [[m.pos, 3], [m.nor, 3], [m.tan, 4]]) if (a) for (let i = 0; i < a.length; i += n) { const v = F.lleva(M, a[i], a[i + 1], a[i + 2]); a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2]; }
     const { origen, mete } = asentar(todo, s.pos.slice(), grueso, M ? [] : ejeDe(plano, eje, plano0, !o.frente)), lleva = (x, y, z) => [...mete(M ? F.lleva(M, x, -y, z) : [x, -y, z])], T = M && [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
