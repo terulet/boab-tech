@@ -177,8 +177,8 @@
 - El juego se recupera si iOS le quita los gráficos (comprobado forzándolo en el simulador).
 
 ## Sin comprobar
-- Nada se ha probado en un iPhone real: fluidez, calor, tacto, vibración y volumen del sonido.
-- La app ya está subida a TestFlight desde el Mac (lo dice el dueño; no hay informe de cómo va). Sin probar aquí la copia del guardado de `SceneDelegate.swift`.
+- Una versión anterior va fluida en el iPhone del dueño (TestFlight). Sin datos de calor, tacto, vibración ni volumen, ni de los últimos cambios.
+- La app ya está subida a TestFlight desde el Mac (lo dice el dueño). Sin probar aquí la copia del guardado de `SceneDelegate.swift`.
 - La dificultad se ha medido con pilotos automáticos, no con personas.
 
 ## Siguiente paso
