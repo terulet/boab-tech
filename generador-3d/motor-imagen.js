@@ -759,6 +759,87 @@ function crearMotor(F, A, E, S, X) {
     };
     return { f, R, s, k, q, C, cu, cv };
   }
+  /** Mide las orejas en la foto: la piel que asoma por los lados de la cara, entre los ojos y la barbilla. Si no se ven claras, las deja como estén. */
+  function conOrejas(plano, v) {
+    const i = (plano.partes || []).findIndex(p => p && p.tipo === "cabeza" && !p.en && !Array.isArray(p.orejas)), p = plano.partes[i]; if (i < 0 || ![p.ojoI, p.ojoD, p.menton].every(Array.isArray)) return plano; const m = F.medirCara(p), color = F.leerColor(p.color); if (!m || !color) return plano;
+    const t = [0, 0, 0, 0, 0], tinte = (r, g, b) => (r - b) / (r + g + b + 30), piel = tinte(...color), paso = m.my / 60, H = []; if (piel < .06) return plano;
+    for (const s of [-1, 1]) {
+      const filas = []; for (let y = -m.my * .1; y < m.my * .9; y += paso) { let n = 0, fuera = 0; for (let x = m.lado * 1.03; x < m.lado * 1.6; x += paso / 2) { v.cam.f(m.ox + s * x * m.c - y * m.s, m.oy + s * x * m.s + y * m.c, m.z0, t); const X = Math.round(t[0] * v.ex), Y = Math.round(t[1] * v.ey), q = Y * v.zw + X; if (X < 0 || Y < 0 || X >= v.zw || Y >= v.zh || v.sdw[q] > -.5) break; if (tinte(v.rgb[q * 3], v.rgb[q * 3 + 1], v.rgb[q * 3 + 2]) > piel * .55) { n += paso / 2; fuera = x; } } filas.push([y, n > m.lado * .07 ? fuera : 0]); }
+      let a = 0, mejor = [0, 0]; for (let j = 0; j <= filas.length; j++) if (j === filas.length || !filas[j][1]) { if (j - a > mejor[1] - mejor[0]) mejor = [a, j]; a = j + 1; } const L = filas.slice(...mejor); if (L.length * paso > m.my * .22 && L.length * paso < m.my * .75) H.push([L[0][0], L[L.length - 1][0], Math.max(...L.map(k => k[1]))]);
+    }
+    if (!H.length || (H.length > 1 && Math.abs(H[0][0] + H[0][1] - H[1][0] - H[1][1]) > m.my * .4)) return plano; const k = [0, 1, 2].map(e => H.reduce((s, h) => s + h[e], 0) / H.length), red = x => Math.round(x * 10) / 10;
+    return { ...plano, partes: plano.partes.map((q, j) => j === i ? { ...q, orejas: [red(m.oy + k[0]), red(m.oy + k[1]), red(2 * k[2])] } : q) };
+  }
+  /**
+   * La sombra del suelo y el fondo encerrado entre las piernas o bajo un brazo se cuelan en el recorte. Con el modelo ya situado se sabe dónde no hay nada: lo que ahí
+   * tiene el color del fondo, igual o más oscuro, es fondo. Corrige el recorte de la foto (v.sdw).
+   */
+  function quitarSombra(v) {
+    const W = v.zw, H = v.zh, n = W * H, sd = v.sdw, M = Array.from({ length: 6 }, () => new Float64Array(6)), B = [0, 1, 2].map(() => new Float64Array(6)), base = (x, y) => { x = x / W * 2 - 1; y = y / H * 2 - 1; return [1, x, y, x * x, x * y, y * y]; }; if (!v.original) return;
+    let hay = 0; for (let y = 2; y < H; y += 5) for (let x = 2; x < W; x += 5) { const q = y * W + x; if (sd[q] < 6) continue; const b = base(x, y), c = v.original(x, y); hay++; for (let i = 0; i < 6; i++) { for (let j = 0; j < 6; j++) M[i][j] += b[i] * b[j]; for (let e = 0; e < 3; e++) B[e][i] += b[i] * c[e]; } } if (hay < 200) return;
+    for (let i = 0; i < 6; i++) M[i][i] += hay * 1e-4; const K = B.map(b => resolver(M.map(f => Array.from(f)), Array.from(b))); if (K.some(k => !k || !k.every(Number.isFinite))) return;
+    const lejos = distancias(i => v.id[i] > 0, W, H).d, es = new Uint8Array(n), min = (4 * v.ex) ** 2; let alguno = false;
+    for (let y = 0, q = 0; y < H; y++) for (let x = 0; x < W; x++, q++) { if (sd[q] >= 0) { es[q] = 2; continue; } if (v.id[q] && lejosDentro(q, x, y)) continue; const b = base(x, y), c = v.original(x, y), r = [0, 1, 2].map(e => { let s = 0; for (let i = 0; i < 6; i++) s += K[e][i] * b[i]; return (c[e] + 2) / Math.max(20, s + 2); }), m = (r[0] + r[1] + r[2]) / 3; if (m > .42 && m < 1.2 && Math.max(...r) - Math.min(...r) < .075 * Math.max(.7, m)) { es[q] = 1; alguno = true; } }
+    function lejosDentro(q, x, y) { const d = Math.round(7 * v.ex); return x > d && y > d && x < W - d && y < H - d && v.id[q - d] && v.id[q + d] && v.id[q - d * W] && v.id[q + d * W]; }
+    if (!alguno) return;
+    // solo manchas grandes que salen del modelo: un remache gris no es fondo
+    const visto = new Uint8Array(n), quita = new Uint8Array(n); let quitados = 0;
+    for (let q0 = 0; q0 < n; q0++) if (es[q0] === 1 && !visto[q0]) { const L = [q0]; visto[q0] = 1; let fuera = 0; for (let i = 0; i < L.length; i++) { const q = L[i], x = q % W; if (lejos[q] > min) fuera++; for (const e of [x && -1, x < W - 1 && 1, q >= W && -W, q < n - W && W]) if (e && es[q + e] === 1 && !visto[q + e]) { visto[q + e] = 1; L.push(q + e); } } if (fuera > 60 * v.ex * v.ey && fuera > L.length * .25) { for (const q of L) quita[q] = 1; quitados += L.length; } }
+    if (!quitados) return; const dentro = i => sd[i] < 0 && !quita[i], a = distancias(i => !dentro(i), W, H).d, b = distancias(dentro, W, H).d; let N = new Float32Array(n); for (let i = 0; i < n; i++) N[i] = dentro(i) ? .5 - Math.sqrt(a[i]) : Math.sqrt(b[i]) - .5;
+    // hilos y motas que quedan de la sombra
+    const r = 2.2 * v.ex, c = distancias(i => N[i] < -r, W, H).d; for (let i = 0; i < n; i++) if (N[i] < 0 && lejos[i] > min && c[i] > (r + 1.5) ** 2) N[i] = 1; const a2 = distancias(i => N[i] >= 0, W, H).d, b2 = distancias(i => N[i] < 0, W, H).d; for (let i = 0; i < n; i++) N[i] = N[i] < 0 ? .5 - Math.sqrt(a2[i]) : Math.sqrt(b2[i]) - .5;
+    v.sdw = suavizar(N, W, H); v.sinSombra = quitados;
+  }
+  /**
+   * El contorno de la foto manda: los pliegues de un pantalón, el vuelo de una falda. Compara la silueta del modelo con la de la foto y da, para cada punto de la
+   * imagen, cuánto hay que correr el modelo para que su borde caiga en el de la foto. Por dentro no se mueve nada. Devuelve null si no se parecen o no se gana.
+   */
+  function cenir(v, partes) {
+    const C = A.crearConchas(partes, gruposDe(partes)); A.mallar(C, 1.5, .3); A.mirarDesde(v, partes, C.lista);
+    quitarSombra(v);
+    const P = 2, w = Math.ceil(v.zw / v.ex / P), h = Math.ceil(v.zh / v.ey / P), n = w * h, F = new Float32Array(n), dentroM = new Uint8Array(n), fija = new Uint8Array(n), TOPE = 24 / P;
+    for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) { const X = Math.min(v.zw - 1, Math.round((x + .5) * P * v.ex)), Y = Math.min(v.zh - 1, Math.round((y + .5) * P * v.ey)), q = Y * v.zw + X; F[o] = v.sdw[q] / v.ex / P; dentroM[o] = v.id[q] ? 1 : 0; const p = v.id[q] && partes[v.id[q] - 1]; if (p && p.def && (p.def.tipo === "cabeza" || p.def.tipo === "peinado")) fija[o] = p.def.tipo === "cabeza" ? 1 : 2; }      // una cara ya va medida en la foto
+    const a = distancias(i => !dentroM[i], w, h).d, b = distancias(i => dentroM[i], w, h).d, S = suavizar(Float32Array.from(a, (_, i) => dentroM[i] ? .5 - Math.sqrt(a[i]) : Math.sqrt(b[i]) - .5), w, h);
+    const cerca = fija.includes(1) ? distancias(i => fija[i] === 1, w, h).d : null, pelo = cerca && distancias(i => fija[i] === 2, w, h).d, libre = Float32Array.from(fija, (_, i) => cerca ? A.suave(0, pelo[i] < 16 ? 5 : 9, Math.sqrt(cerca[i])) : 1);
+    let U = new Float32Array(n), V = new Float32Array(n); const t = (T, x, y) => bilineal(T, w, h, x + .5, y + .5, 1);
+    const junta = () => { let y = 0, o = 0; for (let i = 0; i < n; i++) { const p = S[i] < 0, q = t(F, i % w + U[i], (i / w | 0) + V[i]) < 0; if (p && q) y++; if (p || q) o++; } return y / Math.max(1, o); }, antes = junta(); if (antes < .7) return null;
+    const borra = (T, r) => { const B = new Float32Array(n); for (const [e, l, m, k] of [[1, w, h, w], [w, h, w, 1]]) { for (let j = 0; j < m; j++) { let s = 0; const g = i => T[j * k + Math.max(0, Math.min(l - 1, i)) * e]; for (let i = -r; i <= r; i++) s += g(i); for (let i = 0; i < l; i++) { B[j * k + i * e] = s / (2 * r + 1); s += g(i + r + 1) - g(i - r); } } T.set(B); } };
+    for (let it = 0; it < 60; it++) {
+      for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) {
+        const m = Math.abs(S[o]); if (m > 14 || !libre[o]) continue; const X = x + U[o], Y = y + V[o], f = t(F, X, Y), dif = f - S[o], gx = (t(F, X + 1, Y) - t(F, X - 1, Y)) / 2, gy = (t(F, X, Y + 1) - t(F, X, Y - 1)) / 2, g = gx * gx + gy * gy;
+        const k = -.6 * lim(dif, -3, 3) * (1 - A.suave(5, 14, m)) * (1 - A.suave(9, 15, Math.abs(dif))) * A.suave(.25, .75, g) / Math.max(.35, g); U[o] += k * gx; V[o] += k * gy; const l = Math.hypot(U[o], V[o]); if (l > TOPE) { U[o] *= TOPE / l; V[o] *= TOPE / l; }
+      }
+      const r = it < 15 ? 3 : it < 35 ? 2 : 1; for (const T of [U, V]) { borra(T, r); borra(T, r); for (let i = 0; i < n; i++) T[i] *= libre[i]; }
+    }
+    // donde se juntan dos bordes (una barbilla sobre un cuello) no puede haber tirones: se alisa hasta que se estire poco
+    for (let it = 0; it < 12; it++) {
+      const B = new Float32Array(n); let hay = false; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const o = y * w + x, s = Math.max(Math.abs(U[o + 1] - U[o - 1]), Math.abs(V[o + 1] - V[o - 1]), Math.abs(U[o + w] - U[o - w]), Math.abs(V[o + w] - V[o - w])) / 2; if (s > .4) { hay = true; B[o] = 1; } } if (!hay) break;
+      for (let k = 0; k < 2; k++) borra(B, 3); for (const T of [U, V]) { const L = Float32Array.from(T); borra(L, 2); for (let i = 0; i < n; i++) { const k = Math.min(1, B[i] * 6); T[i] = (T[i] + (L[i] - T[i]) * k) * (k ? 1 - .15 * k : 1); } }
+    }
+    const despues = junta(); v.cenido = [antes, despues]; if (despues < antes + .002) return null;
+    return (x, y) => [t(U, x / P - .5, y / P - .5) * P, t(V, x / P - .5, y / P - .5) * P];
+  }
+  /** Lleva una malla acabada a donde dice cenir. Donde el borde ondula entre dos vértices se añade otro en medio, igual por los dos lados de cada arista: no se abre. */
+  function mover(m, f, s, cine) {
+    const q = [0, 0, 0, 0, 0], D = (x, y, z) => { f(x, -y, z, q); const [a, b] = cine(q[0], q[1]); return [a / s, -b / s]; }, nv = m.pos.length / 3, CON = ["pos", "nor", "uv", "tan", "pz"].filter(k => m[k] && m[k].length && m[k].length % nv === 0), T = Object.fromEntries(CON.map(k => [k, Array.from(m[k])])), de = Object.fromEntries(CON.map(k => [k, m[k].length / nv]));
+    const P = T.pos, M = []; for (let i = 0; i < nv; i++) M.push(...D(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]));
+    let I = m.idx, G = m.grupos || null;
+    if (I) for (let vez = 0; vez < 4; vez++) {
+      const medio = new Map(), parte = (a, b) => {
+        const k = a < b ? a * 2097152 + b : b * 2097152 + a; if (medio.has(k)) return medio.get(k); const L = (P[a * 3] - P[b * 3]) ** 2 + (P[a * 3 + 1] - P[b * 3 + 1]) ** 2 + (P[a * 3 + 2] - P[b * 3 + 2]) ** 2; let r = -1;
+        if (L > 36) { const c = [0, 1, 2].map(e => (P[a * 3 + e] + P[b * 3 + e]) / 2), d = D(...c); let peor = Math.hypot(d[0] - (M[a * 2] + M[b * 2]) / 2, d[1] - (M[a * 2 + 1] + M[b * 2 + 1]) / 2); if (peor < .7 && L > 400) for (const w of [.25, .75]) { const e = D(...[0, 1, 2].map(e => P[a * 3 + e] * (1 - w) + P[b * 3 + e] * w)); peor = Math.max(peor, Math.hypot(e[0] - M[a * 2] * (1 - w) - M[b * 2] * w, e[1] - M[a * 2 + 1] * (1 - w) - M[b * 2 + 1] * w)); }
+          if (peor > .7) { r = P.length / 3; for (const k of CON) for (let e = 0; e < de[k]; e++) { const x = T[k][a * de[k] + e], y = T[k][b * de[k] + e]; T[k].push(k === "pz" || (k === "tan" && e === 3) ? x : (x + y) / 2); } if (T.nor) { const j = r * 3, h = Math.hypot(T.nor[j], T.nor[j + 1], T.nor[j + 2]) || 1; for (let e = 0; e < 3; e++) T.nor[j + e] /= h; } M.push(...d); } }
+        medio.set(k, r); return r;
+      };
+      const N = [], GN = [], tri = (desde, n) => { for (let i = desde; i < desde + n; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2], x = parte(a, b), y = parte(b, c), z = parte(c, a), k = (x >= 0) + (y >= 0) + (z >= 0);
+        if (!k) N.push(a, b, c); else if (k === 3) N.push(a, x, z, x, b, y, z, y, c, x, y, z); else if (k === 1) { if (x >= 0) N.push(a, x, c, x, b, c); else if (y >= 0) N.push(b, y, a, y, c, a); else N.push(c, z, b, z, a, b); } else if (x < 0) N.push(c, z, y, z, a, b, z, b, y); else if (y < 0) N.push(a, x, z, x, b, c, x, c, z); else N.push(b, y, x, y, c, a, y, a, x); } };
+      if (G) for (const g of G) { const de = N.length; tri(g.desde, g.n); GN.push({ ...g, desde: de, n: N.length - de }); } else tri(0, I.length); if (N.length === I.length) break; I = N; if (G) G = GN;
+    }
+    // la inclinación cambia con lo que se estira
+    if (T.nor) for (let i = 0; i < P.length / 3; i++) { const j = i * 3, x = P[j], y = P[j + 1], z = P[j + 2], a = D(x + 2, y, z), b = D(x - 2, y, z), c = D(x, y + 2, z), d = D(x, y - 2, z), xx = 1 + (a[0] - b[0]) / 4, yx = (a[1] - b[1]) / 4, xy = (c[0] - d[0]) / 4, yy = 1 + (c[1] - d[1]) / 4, det = Math.max(.3, xx * yy - xy * yx), n = [(yy * T.nor[j] - yx * T.nor[j + 1]) / det, (-xy * T.nor[j] + xx * T.nor[j + 1]) / det, T.nor[j + 2]], h = Math.hypot(...n) || 1; for (let e = 0; e < 3; e++) T.nor[j + e] = n[e] / h; if (T.tan) { const u = T.tan, k = i * 4, t = [xx * u[k] + xy * u[k + 1], yx * u[k] + yy * u[k + 1], u[k + 2]], p = t[0] * T.nor[j] + t[1] * T.nor[j + 1] + t[2] * T.nor[j + 2], r = t.map((x, e) => x - p * T.nor[j + e]), g = Math.hypot(...r) || 1; for (let e = 0; e < 3; e++) u[k + e] = r[e] / g; } }
+    for (let i = 0; i < P.length / 3; i++) { P[i * 3] += M[i * 2]; P[i * 3 + 1] += M[i * 2 + 1]; }
+    for (const k of CON) m[k] = m[k].constructor.from(T[k]); if (I && I !== m.idx) m.idx = m.idx.constructor.from(I); if (G) m.grupos = G;
+  }
   function resolver(A, b) {      // Gauss con pivote
     const n = b.length;
     for (let i = 0; i < n; i++) {
@@ -1265,6 +1346,7 @@ function crearMotor(F, A, E, S, X) {
       const im = o.frente, L = Math.max(im.w, im.h) / 1000, b = prepararVista(im, o.tolerancia), px = p => (Array.isArray(p) ? p : []).filter(Array.isArray).map(k => [num(k[0], -1) / b.esc + b.x0, num(k[1], -1) / b.esc + b.y0]), v = (plano.huecos || []).length || (plano.contorno || []).length ? prepararVista(im, o.tolerancia, px(plano.huecos), px(plano.contorno)) : b;
       const cam = proyector([0, 0, 0, 1 / (b.esc * L), b.x0 * b.esc, -b.y0 * b.esc, 0], [0, 0, 0], 0, 0); cam.error = 0; sit.cam = [cam]; errores.push(0);
       vistas.push(A.fotoDeTrabajo({ ...v, L, cam, fondo: colorFondo(im.px, im.w, im.h).paleta[0] || [-999, 0, 0], foto: 0 }, bilineal, o.calidad < 1 ? .9 : 1.15));
+      const V = vistas[0], c = [0, 0, 0]; let calada = false; for (let i = 3; i < im.px.length && !calada; i += 400) calada = im.px[i] < 200; if (!calada) V.original = (x, y) => { const i = ((Math.min(im.h - 1, (y + .5) * im.h / V.zh | 0)) * im.w + Math.min(im.w - 1, (x + .5) * im.w / V.zw | 0)) * 4; c[0] = im.px[i]; c[1] = im.px[i + 1]; c[2] = im.px[i + 2]; return c; };
     } else imagenes.forEach((im, i) => {
       const c = sit.cam[i]; if (!c || c.error > 45) return;
       const L = Math.max(im.w, im.h) / 1000, px = p => (Array.isArray(p) ? p : []).filter(Array.isArray).map(k => [k[0] * L, k[1] * L]), f = fotos[i];
@@ -1301,8 +1383,10 @@ function crearMotor(F, A, E, S, X) {
       partes = partes.map(p => { const C = p.def && p.def.capas; return !Array.isArray(C) ? p : { ...p, capas: undefined, def: { ...p.def, capas: C.filter(c => c && c.tipo !== "suciedad" && c.tipo !== "desgaste") } }; });
       if (estilo === "lowpoly") { partes = S.preparar(partes, talla); o.tope = lim(1400 / Math.sqrt(talla), 12, 34); }
     }
+    if (recto && vistas.length === 1) { const con = conOrejas(plano, vistas[0]); if (con !== plano) { plano = con; partes = F.leerPartes(plano); } }
+    const cine = recto && !estilo && vistas.length === 1 ? cenir(vistas[0], partes) : null, suya = cine && vistas[0].cam.f; if (cine) vistas[0].cam.f = (x, y, z, sal) => { suya(x, y, z, sal); const [a, b] = cine(sal[0], sal[1]); sal[0] += a; sal[1] += b; return sal; };
     const grupos = gruposDe(partes), s = A.acabar({ partes, estilo, grupos, vistas, bilineal, eje, plano0, triangulos: o.avance ? Math.max(o.triangulos, Math.min(60000, partes.length * 55)) : o.triangulos, tope: o.tope, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, fiel: recto, holgura: plano.esqueleto ? 40 : 0, calidad: o.calidad || 1, niveles: o.niveles });
-    const { C, manchas, ...listo } = s, entera = o.niveles && (!estilo || estilo === "lowpoly") ? unirTodo(partes, C.lista.map(c => c.ids), estilo, num(o.impresion, 100)) : null, salen = [listo, ...s.niveles], todo = [...salen, ...(entera ? [entera] : [])], grueso = num(o.grosor, 1);
+    const { C, manchas, ...listo } = s, entera = o.niveles && (!estilo || estilo === "lowpoly") ? unirTodo(partes, C.lista.map(c => c.ids), estilo, num(o.impresion, 100)) : null, salen = [listo, ...s.niveles], todo = [...salen, ...(entera ? [entera] : [])], grueso = num(o.grosor, 1); if (cine) { vistas[0].cam.f = suya; for (const m of todo) mover(m, suya, vistas[0].cam.s, cine); }
     const M = recto ? enderezar(plano) : null; if (M) for (const m of todo) for (const [a, n] of [[m.pos, 3], [m.nor, 3], [m.tan, 4]]) if (a) for (let i = 0; i < a.length; i += n) { const v = F.lleva(M, a[i], a[i + 1], a[i + 2]); a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2]; }
     const { origen, mete } = asentar(todo, s.pos.slice(), grueso, M ? [] : ejeDe(plano, eje, plano0, !o.frente)), lleva = (x, y, z) => [...mete(M ? F.lleva(M, x, -y, z) : [x, -y, z])], T = M && [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
     const alPlano = (x, y, z) => { x += origen[0]; y += origen[1]; z = z / grueso + origen[2]; if (!T) return [x, -y, z]; const v = F.lleva(T, x, y, z); v[1] *= -1; return v; };

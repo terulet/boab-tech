@@ -38,7 +38,10 @@ function crearAcabado(F) {
   };
   const SIN = { metal: 0, rug: .62, bajo: .35, claro: .9, oscuro: .95, relieve: .5, grano: ["liso", 3, .02, .05] }, ALIAS = { acero: "metal", aluminio: "metal", oro: "metal", hierro: "metal", vidrio: "cristal", caucho: "goma", neumatico: "goma", lana: "tela", cera: "piel", carne: "piel", barro: "tierra", arena: "tierra", nieve: "tierra", cesped: "hierba", musgo: "hierba", pasto: "hierba", planta: "hierba", arbusto: "hierba", hojas: "hoja", petalo: "hoja", flor: "hoja", fruta: "hoja", cuerno: "hueso", marfil: "hueso", diente: "hueso", una: "hueso", carton: "papel", ladrillo: "piedra", ladrillos: "piedra", teja: "ceramica", corcho: "madera", mimbre: "madera", hormigon: "piedra", laca: "pintura", esmalte: "ceramica", carbono: "plastico" };
   /** Lo que hace la luz en una pieza: lo de su material, salvo el brillo (rug) o el metal que ella misma diga. */
-  const materialDe = p => {
+  /* De una foto de frente, el desgaste, el barro y los pliegues ya vienen puestos: se respetan, y el material no se inventa arrugas encima */
+  let FIEL = false; const fieles = new Map(), fielDe = M => { let f = fieles.get(M); if (!f) { const mate = M.rug >= .5 && !M.metal, chapa = M.metal && M.rug >= .2, g = M.grano; fieles.set(M, f = mate ? { ...M, bajo: Math.max(M.bajo, .8), claro: 1, oscuro: 1, tinte: 1, relieve: M.relieve * .6, rug: M.rug < .7 && g && g[0] === "cuero" ? .7 : M.rug, grano: g && [g[0], g[1], g[2] * (g[0] === "pelo" ? .6 : .2), g[3] * .6] } : chapa ? { ...M, bajo: .5, claro: .85, tinte: .8, sube: 1.15 } : M); } return f; };
+  const materialDe = p => { const M = suMaterial(p); return FIEL ? fielDe(M) : M; };
+  const suMaterial = p => {
     if (p.mat) return p.mat; const M = MATERIALES[p.material] || MATERIALES[ALIAS[p.material]] || SIN, d = p.def; if (!d || !(Number.isFinite(d.rug) || Number.isFinite(d.metal))) return d && d.tipo === "peinado" ? p.mat = { ...M, rug: .92 } : M;
     const rug = lim(num(d.rug, M.rug), .04, 1); return p.mat = { ...M, rug, bajo: Math.min(M.bajo, rug), metal: lim(num(d.metal, M.metal), 0, 1) };
   };
@@ -631,7 +634,7 @@ function crearAcabado(F) {
     /** De lo que se ve en la foto al color del material: un metal pulido se ve más oscuro de lo que es, porque refleja lo que tiene alrededor. */
     const pulir = (t, d) => {
       const p = quien[d] || {}, M = materialDe(p); if (modo === "dejar" || p.pintar) return t; const l = (t[0] + t[1] + t[2]) / 3; if (p.material === "cromo") return t.map(x => (l + (x - l) * .5) * .25 + 205 * .75);
-      const k = M.metal ? 1 + (lim(Math.pow(188 / claridad(t), .8), 1, 1.5) - 1) * pulido(t) : 1; return t.map(x => lim(x * k, 0, 245));
+      const k = M.metal ? 1 + (lim(Math.pow(188 / claridad(t), .8), 1, M.sube || 1.5) - 1) * pulido(t) : 1; return t.map(x => lim(x * k, 0, 245));
     };
     const medio = [150, 150, 150], base = quien.map(p => p && p.color); let tonos = mide(null).map((t, d) => t || base[d] || medio);
     // color de la pieza de al lado: la foto y el modelo nunca casan al milímetro
@@ -683,7 +686,7 @@ function crearAcabado(F) {
       }
       // luminosidad sin sus líneas oscuras finas (se cierra y se vuelve a abrir): lo ancho y oscuro en algo que brilla es un reflejo
       const LU = new Float32Array(W * H); for (let o = 0; o < LU.length; o++) LU[o] = .3 * logC[v.rgb[o * 3]] + .59 * logC[v.rgb[o * 3 + 1]] + .11 * logC[v.rgb[o * 3 + 2]]; const CE = cerrar(LU, W, H, Math.max(1, Math.round(1.25 * v.ex))), SU = new Float32Array(W * H), LA = new Float32Array(W * H), LE = new Float32Array(W * H), tl = Lt.map(t => .3 * t[0] + .59 * t[1] + .11 * t[2]); for (let o = 0; o < SU.length; o++) if (v.de[o]) { SU[o] = Math.min(0, LU[o] - CE[o]); LA[o] = CE.maximo[o] - CE[o]; LE[o] = Math.abs(CE[o] - tl[v.de[o] - 1]); }
-      const S = v.lim = new Uint8ClampedArray(W * H * 4), fino = v.fino = new Int8Array(W * H), G = quien.map((p, d) => { const M = materialDe(p || {}), g = x => x + (1 - x) * fuerza, dib = p && p.dibujo, t = tonos[d], ca = t[0] - (t[1] + t[2]) / 2, cb = .866 * (t[1] - t[2]); return { bajo: g(dib ? Math.max(M.bajo, .55) : M.bajo), claro: g(dib ? Math.max(M.claro, .6) : M.claro), oscuro: g(dib ? 1 : M.oscuro), tinte: g(dib ? 1 : M.rug < .3 ? M.bajo : M.claro * .6), alto: fuerza ? 9 : M.rug < .3 && !dib ? .22 : .8, brilla: M.rug < .3 && !dib && !fuerza, espejo: M.metal && M.rug < .2 && !dib, dib: !!dib, cs: Math.max(30, t[0] + t[1] + t[2]), ca, cb, cl: hip(ca, cb) }; }), JU = juntas(SU, LA, LE, v, G.map(g => g.brilla));
+      const S = v.lim = new Uint8ClampedArray(W * H * 4), fino = v.fino = new Int8Array(W * H), G = quien.map((p, d) => { const M = materialDe(p || {}), g = x => x + (1 - x) * fuerza, dib = p && p.dibujo, t = tonos[d], ca = t[0] - (t[1] + t[2]) / 2, cb = .866 * (t[1] - t[2]); return { bajo: g(dib ? Math.max(M.bajo, .55) : M.bajo), claro: g(dib ? Math.max(M.claro, .6) : M.claro), oscuro: g(dib ? 1 : M.oscuro), tinte: g(dib ? 1 : M.tinte || (M.rug < .3 ? M.bajo : M.claro * .6)), alto: fuerza ? 9 : M.rug < .3 && !dib ? .22 : .8, brilla: M.rug < .3 && !dib && !fuerza, espejo: M.metal && M.rug < .2 && !dib, dib: !!dib, cs: Math.max(30, t[0] + t[1] + t[2]), ca, cb, cl: hip(ca, cb) }; }), JU = juntas(SU, LA, LE, v, G.map(g => g.brilla));
       for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o++) {
         const d = v.de[o]; if (!d) continue; let hx = Math.min(w - 1, x >> 1), hy = Math.min(h - 1, y >> 1), q = hy * w + hx; if (v.ad[q] !== d) { for (const e of [1, w, w + 1]) if (v.ad[q + e] === d) { q += e; break; } }
         const bien = v.ad[q] === d, t = Lt[d - 1], ts = Ls[d - 1], g = G[d - 1], R0 = v.rgb[o * 3], G0 = v.rgb[o * 3 + 1], B0 = v.rgb[o * 3 + 2], r0 = logC[R0], g0 = logC[G0], b0 = logC[B0], b1 = bien ? B[q * 3] : r0, b2 = bien ? B[q * 3 + 1] : g0, b3 = bien ? B[q * 3 + 2] : b0;
@@ -840,7 +843,8 @@ function crearAcabado(F) {
   }
 
   /** Todo junto: mallas, reparto y texturas. o: { partes, grupos, vistas, bilineal, eje, plano0, triangulos, textura, luces, calidad, niveles } */
-  function acabar(o) {
+  function acabar(o) { FIEL = !!o.fiel && !o.estilo; try { return acaba(o); } finally { FIEL = false; } }
+  function acaba(o) {
     const { partes, vistas } = o, C = o.C || crearConchas(partes, o.grupos), T0 = Date.now(), tiempos = {}, marca = n => { tiempos[n] = Date.now() - T0; };
     C.holgura = o.holgura; mallar(C, o.medida || .5, o.calidad); marca("mallas");
     for (const v of vistas) { if (!v.sdw || !v.rgb) fotoDeTrabajo(v, o.bilineal, o.calidad < 1 ? .9 : 1.15); mirarDesde(v, partes, C.lista); } marca("mirar");
