@@ -335,6 +335,7 @@ pr_asc5: Llega a Leyenda en Ascenso|Arriba a Llegenda a Ascens|Reach Legend in R
 pegado: ¡Muy pegado!|Massa enganxat!|Too close!|Trop près !|Zu nah!|Troppo vicino!|Perto demais!
 pronto: ¡Muy pronto!|Massa aviat!|Too early!|Trop tôt !|Zu früh!|Troppo presto!|Cedo demais!
 robs: Tuercas, Chispa, Remache, Bujía, Pistón, Biela|Rosca, Espurna, Rebló, Bugia, Pistó, Biela|Nuts, Spark, Rivet, Sparkplug, Piston, Crank|Boulon, Étincelle, Rivet, Bougie, Piston, Bielle|Schraube, Funke, Niete, Kerze, Kolben, Pleuel|Bullone, Scintilla, Rivetto, Candela, Pistone, Biella|Parafuso, Faísca, Rebite, Vela, Pistão, Biela
+as_dev: La partida se cerró sola: recuperas tus puntos de Ascenso|La partida s'ha tancat sola: recuperes els punts d'Ascens|The match closed by itself: your rank points are back|La partie s'est fermée toute seule : tes points de classement sont rendus|Das Spiel wurde unerwartet beendet: Deine Rangpunkte sind zurück|La partita si è chiusa da sola: recuperi i punti classifica|A partida fechou sozinha: seus pontos de ranking voltaram
 anterior: Anterior|Anterior|Previous|Précédent|Zurück|Precedente|Anterior
 fallo: No se ha podido abrir|No s'ha pogut obrir|Could not open|Ouverture impossible|Start fehlgeschlagen|Impossibile aprire|Não foi possível abrir
 otra_vez: Probar otra vez|Torna-ho a provar|Try again|Réessayer|Nochmal versuchen|Riprova|Tentar de novo
