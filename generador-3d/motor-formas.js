@@ -268,7 +268,7 @@ function crearFormas() {
   }
   /** orejas: [y de arriba, y de abajo, de punta a punta]. Con la cabeza echada atrás se ven más bajas de lo que están: se llevan casi hasta ahí, para que de lado no caigan en la quijada. */
   function orejaDe(p, X, Y) {
-    const o = p.orejas; if (!Array.isArray(o) || !o.every(Number.isFinite) || o.length < 3) return { y: 12, k: 1, sale: 1, alta: -17 }; const a = Y(o[0]), b = Y(o[1]), k = lim((b - a) / 58, .8, 1.35), y = 12 + lim((a + b) / 2 - 12, -20, 50) * .7; return { y, k, sale: lim((X(o[2] / 2) - 68.5) / 15, .6, 1.3), alta: y - 29 * k };
+    const o = p.orejas; if (!Array.isArray(o) || !o.every(Number.isFinite) || o.length < 3) return { y: 12, k: 1, sale: 1, alta: -17 }; const a = Y(o[0]), b = Y(o[1]), k = lim((b - a) / 58, .8, 1.35), y = 12 + lim((a + b) / 2 - 12, -20, 50) * .85; return { y, k, sale: lim((X(o[2] / 2) - 68.5) / 15, .6, 1.3), alta: y - 29 * k };
   }
   /** Los puntos de la cara que da el plano, hechos reglas: a(x, y, z) lleva un punto del plano a la anatomía. */
   function medirCara(p) {
@@ -281,11 +281,11 @@ function crearFormas() {
   }
   /** Distancia a la cabeza, en milímetros de anatomía. Es un solo volumen: la cara de la foto se proyecta encima sin cortes. */
   function esculpirCara(m) {
-    const q = m.quijada, S = formaLisa({ tipo: "cuerpo", eje: "y", material: "piel", cuadrado: .12, puntas: .6, secciones: [[-46, 0, 14, 66, 78], [-18, 0, 20, 68, 69], [4, 0, 26, 68, 59], [26, 0, 28, 67, 57], [48, 0, 32, 62 * q, 54], [70, 0, 40, 56 * q, 47], [92, 0, 53, 45 * q, 37], [108, 0, 63, 31 * q, 27], [119, 0, 69, 18 * q, 18]] }).d;
+    const q = m.quijada, q2 = Math.pow(q, 1.5), q3 = Math.pow(q, 2.5), S = formaLisa({ tipo: "cuerpo", eje: "y", material: "piel", cuadrado: .12, puntas: .6, secciones: [[-46, 0, 14, 66, 78], [-18, 0, 20, 68, 69], [4, 0, 26, 68, 59], [26, 0, 28, 67, 57], [48, 0, 32, 62 * q, 54], [70, 0, 40, 56 * q2, 47], [92, 0, 53, 45 * q3, 37], [108, 0, 63, 31 * q2, 27], [119, 0, 69, 18 * q, 18]] }).d;
     const g = m.hueso, f = m.carne, al = m.aleta, co = m.comisura, up = 4.6 * m.abre, lo = 3.6 * m.abre, barba = m.barba, pelusa = regla([[0, 52], [14, 52], [30, 58], [45, 46], [58, 24], [68, -4]]);
     return (x0, y, z) => {
       const x = Math.abs(x0); let d = une(huevo(x, y, z, 0, -38, -2, 73, 75, 97), S(x, y, z), 16); if (d > 60) return d - 22;
-      if (z > -40 && y > 20) d = une(d, palo(x, y, z, [49 * q, 64, 16, 10], [20 * q, 105, 70, 10]), 22);      // mandíbula
+      if (z > -40 && y > 20) d = une(d, palo(x, y, z, [49 * q2, 64, 16, 10], [20 * q, 105, 70, 10]), 22);      // mandíbula
       if (z > -8) {
         d = une(d, huevo(x, y, z, 44, 19, 57, 20, 12, 20), 20); d = une(d, huevo(x, y, z, 34, 46, 61, 21, 26, 16 + 5 * f), 22);      // pómulo y mejilla
         d = quita(d, huevo(x, y, z, 85, -24, 48, 15, 26, 28), 18);      // sien
@@ -319,7 +319,8 @@ function crearFormas() {
     const Y = y => m.a(m.ox + (y - m.oy) * -m.s, m.oy + (y - m.oy) * m.c, 0)[1], alto = (v, d) => Number.isFinite(v) ? Y(v) : d, fr = alto(p.frente, -78), en = alto(p.entradas, fr + 6), pa = lim(alto(p.patilla, 18), -10, 60), nu = alto(p.nuca, 62), M = num(p.grueso, 0) / m.k;
     const arriba = lim(Number.isFinite(p.alto) ? -112 - Y(p.alto) : M || 12, 2, 90), lados = lim(Number.isFinite(p.ancho) ? p.ancho / 2 / m.lado * 70 - 70 : M || 9, 1.5, 80), atras = lim(num(p.atras, 0) > 0 ? p.atras / m.F : M || (arriba + lados) / 2, 2, 90), rizo = lim(num(p.rizo, .3), 0, 1);
     // la línea de nacimiento, de la frente a la nuca: la patilla, recta; encima de la oreja, a ras de ella; por detrás la rodea
-    const linea = regla([[0, fr], [.3, fr + .3 * (en - fr)], [.72, en], [1.08, Math.min(-26, (en + pa) / 2)], [1.21, pa - 8], [1.34, pa], [1.42, pa - 2], [1.5, m.oreja.alta + 8], [1.78, m.oreja.alta + 8], [1.95, m.oreja.y + 10], [2.3, nu - 10], [2.7, nu], [3.2, nu]]);
+    const xs = Number.isFinite(p.sienes) ? Math.min(66, Math.abs(m.a(m.ox + p.sienes / 2 * m.c, m.oy + p.sienes / 2 * m.s, 0)[0])) : 0, gs = xs ? lim(Math.atan2(xs / 70, 60 * Math.cbrt(1 - (xs / 68) ** 3) / 90), .85, 1.21) : 1.21;      // hasta dónde entra el pelo por la sien
+    const linea = regla([[0, fr], [.3, fr + .3 * (en - fr)], [Math.min(.72, gs - .24), en], [gs - .13, Math.min(-26, (en + pa) / 2)], [gs, pa - 8], [1.34, pa], [1.42, pa - 2], [1.5, m.oreja.alta + 8], [1.78, m.oreja.alta + 8], [1.95, m.oreja.y + 10], [2.3, nu - 10], [2.7, nu], [3.2, nu]]);
     const cara = formaLisa({ tipo: "cuerpo", eje: "y", material: "piel", cuadrado: .12, puntas: .6, secciones: [[-46, 0, 14, 66, 78], [-18, 0, 20, 68, 69], [4, 0, 26, 68, 59], [26, 0, 28, 67, 57], [48, 0, 32, 62 * m.quijada, 54], [80, 0, 46, 50 * m.quijada, 42]] }).d;
     /** Mechones: nacen en la coronilla y bajan; con rizo se tuercen. Devuelve el bulto de cada mechón, sus hebras y las hebras finas, de -1 a 1. */
     const k = .5 + 1.5 * rizo, R = 6.2, hebras = (x, y, z) => {
@@ -328,9 +329,9 @@ function crearFormas() {
     };
     const rostro = esculpirCara({ ...m, barba: 0 }), d = (x0, y, z) => {
       const yb = y - m.oreja.alta - 17, x = Math.abs(x0), d = une(huevo(x, y, z, 0, -38, -2, 73, 75, 97), cara(x, y, z), 16); if (d > 130) return d - 95; let nuca = d; if (z < 60) nuca = une(d, palo(x, y, z, [0, 20, -36, 50], [0, 110, -18, 43]), 20);
-      const g = Math.atan2(x / 70, z / 90), l = hip(x / 73, (y + 38) / 75, z / 97) || 1, a = (x / 73 / l) ** 2, b = y < -38 ? ((y + 38) / 75 / l) ** 2 : 0, e = Math.max(0, 1 - a - b), oreja = escalon(1.36, 1.5, g) * escalon(2, 1.84, g), delante = escalon(1.5, 1.38, g), patilla = delante * escalon(.98, 1.1, g), baja = escalon(-5, Math.max(20, nu), y), [q, s1, s2, n] = hebras(x0, y, z); if (patilla > 0 && y > -60 && d < 30) nuca += (rostro(x0, y, z) - nuca) * patilla * escalon(-60, -40, y);      // la patilla va pegada a la cara de verdad
-      const T = Math.max(3 + .3 * patilla, (arriba * b + lados * a + (arriba * .75 * escalon(-20, 20, z) + atras * escalon(20, -20, z)) * e) * (1 - .82 * escalon(-50, 4, yb) * patilla) * (1 - .6 * escalon(-58, -6, yb) * (1 - patilla) * escalon(1, 1.2, g) * escalon(2.15, 1.85, g)) * (1 - .72 * baja * (1 - delante))), h = linea(g) + (2 * ruido(x0 / 6, 3, z / 6) + 3.5 * q) * (1 - .75 * oreja) * (1 - .6 * patilla), cae = (linea(g + .05) - linea(g - .05)) / 7.6, al = (h - y) / (1 + (Math.sqrt(1 + cae * cae) - 1) * escalon(75, 15, h - y) * (1 - oreja)), s = escalon(-5, 6 - 2 * patilla + T * ((1.5 - patilla + 1.5 * escalon(0, -40, z)) * (1 - oreja) + .35 * oreja), al);
-      return Math.max(nuca + 4 - (T + 4) * s - s * n * Math.min(1, T / 9) * (1 - .6 * patilla * escalon(-45, -15, yb)) * ((1.7 + 3.4 * rizo) * q + (.9 + 1.1 * rizo) * s1 + .6 * s2), (-3 - al) * .8);
+      const g = Math.atan2(x / 70, z / 90), l = hip(x / 73, (y + 38) / 75, z / 97) || 1, a = (x / 73 / l) ** 2, b = y < -38 ? ((y + 38) / 75 / l) ** 2 : 0, e = Math.max(0, 1 - a - b), oreja = escalon(1.36, 1.5, g) * escalon(2, 1.84, g), delante = escalon(1.5, 1.38, g), patilla = delante * escalon(gs - .23, gs - .11, g), baja = escalon(-5, Math.max(20, nu), y), [q, s1, s2, n] = hebras(x0, y, z); if (patilla > 0 && y > -60 && d < 30) nuca += (rostro(x0, y, z) - nuca) * patilla * escalon(-60, -40, y);      // la patilla va pegada a la cara de verdad
+      const T = Math.max(3 + .3 * patilla, (arriba * b + lados * a + (arriba * .75 * escalon(-20, 20, z) + atras * escalon(20, -20, z)) * e) * (1 - .8 * escalon(Math.min(-50, pa - 70) + 20, pa - 4, y) * patilla) * (1 - .6 * escalon(-58, -6, yb) * (1 - patilla) * escalon(1, 1.2, g) * escalon(2.15, 1.85, g)) * (1 - .72 * baja * (1 - delante))), h = linea(g) + (2 * ruido(x0 / 6, 3, z / 6) + 3.5 * q) * (1 - .75 * oreja) * (1 - .6 * patilla), cae = (linea(g + .05) - linea(g - .05)) / 7.6, al = (h - y) / (1 + (Math.sqrt(1 + cae * cae) - 1) * escalon(75, 15, h - y) * (1 - oreja)), s = escalon(-5, 6 - 2 * patilla + T * ((1.5 - patilla + 1.5 * escalon(0, -40, z)) * (1 - oreja) + .35 * oreja), al);
+      return Math.max(nuca + 4 - (T + 4) * s - s * n * Math.min(1, T / 9) * (1 - .6 * patilla * escalon(pa - 50, pa - 15, y)) * ((1.7 + 3.4 * rizo) * q + (.9 + 1.1 * rizo) * s1 + .6 * s2), (-3 - al) * .8);
     };
     return { d, tono: (x, y, z) => { const [q, s, t, n] = hebras(x, y, z); return lim((.55 * q + .4 * s + .5 * t) * n, -1, 1); } };
   }

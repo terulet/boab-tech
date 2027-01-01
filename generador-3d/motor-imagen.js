@@ -761,14 +761,17 @@ function crearMotor(F, A, E, S, X) {
   }
   /** Mide las orejas en la foto: la piel que asoma por los lados de la cara, entre los ojos y la barbilla. Si no se ven claras, las deja como estén. */
   function conOrejas(plano, v) {
-    const i = (plano.partes || []).findIndex(p => p && p.tipo === "cabeza" && !p.en && !Array.isArray(p.orejas)), p = plano.partes[i]; if (i < 0 || ![p.ojoI, p.ojoD, p.menton].every(Array.isArray)) return plano; const m = F.medirCara(p), color = F.leerColor(p.color); if (!m || !color) return plano;
+    const i = (plano.partes || []).findIndex(p => p && p.tipo === "cabeza" && !p.en), p = plano.partes[i]; if (i < 0 || ![p.ojoI, p.ojoD, p.menton].every(Array.isArray)) return plano; const m = F.medirCara(p), color = F.leerColor(p.color); if (!m || !color) return plano;
     const t = [0, 0, 0, 0, 0], tinte = (r, g, b) => (r - b) / (r + g + b + 30), piel = tinte(...color), paso = m.my / 60, H = []; if (piel < .06) return plano;
     for (const s of [-1, 1]) {
       const filas = []; for (let y = -m.my * .1; y < m.my * .9; y += paso) { let n = 0, fuera = 0; for (let x = m.lado * 1.03; x < m.lado * 1.6; x += paso / 2) { v.cam.f(m.ox + s * x * m.c - y * m.s, m.oy + s * x * m.s + y * m.c, m.z0, t); const X = Math.round(t[0] * v.ex), Y = Math.round(t[1] * v.ey), q = Y * v.zw + X; if (X < 0 || Y < 0 || X >= v.zw || Y >= v.zh || v.sdw[q] > -.5) break; if (tinte(v.rgb[q * 3], v.rgb[q * 3 + 1], v.rgb[q * 3 + 2]) > piel * .55) { n += paso / 2; fuera = x; } } filas.push([y, n > m.lado * .07 ? fuera : 0]); }
       let a = 0, mejor = [0, 0]; for (let j = 0; j <= filas.length; j++) if (j === filas.length || !filas[j][1]) { if (j - a > mejor[1] - mejor[0]) mejor = [a, j]; a = j + 1; } const L = filas.slice(...mejor); if (L.length * paso > m.my * .22 && L.length * paso < m.my * .75) H.push([L[0][0], L[L.length - 1][0], Math.max(...L.map(k => k[1]))]);
     }
-    if (!H.length || (H.length > 1 && Math.abs(H[0][0] + H[0][1] - H[1][0] - H[1][1]) > m.my * .4)) return plano; const k = [0, 1, 2].map(e => H.reduce((s, h) => s + h[e], 0) / H.length), red = x => Math.round(x * 10) / 10;
-    return { ...plano, partes: plano.partes.map((q, j) => j === i ? { ...q, orejas: [red(m.oy + k[0]), red(m.oy + k[1]), red(2 * k[2])] } : q) };
+    const red = x => Math.round(x * 10) / 10, cambia = {}; if (!Array.isArray(p.orejas) && H.length && !(H.length > 1 && Math.abs(H[0][0] + H[0][1] - H[1][0] - H[1][1]) > m.my * .4)) cambia.orejas = [0, 1, 2].map(e => H.reduce((s, h) => s + h[e], 0) / H.length).map((k, e) => red(e < 2 ? m.oy + k : 2 * k));
+    // por dónde va el pelo de la sien, entre los ojos y la nariz: de fuera adentro, hasta que empieza la piel
+    const pelo = plano.partes.findIndex(q => q && q.tipo === "peinado" && !Number.isFinite(q.sienes)), E = []; if (pelo >= 0) for (const s of [-1, 1]) for (let y = 0; y < m.my * .3; y += paso) { let vello = 0, piel3 = 0, borde = 0; for (let x = m.lado * 1.4; x > m.lado * .55; x -= paso / 2) { v.cam.f(m.ox + s * x * m.c - y * m.s, m.oy + s * x * m.s + y * m.c, m.z0, t); const X = Math.round(t[0] * v.ex), Y = Math.round(t[1] * v.ey), q = Y * v.zw + X; if (X < 0 || Y < 0 || X >= v.zw || Y >= v.zh || v.sdw[q] > -.5) continue; if (tinte(v.rgb[q * 3], v.rgb[q * 3 + 1], v.rgb[q * 3 + 2]) < piel * .55) { vello++; piel3 = 0; } else { if (!piel3) borde = x; if (++piel3 > 4 && vello > 3) { E.push(borde); break; } if (piel3 > 4) vello = 0; } } }
+    if (E.length > 8) { E.sort((a, b) => a - b); cambia.sienes = red(2 * E[E.length >> 1]); } if (!cambia.orejas && !cambia.sienes) return plano;
+    return { ...plano, partes: plano.partes.map((q, j) => j === i && cambia.orejas ? { ...q, orejas: cambia.orejas } : j === pelo && cambia.sienes ? { ...q, sienes: cambia.sienes } : q) };
   }
   /**
    * La sombra del suelo y el fondo encerrado entre las piernas o bajo un brazo se cuelan en el recorte. Con el modelo ya situado se sabe dónde no hay nada: lo que ahí
@@ -797,8 +800,8 @@ function crearMotor(F, A, E, S, X) {
   function cenir(v, partes, C) {
     A.mirarDesde(v, partes, C.lista);
     quitarSombra(v);
-    const P = 2, w = Math.ceil(v.zw / v.ex / P), h = Math.ceil(v.zh / v.ey / P), n = w * h, F = new Float32Array(n), dentroM = new Uint8Array(n), fija = new Uint8Array(n), TOPE = 24 / P;
-    for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) { const X = Math.min(v.zw - 1, Math.round((x + .5) * P * v.ex)), Y = Math.min(v.zh - 1, Math.round((y + .5) * P * v.ey)), q = Y * v.zw + X; F[o] = v.sdw[q] / v.ex / P; dentroM[o] = v.id[q] ? 1 : 0; const p = v.id[q] && partes[v.id[q] - 1]; if (p && p.def && (p.def.tipo === "cabeza" || p.def.tipo === "peinado")) fija[o] = p.def.tipo === "cabeza" ? 1 : 2; }      // una cara ya va medida en la foto
+    const P = 2, w = Math.ceil(v.zw / v.ex / P), h = Math.ceil(v.zh / v.ey / P), n = w * h, F = new Float32Array(n), dentroM = new Uint8Array(n), fija = new Uint8Array(n), rigidas = new Map(), TOPE = 24 / P;
+    for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) { const X = Math.min(v.zw - 1, Math.round((x + .5) * P * v.ex)), Y = Math.min(v.zh - 1, Math.round((y + .5) * P * v.ey)), q = Y * v.zw + X; F[o] = v.sdw[q] / v.ex / P; dentroM[o] = v.id[q] ? 1 : 0; const p = v.id[q] && partes[v.id[q] - 1]; const k = p && p.caja, dura = k && /^(metal|cromo|acero|aluminio|oro|hierro|plastico)$/.test(p.material) && Math.max(k[3] - k[0], k[4] - k[1]) < 70; if (dura) rigidas.set(v.id[q], [...(rigidas.get(v.id[q]) || []), o]); if (p && p.def && (p.def.tipo === "cabeza" || p.def.tipo === "peinado")) fija[o] = p.def.tipo === "cabeza" ? 1 : 2; }      // una cara ya va medida en la foto
     const a = distancias(i => !dentroM[i], w, h).d, b = distancias(i => dentroM[i], w, h).d, S = suavizar(Float32Array.from(a, (_, i) => dentroM[i] ? .5 - Math.sqrt(a[i]) : Math.sqrt(b[i]) - .5), w, h);
     const cerca = fija.includes(1) ? distancias(i => fija[i] === 1, w, h).d : null, pelo = cerca && distancias(i => fija[i] === 2, w, h).d, libre = Float32Array.from(fija, (_, i) => cerca ? A.suave(0, pelo[i] < 16 ? 5 : 9, Math.sqrt(cerca[i])) : 1);
     let U = new Float32Array(n), V = new Float32Array(n); const t = (T, x, y) => bilineal(T, w, h, x + .5, y + .5, 1);
@@ -815,6 +818,12 @@ function crearMotor(F, A, E, S, X) {
     for (let it = 0; it < 12; it++) {
       const B = new Float32Array(n); let hay = false; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const o = y * w + x, s = Math.max(Math.abs(U[o + 1] - U[o - 1]), Math.abs(V[o + 1] - V[o - 1]), Math.abs(U[o + w] - U[o - w]), Math.abs(V[o + w] - V[o - w])) / 2; if (s > .4) { hay = true; B[o] = 1; } } if (!hay) break;
       for (let k = 0; k < 2; k++) borra(B, 3); for (const T of [U, V]) { const L = Float32Array.from(T); borra(L, 2); for (let i = 0; i < n; i++) { const k = Math.min(1, B[i] * 6); T[i] = (T[i] + (L[i] - T[i]) * k) * (k ? 1 - .15 * k : 1); } }
+    }
+    // por dentro, solo lo ancho: un bolsillo no copia cada arruga del borde. Y lo pequeño y duro (una hebilla) se mueve entero, sin torcerse
+    for (const T of [U, V]) {
+      const L = Float32Array.from(T); borra(L, 5); borra(L, 5); for (let i = 0; i < n; i++) T[i] += (L[i] - T[i]) * A.suave(2, 6, -S[i]);
+      const B = Float32Array.from(T), quieto = new Uint8Array(n); for (const o of rigidas.values()) { let s = 0; for (const i of o) s += T[i]; for (const i of o) { B[i] = s / o.length; quieto[i] = 1; } }
+      for (let k = 0; k < 4; k++) { const M = Float32Array.from(B); borra(M, 1); for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const i = y * w + x; if (!quieto[i] && (quieto[i - 2] || quieto[i + 2] || quieto[i - 2 * w] || quieto[i + 2 * w])) B[i] = M[i]; } } T.set(B);
     }
     const despues = junta(); v.cenido = [antes, despues]; if (despues < antes + .002) return null;
     return (x, y) => [t(U, x / P - .5, y / P - .5) * P, t(V, x / P - .5, y / P - .5) * P];
@@ -1393,6 +1402,7 @@ function crearMotor(F, A, E, S, X) {
     const cine = C0 ? cenir(vistas[0], partes, C0) : null, suya = cine && vistas[0].cam.f; if (cine) vistas[0].cam.f = (x, y, z, sal) => { suya(x, y, z, sal); const [a, b] = cine(sal[0], sal[1]); sal[0] += a; sal[1] += b; return sal; };
     if (cine) o = { ...o, triangulos: o.triangulos > 0 ? o.triangulos * .82 : o.triangulos, niveles: o.niveles && o.niveles.map(([q, ...r]) => [q > 0 ? q * .82 : q, ...r]) };      // se deja sitio para los vértices que pida el contorno
     const grupos = gruposDe(partes), s = A.acabar({ partes, C: C0, estilo, grupos, vistas, bilineal, eje, plano0, triangulos: o.avance ? Math.max(o.triangulos, Math.min(60000, partes.length * 55)) : o.triangulos, tope: o.tope, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, fiel: recto, holgura: plano.esqueleto ? 40 : 0, calidad: o.calidad || 1, niveles: o.niveles });
+    if (recto && !estilo) s.fiel = true;
     const { C, manchas, ...listo } = s, entera = o.niveles && (!estilo || estilo === "lowpoly") ? unirTodo(partes, C.lista.map(c => c.ids), estilo, num(o.impresion, 100)) : null, salen = [listo, ...s.niveles], todo = [...salen, ...(entera ? [entera] : [])], grueso = num(o.grosor, 1); if (cine) { vistas[0].cam.f = suya; for (const m of todo) mover(m, suya, vistas[0].cam.s, cine); }
     const M = recto ? enderezar(plano) : null; if (M) for (const m of todo) for (const [a, n] of [[m.pos, 3], [m.nor, 3], [m.tan, 4]]) if (a) for (let i = 0; i < a.length; i += n) { const v = F.lleva(M, a[i], a[i + 1], a[i + 2]); a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2]; }
     const { origen, mete } = asentar(todo, s.pos.slice(), grueso, M ? [] : ejeDe(plano, eje, plano0, !o.frente)), lleva = (x, y, z) => [...mete(M ? F.lleva(M, x, -y, z) : [x, -y, z])], T = M && [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];

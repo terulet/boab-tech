@@ -63,11 +63,11 @@ function crearVisor(lienzo) {
       for (int i = 0; i < 12; i++) { float k = (float(i) + .5) / 12.0, f = float(i) * 2.39996; s += texture(sombra, vec3(q.xy + g * vec2(cos(f), sin(f)) * sqrt(k) * r, q.z - hSombra)); } return s / 12.0; }`;
   const FRAG = `${COMUN}
     in vec3 vp3, vn, vg, vb; in vec2 vt; in vec4 vl; out vec4 sale; ${LUZ}
-    uniform sampler2D tex, nrm, mr, env; uniform vec3 color, ojo, sol, sh[9]; uniform float conTex, modo, alfa, gira, brilla; uniform vec2 giroEnv;
+    uniform sampler2D tex, nrm, mr, env; uniform vec3 color, ojo, sol, sh[9]; uniform float conTex, modo, alfa, gira, brilla, suave; uniform vec2 giroEnv;
     vec3 enEnv(vec3 d){ return vec3(d.x * giroEnv.x - d.z * giroEnv.y, d.y, d.x * giroEnv.y + d.z * giroEnv.x); }
     vec3 reflejo(vec3 d, float r){ d = enEnv(d); return textureLod(env, vec2(atan(d.x, d.z) / 6.28318531 + .5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265), r * 6.0).rgb; }
     vec3 difusa(vec3 d){ d = enEnv(d); return max(vec3(0.0), sh[0] * .282095 + .488603 * (sh[1] * d.y + sh[2] * d.z + sh[3] * d.x) + 1.092548 * (sh[4] * d.x * d.y + sh[5] * d.y * d.z + sh[7] * d.x * d.z) + sh[6] * .315392 * (3.0 * d.z * d.z - 1.0) + sh[8] * .546274 * (d.x * d.x - d.y * d.y)); }
-    vec3 neutro(vec3 c){ float x = min(c.r, min(c.g, c.b)), o = x < .08 ? x - 6.25 * x * x : .04; c -= o; float p = max(c.r, max(c.g, c.b)); if (p < .76) return c; float n = 1.0 - .0576 / (p + .24 - .76); c *= n / p; return mix(c, vec3(n), 1.0 - 1.0 / (.15 * (p - n) + 1.0)); }
+    vec3 neutro(vec3 c){ float x = min(c.r, min(c.g, c.b)), o = (x < .08 ? x - 6.25 * x * x : .04) * (1.0 - .55 * suave); c -= o; float p = max(c.r, max(c.g, c.b)); if (p < .76) return c; float n = 1.0 - .0576 / (p + .24 - .76); c *= n / p; return mix(c, vec3(n), 1.0 - 1.0 / (.15 * (p - n) + 1.0)); }
     void main(){
       vec3 n = normalize(vn), v = normalize(ojo - vp3); if (dot(n, v) < -.2 && conTex < .5) n = -n;
       if (modo > 2.5) { sale = vec4(color, 1.0); return; }
@@ -76,15 +76,16 @@ function crearVisor(lienzo) {
       if (conTex > .5) q = texture(mr, vt).rgb;
       if (modo > .5 && modo < 1.5) { float k = .72 + .34 * max(dot(n, normalize(mix(sol, v, .5))), 0.0); sale = vec4(pow(b * k * mix(.75, 1.0, q.r), vec3(1.0 / 2.2)), 1.0); return; }
       if (modo > 1.5) { b = color; q = vec3(q.r, .6, 0.0); }
-      float ao = q.r, r = clamp(q.g, .045, 1.0), met = q.b; vec3 dx = dFdx(n), dy = dFdy(n); r = sqrt(clamp(r * r + min(.2, .3 * (dot(dx, dx) + dot(dy, dy))), 0.0, 1.0));
+      float ao = mix(q.r, 1.0, .45 * suave), r = clamp(q.g, .045, 1.0), met = q.b * (1.0 - .6 * suave);      // suave: lo sacado de una foto ya trae sus sombras; con luz pareja se ve como en ella
+      vec3 dx = dFdx(n), dy = dFdy(n); r = sqrt(clamp(r * r + min(.2, .3 * (dot(dx, dx) + dot(dy, dy))), 0.0, 1.0));
       vec3 f0 = mix(vec3(.04), b, met), dif = b * (1.0 - met), R = reflect(-v, n); float nv = clamp(dot(n, v), .001, 1.0);
       vec4 c = r * vec4(-1.0, -.0275, -.572, .022) + vec4(1.0, .0425, 1.04, -.04); float a4 = min(c.x * c.x, exp2(-9.28 * nv)) * c.x + c.y; vec2 ab = vec2(-1.04, 1.04) * a4 + c.zw;
       float oe = clamp(pow(nv + ao, exp2(-16.0 * r - 1.0)) - 1.0 + ao, 0.0, 1.0);
       dif *= 1.0 - .24 * max(n.y, 0.0);      // lo que mira al cielo recibe todas las luces a la vez: sin esto, un césped se quema
       vec3 rebota = max(vec3(ao), ((ao * (2.0404 * dif - .3324) + (-4.7951 * dif + .6417)) * ao + (2.7552 * dif + .6903)) * ao);      // en los rincones de lo claro rebota la luz: no se ven sucios
-      vec3 luz = dif * difusa(n) * rebota + reflejo(R, r) * (f0 * ab.x + ab.y) * oe;
+      vec3 luz = dif * mix(difusa(n), vec3(.86), .7 * suave) * rebota + reflejo(R, r) * (f0 * ab.x + ab.y) * oe * (1.0 - mix(.6, .3, met) * suave);
       float nl = max(dot(n, sol), 0.0), s = nl > 0.0 ? tapada(vl, .0022) * smoothstep(0.0, .15, dot(normalize(vn), sol)) : 0.0;
-      if (s > 0.0) { vec3 h = normalize(sol + v); float nh = max(dot(n, h), 0.0), a = r * r, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * d * d), k = a * .5, V = .25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); vec3 F = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0); luz += (dif / 3.14159 + min(D * V, 12.0) * F) * nl * s * vec3(1.42, 1.37, 1.3); }
+      if (s > 0.0) { vec3 h = normalize(sol + v); float nh = max(dot(n, h), 0.0), a = r * r, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * d * d), k = a * .5, V = .25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); vec3 F = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0); luz += (dif / 3.14159 + min(D * V, 12.0) * F) * nl * s * vec3(1.42, 1.37, 1.3) * (1.0 - .65 * suave); }
       luz += b * brilla + brilla * .06;
       float al = alfa < 1.0 ? clamp(alfa + dot(reflejo(R, r) * (f0 * ab.x + ab.y), vec3(.4)), 0.0, 1.0) : 1.0;
       sale = vec4(pow(neutro(luz), vec3(1.0 / 2.2)), al); }`;
@@ -187,7 +188,7 @@ function crearVisor(lienzo) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clearColor(...(v.fondo || colores.mesa), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const p = P.ver, u = p.u; gl.useProgram(p.p); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniformMatrix4fv(u.lp, false, lp); gl.uniform3fv(u.ojo, ojo); gl.uniform3fv(u.sol, S); gl.uniform3fv(u.sh, sh); gl.uniform2f(u.giroEnv, cg, sg); gl.uniform1f(u.hSombra, .0012); gl.uniform1f(u.conTex, conTex ? 1 : 0); gl.uniform1f(u.modo, modo); gl.uniform3fv(u.color, lin(colores.pieza)); gl.uniform1f(u.brilla, 0);
     [["tex", tx.tex], ["nrm", tx.nrm], ["mr", tx.mr], ["env", env], ["sombra", FB.luz.t]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t || null); gl.uniform1i(u[k], i); });
-    gl.uniform1f(u.alfa, 1); if (v.modo === "alambre") { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); } for (const c of ["", "luz"]) { gl.uniform1f(u.brilla, c && modo < 1 ? 2.2 : 0); dibuja(p, c); } gl.uniform1f(u.brilla, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.uniform1f(u.suave, malla.g.fiel && conTex ? 1 : 0); gl.uniform1f(u.alfa, 1); if (v.modo === "alambre") { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); } for (const c of ["", "luz"]) { gl.uniform1f(u.brilla, c && modo < 1 ? 2.2 : 0); dibuja(p, c); } gl.uniform1f(u.brilla, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
     if (v.modo === "alambre") alambre(p, matriz);
     if (v.elegida >= 0 && v.tinte !== 0) { resaltar(p, v.elegida, matriz, v.tinte ?? .5); gl.uniform1f(u.modo, modo); gl.uniform3fv(u.color, lin(colores.pieza)); }
     if (suelo) {
