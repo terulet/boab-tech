@@ -39,7 +39,7 @@ function crearAcabado(F) {
   const SIN = { metal: 0, rug: .62, bajo: .35, claro: .9, oscuro: .95, relieve: .5, grano: ["liso", 3, .02, .05] }, ALIAS = { acero: "metal", aluminio: "metal", oro: "metal", hierro: "metal", vidrio: "cristal", caucho: "goma", neumatico: "goma", lana: "tela", cera: "piel", carne: "piel", barro: "tierra", arena: "tierra", nieve: "tierra", cesped: "hierba", musgo: "hierba", pasto: "hierba", planta: "hierba", arbusto: "hierba", hojas: "hoja", petalo: "hoja", flor: "hoja", fruta: "hoja", cuerno: "hueso", marfil: "hueso", diente: "hueso", una: "hueso", carton: "papel", ladrillo: "piedra", ladrillos: "piedra", teja: "ceramica", corcho: "madera", mimbre: "madera", hormigon: "piedra", laca: "pintura", esmalte: "ceramica", carbono: "plastico" };
   /** Lo que hace la luz en una pieza: lo de su material, salvo el brillo (rug) o el metal que ella misma diga. */
   const materialDe = p => {
-    if (p.mat) return p.mat; const M = MATERIALES[p.material] || MATERIALES[ALIAS[p.material]] || SIN, d = p.def; if (!d || !(Number.isFinite(d.rug) || Number.isFinite(d.metal))) return M;
+    if (p.mat) return p.mat; const M = MATERIALES[p.material] || MATERIALES[ALIAS[p.material]] || SIN, d = p.def; if (!d || !(Number.isFinite(d.rug) || Number.isFinite(d.metal))) return d && d.tipo === "peinado" ? p.mat = { ...M, rug: .92 } : M;
     const rug = lim(num(d.rug, M.rug), .04, 1); return p.mat = { ...M, rug, bajo: Math.min(M.bajo, rug), metal: lim(num(d.metal, M.metal), 0, 1) };
   };
   const BLANDOS = new Set(["piel", "pelo", "tela", "cuero", "carne", "lana", "cera", ""]);
@@ -395,7 +395,7 @@ function crearAcabado(F) {
         if (m.e !== e) { const p = m.partes[m.lista[0]], bola = REDONDAS.has(p.def && p.def.tipo); m.malla = F.soldar(m.una.malla(e * (bola ? .45 : .6) / fino)); if (!bola || e > 2.4) m.malla = simplificar(m.malla, e * (bola || e > 2.4 ? .4 : .26) / Math.min(fino, 2), e > 2.4 ? 8 : m.siembra ? 30 : 60); m.e = e; } continue; /* el tope de abajo es para lo que se ve de cerca; la versión ligera y el low poly bajan más */
       }
       if (!m.densa) { const h = pasoDe(m.partes, m.lista, calidad); m.densa = sinMigas(contornear(m.partes, m.lista, h, pasosDe(m.partes, m.lista, h, 80000 * calidad))); m.malla = m.densa; m.e = 0; }
-      if (m.e < e) { m.malla = enderezar(simplificar(m.malla, e * .55 / Math.min(fino, 2)), campo(m.partes, m.lista)); m.e = e; }
+      if (m.e < e) { m.malla = enderezar(simplificar(m.malla, e * .55 / (m.partes.some(p => p.una.rostro) && e < 2.4 ? fino : Math.min(fino, 2))), campo(m.partes, m.lista)); m.e = e; }
     }
     for (const c of C.lista) if (c.hecha !== c.molde.malla) { const w = llevar(c.molde.malla, c.A, c.t); if (c.crece > 1) for (let i = 0; i < w.pos.length; i++) w.pos[i] = c.raiz[i % 3] + (w.pos[i] - c.raiz[i % 3]) * c.crece; c.pos = w.pos; c.tri = w.tri; c.hecha = c.molde.malla; c.tapa = null; }
     return C.lista.reduce((s, c) => s + c.tri.length / 3, 0);
@@ -435,7 +435,7 @@ function crearAcabado(F) {
   /* ───── 3. Reparto de la superficie en la textura ───── */
 
   /** Trozos de malla que se aplanan sin montarse: vecinos, sin aristas vivas de por medio y mirando a un mismo lado. */
-  function islas(m, vale) {
+  function islas(m, vale, casilla = .7) {
     const { pos: P, tri: T } = m, nt = T.length / 3, N = new Float32Array(nt * 3), S = new Float32Array(nt), V = new Int32Array(nt * 3).fill(-1), de = new Int32Array(nt).fill(-1), A = new Map(), K = 67108864;
     for (let t = 0; t < nt; t++) {
       const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = hip(x, y, z) || 1e-12; N[t * 3] = x / l; N[t * 3 + 1] = y / l; N[t * 3 + 2] = z / l; S[t] = l / 2; if (l < 1e-7) vale[t] = 0;      // sin superficie no aporta nada, y estorba a otros programas
@@ -461,7 +461,7 @@ function crearAcabado(F) {
       let x0 = INF, y0 = INF, x1 = -INF, y1 = -INF; for (let i = 0; i < uv.length; i += 2) { x0 = Math.min(x0, uv[i]); x1 = Math.max(x1, uv[i]); y0 = Math.min(y0, uv[i + 1]); y1 = Math.max(y1, uv[i + 1]); }
       let quedan = L;
       if (L.length > 12) {
-        const c = Math.max((x1 - x0) / (LR - .1), (y1 - y0) / (LR - .1), .7), X = i => (uv[loc.get(i) * 2] - x0) / c, Y = i => (uv[loc.get(i) * 2 + 1] - y0) / c; vez++; quedan = [];
+        const c = Math.max((x1 - x0) / (LR - .1), (y1 - y0) / (LR - .1), casilla), X = i => (uv[loc.get(i) * 2] - x0) / c, Y = i => (uv[loc.get(i) * 2 + 1] - y0) / c; vez++; quedan = [];
         for (const t of L) {
           const i = T[t * 3], j = T[t * 3 + 1], k = T[t * 3 + 2], ax = X(i), ay = Y(i), bx = X(j), by = Y(j), cx = X(k), cy = Y(k), D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay), celdas = []; let choca = 0;
           const pisa = o => { celdas.push(o); if (sello[o] !== vez) return; const s = ocupa[o] * 3; if (![T[s], T[s + 1], T[s + 2]].some(z => z === i || z === j || z === k)) choca++; };
@@ -595,16 +595,19 @@ function crearAcabado(F) {
     return v;
   }
 
+  /** Cuánto mira a la cámara de una foto una cara: 1, de frente; 0, de perfil. */
+  const deFrente = (v, p) => { const R = v.cam.R, n = F.lleva(p.A, 0, 0, 1); return R[6] * n[0] - R[7] * n[1] + R[8] * n[2]; };
+
   /**
    * Separa en cada foto el color de la pieza de la luz que le daba. Deja en cada vista `lim` (color limpio y confianza)
    * y `fino` (detalle claro u oscuro). modo: "quitar", "suavizar" o "dejar". Devuelve el tono de cada pieza del plano.
    */
   function limpiarFotos(vistas, { de: deId, quien }, modo, fiel) {
-    const nd = quien.length;
+    const nd = quien.length, cara = quien.findIndex(p => p && p.una.rostro), cabezas = cara < 0 ? null : [0, ...quien.map((p, d) => p && p.def.tipo === "peinado" ? cara + 1 : d + 1)];      // entre una cara y su pelo, la foto pasa de uno a otro sin borde
     // cada píxel, a cuánto está del borde de su pieza (en tercios de píxel)
     for (const v of vistas) {
-      const W = v.zw, H = v.zh, D = v.de = new Uint16Array(W * H), b = v.borde = new Uint8Array(W * H).fill(255); for (let o = 0; o < D.length; o++) D[o] = deId[v.id[o]];
-      for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o++) if (!D[o] || (x && D[o - 1] !== D[o]) || (x < W - 1 && D[o + 1] !== D[o]) || (y && D[o - W] !== D[o]) || (y < H - 1 && D[o + W] !== D[o]) || !x || !y || x === W - 1 || y === H - 1) b[o] = 0;
+      const W = v.zw, H = v.zh, D = v.de = new Uint16Array(W * H), b = v.borde = new Uint8Array(W * H).fill(255); for (let o = 0; o < D.length; o++) D[o] = deId[v.id[o]]; const J = cabezas ? D.map(d => cabezas[d]) : D;
+      for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o++) if (!D[o] || (x && J[o - 1] !== J[o]) || (x < W - 1 && J[o + 1] !== J[o]) || (y && J[o - W] !== J[o]) || (y < H - 1 && J[o + W] !== J[o]) || !x || !y || x === W - 1 || y === H - 1) b[o] = 0;
       const pasa = (o, e, c) => { const q = b[o + e] + c; if (q < b[o]) b[o] = q; };
       for (let y = 1, o; y < H - 1; y++) for (o = y * W + 1; o < y * W + W - 1; o++) if (b[o]) { pasa(o, -1, 3); pasa(o, -W, 3); pasa(o, -W - 1, 4); pasa(o, -W + 1, 4); }
       for (let y = H - 2, o; y > 0; y--) for (o = y * W + W - 2; o > y * W; o--) if (b[o]) { pasa(o, 1, 3); pasa(o, W, 3); pasa(o, W + 1, 4); pasa(o, W - 1, 4); }
@@ -633,6 +636,8 @@ function crearAcabado(F) {
     const medio = [150, 150, 150], base = quien.map(p => p && p.color); let tonos = mide(null).map((t, d) => t || base[d] || medio);
     // color de la pieza de al lado: la foto y el modelo nunca casan al milímetro
     const COS = [1, .7, 0, -.7, -1, -.7, 0, .7];
+    // en una cara, el pelo que asoma por el borde es del pelo; lo de dentro (cejas, barba, arrugas) es suyo siempre
+    const delLado = (v, p, x, y) => { if (deFrente(v, p) < .95) return 0; const m = p.una.rostro, C = m.centro ||= new Map(); let c = C.get(v); if (!c) { const q = F.lleva(p.A, m.ox, m.oy, m.z0 + 60 * m.F); v.cam.f(q[0] + p.t[0], q[1] + p.t[1], q[2] + p.t[2], c = [0, 0, 0, 0, 0]); C.set(v, c); } const X = (x / v.ex - c[0]), Y = (y / v.ey - c[1]), u = Math.abs(X * m.c + Y * m.s) / m.lado, w = (Y * m.c - X * m.s) / (m.my / 119); return suave(.72, .85, u) * suave(42 + 42 * suave(.86, .96, u), 18 + 42 * suave(.86, .96, u), w); };
     for (const v of vistas) {
       const W = v.zw, H = v.zh, w = v.aw = W >> 1, h = v.ah = H >> 1, A = new Float32Array(w * h), D = new Uint16Array(w * h), R = [4, 9, 15, 24].map(r => Math.max(1, Math.round(r * v.ex))), f = v.fondo || [-999, 0, 0], dF = o => hip(v.rgb[o * 3] - f[0], v.rgb[o * 3 + 1] - f[1], v.rgb[o * 3 + 2] - f[2]);
       // un hueco enseña el fondo tal cual, y lo de su borde, mezclado; un blanco parecido, sin fondo de verdad al lado, es un dibujo
@@ -640,7 +645,7 @@ function crearAcabado(F) {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const o = y * 2 * W + x * 2, d = v.de[o]; if (!d) continue; D[y * w + x] = d; const r = v.rgb[o * 3], g = v.rgb[o * 3 + 1], b = v.rgb[o * 3 + 2], t = tonos[d - 1], M = quien[d - 1];
         const aF = hip(r - f[0], g - f[1], b - f[2]); if (aF < 110 && !M.dibujo && hip(t[0] - f[0], t[1] - f[1], t[2] - f[2]) > aF + 110 && hueco(o, x * 2, y * 2)) { A[y * w + x] = 1; continue; }      // fondo que se ve por un hueco
-        const dm = (r - t[0]) ** 2 + (g - t[1]) ** 2 + (b - t[2]) ** 2; if (dm < 1500) continue; let peor = INF, ant = 0;
+        const dm = (r - t[0]) ** 2 + (g - t[1]) ** 2 + (b - t[2]) ** 2; if (dm < 1500 || M.una.rostro) continue; let peor = INF, ant = 0;
         for (const q of R) for (let k = 0; k < 8; k++) {
           const X = x * 2 + Math.round(q * COS[k]), Y = y * 2 + Math.round(q * COS[(k + 6) & 7]); if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const e = v.de[Y * W + X]; if (!e || e === d || e === ant) continue; ant = e;
           const c = tonos[e - 1], claro = Math.min(c[0] + c[1] + c[2], r + g + b) / 3 - (t[0] + t[1] + t[2]) / 3; if (hip(c[0] - c[1] - t[0] + t[1], c[1] - c[2] - t[1] + t[2]) < 40 && !(claro > 75 && dm > 9000)) continue;
@@ -656,6 +661,11 @@ function crearAcabado(F) {
       for (let k = 0; k < 2; k++) pasa((q, d) => { let s = 0, n = 0; for (const e of junto) if (D[q + e] === d) { s += A[q + e]; n++; } return s / n; });
       // foto de frente: una franja mal casada es la pieza de al lado; una zona ancha es que ahí la foto tiene razón
       if (fiel) { const n = cerrar(A.map(x => -x), w, h, Math.max(2, Math.round(7 * v.ex))).map(x => suave(.15, .5, -x)); for (let k = 0; k < 4; k++) { const B = n.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const q = y * w + x; for (const e of junto) if (D[q + e] === D[q] && B[q + e] > n[q]) n[q] = B[q + e]; } } for (let q = 0; q < A.length; q++) A[q] *= 1 - n[q]; }
+      if (cara >= 0) {      // el pelo y las patillas que la foto deja sobre los lados de la cara, con un margen: su borde va mezclado con la piel
+        let K = new Float32Array(A.length), hay = 0, lejos = 1; for (let q = 0; q < A.length; q++) { const p = D[q] && quien[D[q] - 1]; if (!p || !p.una.rostro) continue; const x = q % w, y = (q - x) / w, o = (y * 2 * W + x * 2) * 3, t = tonos[D[q] - 1], k = delLado(v, p, x * 2, y * 2); if (!k) continue; lejos = Math.max(1, Math.round(5 * p.una.rostro.k * v.ex / 2)); const z = k * suave(600, 1500, (v.rgb[o] - t[0]) ** 2 + (v.rgb[o + 1] - t[1]) ** 2 + (v.rgb[o + 2] - t[2]) ** 2 + 2 * (v.rgb[o] - v.rgb[o + 2] - t[0] + t[2]) ** 2); if (z > .02) { K[q] = z; hay++; } }
+        const pasa = g => { const B = new Float32Array(K.length); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const q = y * w + x; if (D[q]) B[q] = g(q, D[q]); } K = B; };
+        if (hay) { for (let k = 0; k < lejos; k++) pasa((q, d) => { let m = 0; for (const e of junto) if (D[q + e] === d && K[q + e] > m) m = K[q + e]; return m; }); for (let k = 0; k < Math.max(2, lejos); k++) pasa((q, d) => { let s = 0, n = 0; for (const e of junto) if (D[q + e] === d) { s += K[q + e]; n++; } return s / n; }); for (let q = 0; q < A.length; q++) if (K[q] > A[q]) A[q] = K[q]; }
+      }
       v.aj = A; v.ad = D;
     }
     const confianza = (v, o) => { const x = o % v.zw >> 1, y = (o / v.zw | 0) >> 1; return 1 - v.aj[Math.min(v.ah - 1, y) * v.aw + Math.min(v.aw - 1, x)]; };
@@ -839,6 +849,16 @@ function crearAcabado(F) {
     const ver = new Float64Array(partes.length + 1), suma = new Float64Array((partes.length + 1) * 3), esc = vistas.length ? Math.max(...vistas.map(v => v.ex)) : 2;
     for (const v of vistas) for (let q = 0; q < v.id.length; q++) { const id = v.id[q]; if (!id || v.lim[q * 4 + 3] < 110) continue; ver[id] += 1 / v.ex / v.ey; for (let e = 0; e < 3; e++) suma[id * 3 + e] += v.lim[q * 4 + e] / v.ex / v.ey; }
     const medio = id => [0, 1, 2].map(e => suma[id * 3 + e] / Math.max(1e-6, ver[id]));
+    /** El color de la cara a cada altura (frente, mejilla, barba), tomado de la foto donde aún se ve bien: con él se pinta el lado que no se ve. */
+    const perfiles = new Map(), perfil = d => {
+      if (perfiles.has(d)) return perfiles.get(d); const p = partes.find((q, i) => M.de[i + 1] === d && q.una.rostro), m = p && p.una.rostro, v = vistas[0]; if (!m || !v) { perfiles.set(d, null); return null; }
+      const N = 48, L = [[], []], t = [0, 0, 0, 0, 0]; for (const k of [0, 1]) { const F2 = []; for (let j = 0; j < N; j++) {
+        const s = [0, 0, 0, 0], y = m.T + (m.my - m.T) * j / (N - 1); for (let i = 0; i < 9; i++) for (const z of [30, 55]) { const x = (k ? 1 : -1) * m.lado * (.66 + .03 * i), X = m.ox + x * m.c - y * m.s, Y = m.oy + x * m.s + y * m.c, q = F.lleva(p.A, X, Y, m.z0 + z * m.F); v.cam.f(q[0] + p.t[0], q[1] + p.t[1], q[2] + p.t[2], t); const a = t[0] * v.ex | 0, b = t[1] * v.ey | 0; if (a < 0 || b < 0 || a >= v.zw || b >= v.zh) continue; const o = b * v.zw + a; if (v.de[o] !== d || v.lim[o * 4 + 3] < 150) continue; if (y < m.my * .6 && hip(v.lim[o * 4] - tonos[d - 1][0], v.lim[o * 4 + 1] - tonos[d - 1][1], v.lim[o * 4 + 2] - tonos[d - 1][2]) > 55) continue; for (let e = 0; e < 3; e++) s[e] += Math.log(v.lim[o * 4 + e] + 6); s[3]++; }
+        F2.push(s[3] > 2 ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : null); }
+        const hay = F2.map((c, i) => c ? i : -1).filter(i => i >= 0); if (!hay.length) { perfiles.set(d, null); return null; } const lleno = F2.map((c, i) => c || F2[hay.reduce((a, b) => Math.abs(b - i) < Math.abs(a - i) ? b : a)]);
+        L[k] = lleno.map((_, i) => [0, 1, 2].map(e => { let s = 0, n = 0; for (let j = -3; j <= 3; j++) { const c = lleno[i + j]; if (c) { const w = 4 - Math.abs(j); s += c[e] * w; n += w; } } return s / n; })); }
+      const P = { m, color: (x, y, z, sal) => { const q = m.a(x, y, z), a = lim((((-(x - m.ox) * m.s + (y - m.oy) * m.c) - m.T) / (m.my - m.T)) * (N - 1), 0, N - 1.001), i = a | 0, f = a - i, k = suave(-20, 20, q[0]), de = (k, e) => L[k][i][e] * (1 - f) + L[k][Math.min(N - 1, i + 1)][e] * f; for (let e = 0; e < 3; e++) sal[e] = Math.exp(de(0, e) * (1 - k) + de(1, e) * k) - 6; return suave(-14, 12, q[2]) * suave(-60, -30, q[1]); } }; perfiles.set(d, P); return P;
+    }, deCara = [0, 0, 0];
     /** Copias que comparten trozo de textura: solo se separan las que la foto enseña bien o con otro color. */
     const lienzos = [];
     for (const m of C.moldes) {
@@ -879,7 +899,7 @@ function crearAcabado(F) {
       const M0 = T > 3000 ? 3 : 2, R = [], donde = [], errorDe = m => m.siembra ? es : e;
       for (const m of C.moldes) {
         const nt = m.malla.tri.length / 3, vale = new Uint8Array(nt); for (const c of m.copias) for (let i = 0; i < nt; i++) if (!c.tapa[i]) vale[i] = 1;
-        const P = m.malla.pos; m.islas = islas(m.malla, vale); m.f = campo(m.partes, m.lista);
+        const P = m.malla.pos; m.islas = islas(m.malla, vale, m.lista.some(i => m.partes[i].una.rostro) ? .15 : .7); m.f = campo(m.partes, m.lista);
         for (const s of m.islas) {
           s.caja = [INF, INF, INF, -INF, -INF, -INF]; for (const i of s.v) for (let k = 0; k < 3; k++) { const x = P[i * 3 + k]; if (x < s.caja[k]) s.caja[k] = x; if (x > s.caja[k + 3]) s.caja[k + 3] = x; }
           const cerca = m.lista.length > 1 ? cercanas(m.partes, m.lista, s.caja, 6 + errorDe(m)) : m.lista, f = s.f = cerca.length === m.lista.length ? m.f : campo(m.partes, cerca), nn = s.nor = new Float32Array(s.v.length * 3), N = s.N, llano = new Float32Array(s.v.length * 4);
@@ -903,7 +923,7 @@ function crearAcabado(F) {
       // cuánta textura merece cada trozo: lo que la foto enseña, toda; lo que nadie ha visto, menos
       for (const l of lienzos) { const P = l.m.malla.pos, TT = l.m.malla.tri; l.sitios = l.m.islas.map((s, i) => {
         let a = 0, b = 0; if (vistas.length) for (let k = 0, paso = Math.max(1, s.t.length / 40 | 0); k < s.t.length; k += paso) { const q = s.t[k], A = TT[q * 3] * 3, B = TT[q * 3 + 1] * 3, D = TT[q * 3 + 2] * 3, x = (P[A] + P[B] + P[D]) / 3, y = (P[A + 1] + P[B + 1] + P[D + 1]) / 3, z = (P[A + 2] + P[B + 2] + P[D + 2]) / 3; b++; s.f(x, y, z); const dueno = l.jefe.sola < 0 ? DUENO : l.jefe.sola; for (const c of l.mira.slice(0, 3)) if (mirar(...F.lleva(c.A, x, y, z).map((v, k) => v + c.t[k]), ...F.lleva(c.A, s.N[q * 3], s.N[q * 3 + 1], s.N[q * 3 + 2]), M.de[dueno + 1]) > .15) { a++; break; } }
-        const peso = (vistas.length ? .55 + .45 * Math.min(1, a / b * 2.2) : 1) * (l.m.siembra && !o.avance ? lim(Math.sqrt(l.m.copias.length) * .7, 1, 1.9) : 1); /* un mechón que se ve veinte veces merece más textura */ R.push([s.w * peso, s.h * peso]); donde.push([l, i]); return { peso, visto: a / b }; }); }
+        const peso = (vistas.length ? .55 + .45 * Math.min(1, a / b * 2.2) : 1) * (l.m.siembra && !o.avance ? lim(Math.sqrt(l.m.copias.length) * .7, 1, 1.9) : l.m.partes.some((p, i) => p.una.rostro && l.m.lista.includes(i)) ? 2.2 : 1); /* un mechón que se ve veinte veces merece más textura */ R.push([s.w * peso, s.h * peso]); donde.push([l, i]); return { peso, visto: a / b }; }); }
       const caben = (k, W, H) => empaquetar(R.map(r => [Math.ceil(r[0] * k) + 2 * M0 + 1, Math.ceil(r[1] * k) + 2 * M0 + 1]), W, H), area = R.reduce((s, r) => s + r[0] * r[1], 0), tope = esc * (o.nitidez || 1.3);
       let W = T, H = T, k = 0, P2 = null; const busca = (W, H) => { let a = 0, b = Math.min(tope, Math.sqrt(W * H / area) * 1.02), p = null; const q = caben(b, W, H); if (q) return [b, q]; for (let i = 0; i < 9; i++) { const c = (a + b) / 2, r = caben(c, W, H); if (r) { a = c; p = r; } else b = c; } return [a, p]; };
       for (;;) { [k, P2] = busca(W, H); if (!P2) { if (W >= 4096) throw new Error("El modelo tiene demasiadas piezas para esta textura."); W *= 2; H *= 2; continue; } if (k < tope || W <= 512) break; const [w, h] = W === H ? [W, H / 2] : [W / 2, H], r = busca(w, h); if (r[0] < tope) break; W = w; H = h; }
@@ -988,20 +1008,30 @@ function crearAcabado(F) {
           let dueno = sola; if (!p0 || lejos) { const d = f(x, y, z); if (!p0) dueno = M.manda[DUENO]; if (lejos) { const m = lim(d, -suError * 4, suError * 4); x -= nx * m; y -= ny * m; z -= nz * m; } }
           const p = partes[dueno], de = M.de[dueno + 1], tinta = p.pintar && p.color, to = tinta || tonos[de - 1], tl = Lt[de - 1], pinta = e => (tinta[e] + 6) * Math.exp(lim(logC[acum[e] | 0] - tl[e], -.7, .3)) - 6; let r = 0, g = 0, l2 = 0, queda = 1; const pon = w => { w *= queda; if (tinta) { r += pinta(0) * w; g += pinta(1) * w; l2 += pinta(2) * w; } else { r += acum[0] * w; g += acum[1] * w; l2 += acum[2] * w; } queda -= w; };      // repintada: el color nuevo con los detalles de la foto
           let wx = 0, wy = 0, wz = 0, vx = 0, vy = 0, vz = 0;
+          // una cara girada: el lado que no se ve, como el que se ve. Y la sien y la mejilla del fondo, que la foto pilla de refilón, también
+          const girada = p.una.rostro && !tinta && vistas.length && deFrente(vistas[0], p) < .95, alOtroLado = k => {
+            const m = p.una.rostro, M0 = mira[0], [a0, b0, c0] = F.lleva(M0.A, x, y, z), [a1, b1, c1] = F.lleva(M0.A, nx, ny, nz), [lx, ly, lz] = suyo(p, a0 + M0.t[0], b0 + M0.t[1], c0 + M0.t[2]), N = [0, 1, 2].map(e => p.A[e] * a1 + p.A[e + 3] * b1 + p.A[e + 6] * c1), s = (lx - m.ox) * m.c + (ly - m.oy) * m.s, n = N[0] * m.c + N[1] * m.s;
+            const q = F.lleva(p.A, lx - 2 * s * m.c, ly - 2 * s * m.s, lz), u = F.lleva(p.A, N[0] - 2 * n * m.c, N[1] - 2 * n * m.s, N[2]), R = vistas[0].cam.R, ejeX = F.lleva(p.A, m.c, m.s, 0), lado = R[6] * ejeX[0] - R[7] * ejeX[1] + R[8] * ejeX[2]; if (k < 1) { const h = suave(18, 34, ((lx - m.ox) * m.s - (ly - m.oy) * m.c) / (m.my / 119)); k = s * lado < 0 ? suave(.52 - .32 * h, .74 - .36 * h, Math.abs(s) / m.lado) : 0; if (k < .01) return; }
+            const w = mirar(q[0] + p.t[0], q[1] + p.t[1], q[2] + p.t[2], u[0], u[1], u[2], de) * k; if (w > .01) pon(w);
+          }; if (girada) alOtroLado(0);
           for (let j = 0; j < mira.length && queda > .03; j++) {
             if (j && p.unico) break; const { A, t: t0 } = mira[j]; wx = A[0] * x + A[1] * y + A[2] * z + t0[0]; wy = A[3] * x + A[4] * y + A[5] * z + t0[1]; wz = A[6] * x + A[7] * y + A[8] * z + t0[2]; vx = A[0] * nx + A[1] * ny + A[2] * nz; vy = A[3] * nx + A[4] * ny + A[5] * nz; vz = A[6] * nx + A[7] * ny + A[8] * nz;
             const w = mirar(wx, wy, wz, vx, vy, vz, de); if (w > .01) pon(w);
           }
-          if (queda > .03 && unSimetrico && !p.unico) { const w = eje === 2 ? mirar(wx, wy, 2 * plano0 - wz, vx, vy, -vz, de) : mirar(2 * plano0 - wx, wy, wz, -vx, vy, vz, de); if (w > .01) pon(w); }
+          if (queda > .03 && girada) alOtroLado(1);
+          if (queda > .03 && unSimetrico && !p.unico && !p.una.rostro) { const w = eje === 2 ? mirar(wx, wy, 2 * plano0 - wz, vx, vy, -vz, de) : mirar(2 * plano0 - wx, wy, wz, -vx, vy, vz, de); if (w > .01) pon(w); }
           if (queda > .03 && p.detras === "igual" && vistas.length) {      // una espada, una bandera: por detrás, lo mismo que por delante
             const { A, t: t0 } = mira[0], w = ve(vistas[0], A[0] * x + A[1] * y + A[2] * z + t0[0], A[3] * x + A[4] * y + A[5] * z + t0[1], A[6] * x + A[7] * y + A[8] * z + t0[2], A[0] * nx + A[1] * ny + A[2] * nz, A[3] * nx + A[4] * ny + A[5] * nz, A[6] * nx + A[7] * ny + A[8] * nz, de, true); if (w > .02) { acum[0] = sal[0]; acum[1] = sal[1]; acum[2] = sal[2]; pon(w); }
           }
           if (queda > .03) {
             // lo que nadie ve: el detalle de la misma pieza por el otro lado, muy suave, sobre su color
             const mt = TINTE[p.material] || .02, fibra = veta(nx, ny, nz), m = mt ? toma(tablas().liso, x * .11, y * .11, z * .11) * mt * (mt > .1 ? .16 : .6) + (mt > .1 ? (flu && peluda(p) ? altos[W === nw ? o : ((o / W | 0) * nw / W | 0) * nw + (o % W * nw / W | 0)] : altura(materialDe(p).grano[0], materialDe(p).grano[1] * 1.6, x, y, z, fibra, 0)) * mt * .75 : 0) : 0; let k0 = 0, k1 = 0, k2 = 0, w = 0;
-            if (!p.dibujo && !p.detras && p.material !== "piel" && vistas.length) { const { A, t: t0 } = mira[0]; w = ve(vistas[0], A[0] * x + A[1] * y + A[2] * z + t0[0], A[3] * x + A[4] * y + A[5] * z + t0[1], A[6] * x + A[7] * y + A[8] * z + t0[2], A[0] * nx + A[1] * ny + A[2] * nz, A[3] * nx + A[4] * ny + A[5] * nz, A[6] * nx + A[7] * ny + A[8] * nz, de, true); if (w > .02) { k0 = lim(logC[sal[0] | 0] - tl[0], -.22, .16) * w; k1 = lim(logC[sal[1] | 0] - tl[1], -.22, .16) * w; k2 = lim(logC[sal[2] | 0] - tl[2], -.22, .16) * w; } }
+            if (!p.dibujo && !p.detras && p.material !== "piel" && vistas.length) { const { A, t: t0 } = mira[0]; w = ve(vistas[0], A[0] * x + A[1] * y + A[2] * z + t0[0], A[3] * x + A[4] * y + A[5] * z + t0[1], A[6] * x + A[7] * y + A[8] * z + t0[2], A[0] * nx + A[1] * ny + A[2] * nz, A[3] * nx + A[4] * ny + A[5] * nz, A[6] * nx + A[7] * ny + A[8] * nz, de, true); if (w > .02) { k0 = lim(logC[sal[0] | 0] - tl[0], -.22, .16) * w; k1 = lim(logC[sal[1] | 0] - tl[1], -.22, .16) * w; k2 = lim(logC[sal[2] | 0] - tl[2], -.22, .16) * w; if (p.material === "pelo") { const q = (k0 + k1 + k2) / 3 * .75; k0 = k0 * .25 + q; k1 = k1 * .25 + q; k2 = k2 * .25 + q; } } }
             let c0 = to[0], c1 = to[1], c2 = to[2]; const cp = leerCapas(p);
             if (Array.isArray(p.detras) && vistas.length) { const { A } = mira[0], R = vistas[0].cam.R, q = suave(.3, -.1, R[6] * (A[0] * nx + A[1] * ny + A[2] * nz) - R[7] * (A[3] * nx + A[4] * ny + A[5] * nz) + R[8] * (A[6] * nx + A[7] * ny + A[8] * nz)); c0 += (p.detras[0] - c0) * q; c1 += (p.detras[1] - c1) * q; c2 += (p.detras[2] - c2) * q; }
+            if (p.una.rostro && !tinta) { const C = perfil(de), [lx, ly, lz] = suyo(p, x, y, z), w = C ? C.color(lx, ly, lz, deCara) : 0; if (w > 0) { c0 += (deCara[0] - c0) * w; c1 += (deCara[1] - c1) * w; c2 += (deCara[2] - c2) * w; }
+              // por delante, lo que no mira a la cámara (bordes de los párpados, costados de la nariz) lleva lo que la foto enseña en ese mismo sitio
+              const de0 = C && suave(40, 62, C.m.a(lx, ly, lz)[2]); if (de0 > 0) { const v = vistas[0], { A, t: t0 } = mira[0]; v.cam.f(A[0] * x + A[1] * y + A[2] * z + t0[0], A[3] * x + A[4] * y + A[5] * z + t0[1], A[6] * x + A[7] * y + A[8] * z + t0[2], t); const X = t[0] * v.ex, Y = t[1] * v.ey, k = X >= 0 && Y >= 0 && X < v.zw && Y < v.zh ? de0 * suave(.1, .5, muestra(v, X, Y, de, sal)) : 0; if (k > 0) { c0 += (sal[0] - c0) * k; c1 += (sal[1] - c1) * k; c2 += (sal[2] - c2) * k; } } }
             if (cp) {
               let cur = 0, rin = 0; if (cp.some(c => c.tipo === "desgaste")) { const h = 2.2, u = F.unit(F.cruz(Math.abs(ny) < .9 ? [0, 1, 0] : [1, 0, 0], [nx, ny, nz])), k = F.cruz([nx, ny, nz], u), d = f(x, y, z); cur = lim((f(x + u[0] * h, y + u[1] * h, z + u[2] * h) + f(x - u[0] * h, y - u[1] * h, z - u[2] * h) + f(x + k[0] * h, y + k[1] * h, z + k[2] * h) + f(x - k[0] * h, y - k[1] * h, z - k[2] * h) - 4 * d) / h, 0, 2); }
               if (cp.some(c => c.tipo === "suciedad")) { const { A, t: t0 } = mira[0], X = A[0] * x + A[1] * y + A[2] * z + t0[0], Y = A[3] * x + A[4] * y + A[5] * z + t0[1], Z = A[6] * x + A[7] * y + A[8] * z + t0[2], a = A[0] * nx + A[1] * ny + A[2] * nz, b = A[3] * nx + A[4] * ny + A[5] * nz, c = A[6] * nx + A[7] * ny + A[8] * nz; rin = lim(lim(1 - union(X + a * 9, Y + b * 9, Z + c * 9) / 8, 0, 1) * .5 + lim(1 - union(X + a * 22, Y + b * 22, Z + c * 22) / 20, 0, 1) * .5, 0, 1); }

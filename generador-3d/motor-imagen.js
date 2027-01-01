@@ -854,7 +854,8 @@ function crearMotor(F, A, E, S, X) {
     const juntos = new Map(); (plano.partes || []).forEach((p, i) => { if (!p || typeof p.movil !== "string" || !p.movil || p.resta) return; const c = centro(p); if (!c) return; const d = f(...c, i), g = juntos.get(p.movil) || [0, 0, 0, 0]; for (let e = 0; e < 3; e++) g[e] += d[e]; g[3]++; juntos.set(p.movil, g); });
     const deGrupo = n => { const g = juntos.get(n); return g && g.slice(0, 3).map(x => x / g[3]); };
     const partes = (plano.partes || []).map((p, i) => {
-      if (!p || typeof p !== "object") return p; const q = { ...p }, c = centro(p); if (!c) return p;
+      if (!p || typeof p !== "object" || p.tipo === "cabeza" || p.tipo === "peinado") return p; const q = { ...p }, c = centro(p);      // la cabeza se mide en la foto: ya está en su sitio
+      if (!c) return p;
       if (p.en || p.pon) { const k = p.movil && deGrupo(p.movil) || f(...c, i), va = M => ({ A: M.A, t: M.t.map((x, e) => r(x + k[e])) }); if (Array.isArray(p.en)) q.en = p.en.map(va); else if (p.en) q.en = va(p.en); else q.pon = va(p.pon); return q; }
       if (p.repite && Array.isArray(p.repite.camino)) { q.repite = { ...p.repite, camino: p.repite.camino.map(k => mas(v3(k), f(...v3(k), i))) }; return q; }
       let fijo = p.movil && deGrupo(p.movil) || null;
@@ -886,7 +887,7 @@ function crearMotor(F, A, E, S, X) {
     const mejorCopia = new Map(), mover = new Map(), c = Math.floor;
     partes.forEach((p, i) => { const k = mejorCopia.get(p.de); if (k === undefined || vistos[i + 1].length > vistos[k + 1].length) mejorCopia.set(p.de, i); });
     for (const [de, i] of mejorCopia) {
-      const pix = vistos[i + 1], p = partes[i], b = p.color; if (pix.length < 30 || !b || p.pintar || p.resta || p.def.fija === true || p.def.radial || p.movil || Math.max(...b) - Math.min(...b) < 45) continue;   // grises y negros se confunden entre sí
+      const pix = vistos[i + 1], p = partes[i], b = p.color; if (pix.length < 30 || !b || p.pintar || p.resta || p.una.rostro || p.def.tipo === "peinado" || p.def.fija === true || p.def.radial || p.movil || Math.max(...b) - Math.min(...b) < 45) continue;   // grises y negros se confunden entre sí
       const salto = Math.max(2, 2 * c(pix.length / 600)), nota = (du, dv) => {
         let s = 0, k = 0;
         for (let j = 0; j < pix.length; j += salto) {
@@ -1319,7 +1320,7 @@ function crearMotor(F, A, E, S, X) {
         listo.separadas = [...malas, ...otras].slice(0, 10).map(s => `${piezas[s.pieza].nombre}${s.con.length ? ` (y con ella ${[...new Set(s.con.map(k => piezas[k].corto))].slice(0, 4).join(", ")}${new Set(s.con.map(k => piezas[k].corto)).size > 4 ? "…" : ""})` : ""} se separa ${Math.round(s.falta / escala)} unidades de ${piezas[s.de].nombre}`);
       }
     }
-    const cuentas = vistas.map(v => comparaSilueta(v, partes)), camaras = vistas.map((v, i) => ({ foto: v.foto, giro: Math.atan2(v.cam.R[6], v.cam.R[8]), alza: Math.asin(lim(v.cam.R[7], -1, 1)), error: v.cam.error, parecido: cuentas[i].parecido }));
+    const cuentas = vistas.map(v => comparaSilueta(v, partes)), camaras = vistas.map((v, i) => ({ foto: v.foto, giro: Math.atan2(v.cam.R[6], v.cam.R[8]), alza: Math.asin(lim(v.cam.R[7], -1, 1)), error: v.cam.error, parecido: cuentas[i].parecido, ...(!recto && { cam: [v.cam.q, v.cam.C, v.cam.cu, v.cam.cv] }) }));
     // para la revisión: dónde cae cada punto de referencia, y qué pieza hay en cada píxel de la foto
     const fallos = [], tt = [0, 0, 0, 0, 0], desvio = vistas.map(() => []);
     vistas.forEach((v, i) => sit.nombres.forEach((n, j) => {
@@ -1383,6 +1384,6 @@ function crearMotor(F, A, E, S, X) {
     return { ...s, triAlta: cuantos, cerrado: cerrada(m.tri), vertices: m.pos.length / 3, partes: partes.length, cobertura: vol.cobertura, liso: vista.liso, cubre: vista.cubre };
   }
 
-  return { construir, prepararVista, recortar, autoTolerancia, situar, moverPlano, corrimiento };
+  return { proyector, construir, prepararVista, recortar, autoTolerancia, situar, moverPlano, corrimiento };
 }
 if (typeof module !== "undefined") module.exports = crearMotor;

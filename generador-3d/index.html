@@ -200,7 +200,7 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
       <div class="grupo" id="cajaCambiar" hidden>
         <label for="correccion"><h2>Cambia lo que quieras</h2></label>
         <textarea id="correccion" rows="2" placeholder="Ej.: ponle un casco azul y haz las ruedas más grandes"></textarea>
-        <div class="fila"><button id="corregir" class="principal" disabled>Cambiar con la IA</button><button id="anterior3d" disabled>Deshacer</button><button id="crear3d" disabled>Hacer de nuevo</button></div>
+        <div class="fila"><button id="corregir" class="principal" disabled>Cambiar con la IA</button><button id="anterior3d" disabled>Deshacer</button><button id="crear3d" disabled>Hacer de nuevo</button><button id="arreglaCara" hidden title="Para personas de aspecto real: esculpe otra vez la cara con las medidas de la foto">Arreglar la cara</button></div>
         <p class="nota">También puedes tocar una pieza del modelo para cambiar su color o su material, o quitarla.</p>
       </div>
       <div class="grupo" id="cajaMedidas" hidden>
@@ -312,6 +312,7 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
 <script src="visor.js"></script>
 <script src="archivos.js"></script>
 <script src="instrucciones-imagen.js"></script>
+<script src="cara.js"></script>
 <script src="instrucciones-texto.js"></script>
 <script src="ejemplo-imagen.js"></script>
 <script src="ejemplos-texto.js"></script>

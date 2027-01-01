@@ -154,18 +154,20 @@ async function mirarFotos(it) {
   if (!Array.isArray(r.fotos)) r.fotos = []; const giros = [];      // sin respuesta clara se sigue igual, con la primera foto como principal
   todas.forEach((f, i) => {
     const d = r.fotos[i] || {}, L = Math.max(f.lienzo.width, f.lienzo.height) / 1000, w = f.lienzo.width / L, h = f.lienzo.height / L, g = [90, 180, 270].includes(d.rotar) ? d.rotar : 0; f.vista = typeof d.vista === "string" ? d.vista.slice(0, 40) : ""; f.fuera = d.mismo === false;
-    const c = (Array.isArray(d.contorno) ? d.contorno : []).filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)).slice(0, 200); f.contorno = c.length < 6 ? [] : c.map(([x, y]) => g === 90 ? [h - y, x] : g === 180 ? [w - x, h - y] : g === 270 ? [y, w - x] : [x, y]); if (g) giros.push([f, g]);
+    const c = (Array.isArray(d.contorno) ? d.contorno : []).filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)).slice(0, 200); f.contorno = c.length < 6 ? [] : c.map(([x, y]) => g === 90 ? [h - y, x] : g === 180 ? [w - x, h - y] : g === 270 ? [y, w - x] : [x, y]); f.cara = !g && Array.isArray(d.cara) && d.cara.length === 4 && d.cara.every(Number.isFinite) && d.cara[2] - d.cara[0] > 8 && d.cara[3] - d.cara[1] > 8 ? d.cara : null; if (g) giros.push([f, g]);
   });
   for (const [f, g] of giros) { f.lienzo = girado(f.lienzo, g); f.url = comoURL(girado(await lienzoDe(f.url), g)); f.mini = null; }
   const f = todas[Math.round(r.principal) - 1], p = f && !f.fuera ? f : todas[0]; if (p !== it.fotos.frente) { it.tolerancia = p.tolerancia; it.mini = null; }
   it.fotos.frente = p; it.tomas = todas.filter(x => x !== p && !x.fuera); it.metodo = r.metodo === "recto" && !it.tomas.length ? "recto" : "espacio"; const quitadas = todas.length - 1 - it.tomas.length;
   if (quitadas) decir(`${it.nombre}: ${quitadas === 1 ? "una foto no es" : quitadas + " fotos no son"} del mismo objeto y no se ${quitadas === 1 ? "usa" : "usan"}.`);
 }
+/** ¿Sale en la foto principal la cara de una persona de verdad? Y ¿está ya esculpida? */
+const caraReal = it => !!it.fotos?.frente.cara, caraHecha = it => !!it.plano?.partes?.some(p => p?.tipo === "cabeza");
 /** Lo que la IA necesita saber de las fotos, igual en todas las pasadas. */
 async function material(it) {
   const espacio = it.metodo === "espacio", F = tomasDe(it), marcos = F.map((_, i) => marcoDe(it, i)), fotos = F.map((f, i) => conRegla([f.lienzo], marcos[i], marcos[i].caja)), guia = espacio ? GUIA_ESPACIO : GUIA_IMAGEN;
-  const notas = espacio ? (F.length > 1 ? `Son ${F.length} fotos del mismo objeto. La 1 es la principal. ` + F.map((f, i) => `${i + 1}: ${f.vista || "sin descripción"}`).join("; ") + "." : `Es 1 foto: ${F[0].vista || "sin descripción"}.`) : `El objeto ocupa x de 0 a ${Math.round(marcos[0].W)} e y de 0 a ${Math.round(marcos[0].H)}. ${marcos[0].liso ? "El fondo es liso." : "El fondo NO es liso: da el contorno."}`;
-  return { espacio, F, marcos, fotos, guia, repaso: "La guía con la que se hizo, para que sigas sus ejes, sus unidades y sus formas (no hay que hacerlo entero otra vez):\n" + guia.split("\nResponde SOLO con JSON")[0], notas };
+  const notas = espacio ? (F.length > 1 ? `Son ${F.length} fotos del mismo objeto. La 1 es la principal. ` + F.map((f, i) => `${i + 1}: ${f.vista || "sin descripción"}`).join("; ") + "." : `Es 1 foto: ${F[0].vista || "sin descripción"}.`) : `El objeto ocupa x de 0 a ${Math.round(marcos[0].W)} e y de 0 a ${Math.round(marcos[0].H)}. ${marcos[0].liso ? "El fondo es liso." : "El fondo NO es liso: da el contorno."}`, cara = caraHecha(it) ? "\n\n" + CARA_HECHA : "";
+  return { espacio, F, marcos, fotos, guia, repaso: "La guía con la que se hizo, para que sigas sus ejes, sus unidades y sus formas (no hay que hacerlo entero otra vez):\n" + guia.split("\nResponde SOLO con JSON")[0], notas: notas + cara };
 }
 /** Comprueba el plano de la IA y le añade los contornos que ya se conocen. */
 function validar(it, p) {
@@ -204,7 +206,7 @@ const cuentaPiezas = t => { marcha.piezas = (t.match(/"tipo"|"traza"|"calco"/g) 
 async function crearDeFotos(it) {
   const M = await material(it), grande = M.F.length === 1 && maxImagenes > 4 ? await lienzoDe(M.F[0].url) : null, cerca = grande ? ampliaciones(grande, M.marcos[0]) : [];
   const nota = M.notas + (cerca.length ? " Después de la foto van 4 ampliaciones de ella MISMA, con su misma numeración: úsalas para leer las medidas con precisión y ver las piezas pequeñas." + (M.espacio ? " En \"fotos\" va solo una." : "") : ""), escribe = t => { cuentaPiezas(t); adelantar(it, () => { const p = jsonParcial(t); return p?.partes?.length > 2 && { ...p, fotos: undefined, puntos: undefined, partes: p.partes.filter(esPieza) }; }); };
-  const crea = async extra => { let p; try { p = validar(it, await pedirJSON(it, [M.guia, nota, extra], caber([...M.fotos, ...cerca], maxImagenes), escribe)); } catch (e) { const a = e.code === "upstream_error" && e.text && jsonParcial(e.text); if (!(a?.partes?.length > 11)) throw e; p = validar(it, a); } dice(it, "Esculpiendo"); await probarPlano(it, p, null); return p; };
+  const crea = async extra => { let p; try { p = validar(it, await pedirJSON(it, [M.guia, nota, caraReal(it) && CARA_DESPUES, extra], caber([...M.fotos, ...cerca], maxImagenes), escribe)); } catch (e) { const a = e.code === "upstream_error" && e.text && jsonParcial(e.text); if (!(a?.partes?.length > 11)) throw e; p = validar(it, a); } dice(it, "Esculpiendo"); await probarPlano(it, p, null); return p; };
   let p; try { p = await crea(); } catch (e) { if (e.anulado || (e.code && e.code !== "invalid_json")) throw e; p = await crea("Un intento anterior falló: " + (e.message || "el JSON no era válido") + " Revisa los puntos de referencia y devuelve el JSON completo."); }
   if (typeof p.nombre === "string" && p.nombre.trim()) it.nombre = p.nombre.trim().slice(0, 60); if (p.alto_cm > 0) it.alto = Math.min(1e5, p.alto_cm);
 }
@@ -217,9 +219,24 @@ async function comparar(it) {
   const r = await pedirJSON(it, [M.repaso, M.notas, GUIA_COMPARAR, turno(), medido(it), PEGADAS, CAMBIOS_PLANO, M.espacio && CAMBIOS_PUNTOS, "Si no hay nada que mejorar, responde {}.", "JSON actual:\n" + paraIA(it.plano)], caber([...pares.flatMap(p => una ? p : [enUna(p)]), seis, ...M.fotos], maxImagenes), cuentaPiezas);
   return aplicarCambios(it, r, M.espacio ? .03 : .05);
 }
+/** Con la cabeza ya esculpida, fuera las piezas de la cara que se quieran poner encima. */
+function sinCaraDoble(it, r) {
+  if (!caraHecha(it)) return r; const sobra = p => p && DE_LA_CARA.test(claveDe(p.nombre)) && p.tipo !== "cabeza" && p.tipo !== "peinado", suya = new Set(it.plano.partes.filter(p => p && (p.tipo === "cabeza" || p.tipo === "peinado")).map(p => claveDe(p.nombre))), L = x => Array.isArray(x) ? x : [];
+  return { ...r, nuevas: L(r.nuevas).filter(p => !sobra(p)), quita: L(r.quita).filter(n => !suya.has(claveDe(n?.nombre || n))), cambia: L(r.cambia).map(p => p && suya.has(claveDe(p.nombre)) ? { ...p, tipo: undefined } : p).map(p => { if (p && p.tipo === undefined) delete p.tipo; return p; }) };
+}
+/** La cara de una persona de verdad: la IA lee las medidas en la foto ampliada y la cabeza se esculpe con ellas. Devuelve false si no hay una cara así. */
+async function esculpirLaCara(it, margen = .04) {
+  const m = it.modelo, M = await material(it), k = M.marcos[0], f = M.F[0], L = Math.max(k.w, k.h) / 1000, J = it.plano.esqueleto || {}, c = m.camaras?.find(c => c.foto === 0), P = c?.cam && motor.proyector(...c.cam), ve = P ? (x, y, z) => P.f(x, y, z, [0, 0, 0, 0, 0]).slice(0, 2) : (x, y) => [x, y], aPx = ([u, v]) => [(u - k.u[0]) / k.u[1], (v - k.v[0]) / k.v[1]];
+  const punto = n => Array.isArray(J[n]) && J[n].length === 3 && J[n].every(Number.isFinite) ? J[n] : null, alto = punto("coronilla"), base = punto("cabeza") || punto("cuello"); let z = f.cara?.map(n => n * L);      // el trozo de foto que se amplía
+  if (!z && alto && base) { const a = aPx(ve(...alto)), b = aPx(ve(...base)), h = Math.hypot(a[0] - b[0], a[1] - b[1]) * 1.25, x = (a[0] + b[0]) / 2; z = [x - h * .5, a[1] - h * .05, x + h * .5, a[1] + h * 1.1]; } if (!z || (M.espacio && !P)) return false;
+  const w = z[2] - z[0], h = z[3] - z[1], caja = (p, q, r) => [Math.max(0, z[0] - w * p), Math.max(0, z[1] - h * q), Math.min(k.w, z[2] + w * p), Math.min(k.h, z[3] + h * r)], cerca = caja(.12, .06, .1), ancha = caja(.55, .5, .35); f.grande ||= await lienzoDe(f.url).catch(() => null); let im; try { const foto = f.grande || f.lienzo; im = [conRegla([foto], k, cerca), conRegla([foto], k, ancha), careo(it, M, 0, ancha)[1]]; } finally { f.grande = null; }
+  const pide = nota => pedirJSON(it, [GUIA_CARA, "Van: la cara de cerca; la cabeza entera con el pelo; y la cabeza del modelo de ahora, con cada pieza de un color y su nombre.", "Las piezas de ahora: " + it.plano.partes.filter(p => p && p.nombre).map(p => p.nombre).join("; "), nota], caber(im, maxImagenes));
+  let centro, fondo; const mitad = [(z[0] + z[2]) / 2, (z[1] + z[3]) / 2], uv = [k.u[0] + k.u[1] * mitad[0], k.v[0] + k.v[1] * mitad[1]]; if (alto && base) { centro = [(alto[0] + base[0]) / 2, (alto[1] + base[1]) / 2]; fondo = (alto[2] + base[2]) / 2; } else { centro = P ? [it.plano.ejeX ?? 500, 60] : uv; fondo = it.plano.ejeZ || 0; }
+  const pon = r => r && r.humana !== false ? rostro.poner(it.plano, r, { ve, z: fondo, centro, camara: c?.cam ? c.giro : 0 }) : false; let s = pon(await pide()); if (s === null) s = pon(await pide("Un intento anterior no servía: las medidas no eran las de una cara (ojos, nariz, boca y barbilla van de arriba abajo, y la cara no puede estar casi de perfil). Léelas otra vez.")); if (!s) return false; dice(it, "Esculpiendo la cara"); return probarPlano(it, { ...s.plano, partes: nombrar(s.plano.partes) }, margen);
+}
 /** Pone los cambios; si con todos empeora, se queda solo con las piezas nuevas. */
 async function aplicarCambios(it, r, margen = .03) {
-  if (!r || typeof r !== "object") return false; const a = conCambios(it.plano, r); if (!a.n && !r.puntos && !r.fotos) return false; dice(it, "Esculpiendo"); if (await probarPlano(it, a.plano, margen)) return true;
+  if (!r || typeof r !== "object") return false; r = sinCaraDoble(it, r); const a = conCambios(it.plano, r); if (!a.n && !r.puntos && !r.fotos) return false; dice(it, "Esculpiendo"); if (await probarPlano(it, a.plano, margen)) return true;
   const b = conCambios(it.plano, r, "cambia"); return b.n && b.plano.partes.length > it.plano.partes.length ? probarPlano(it, b.plano, margen) : false;
 }
 /** Trozos de foto que se van a mirar de cerca. cuantos: 2 o 4. */
@@ -245,11 +262,15 @@ async function completarOculto(it) {
   const m = it.modelo, im = [fotografiar(m, SEIS.fotos), ...m.miradas.map((v, i) => conEjes(v, it.plano.partes, MIRADAS[i][2])), ...M.fotos.slice(0, 1)];
   const r = await pedirJSON(it, [M.repaso, M.notas, GUIA_OCULTO, deDonde(it), PEGADAS, CAMBIOS_PLANO, "JSON actual:\n" + paraIA(it.plano)], caber(im, maxImagenes), cuentaPiezas); return aplicarCambios(it, r);
 }
+const ARREGLA_CARA = "Arregla la cara";
+async function arreglarCara(it) {
+  if (!it.modelo?.mapas) await rehacer(it, { rapido: true }); const r = await esculpirLaCara(it, null); if (!r) throw new Error("No he encontrado una cara de persona real que se vea bien en la foto. Los dibujos, muñecos y cascos se quedan como están.");
+}
 async function cambiarDeFotos(it, cambio) {
   const M = await material(it), miradas = MIRADAS.map(([a, b]) => [a, b]); if (!it.modelo?.miradas?.length || !it.modelo.mapas) await rehacer(it, { rapido: true, miradas }); const m = it.modelo;
   const r = await pedirJSON(it, [M.repaso, M.notas, "TU TAREA AHORA. " + GUIA_CORREGIR + "«" + cambio + "»", "Van el modelo en seis vistas; la foto con los bordes de las piezas encima y las piezas de colores con sus nombres; vistas sin perspectiva con los ejes del objeto; y la foto.", PEGADAS, CAMBIOS_PLANO, "JSON actual:\n" + paraIA(it.plano)],
     caber([fotografiar(m, SEIS.fotos), ...careo(it, M, 0), ...m.miradas.map((v, i) => conEjes(v, it.plano.partes, MIRADAS[i][2])), M.fotos[0]], maxImagenes), cuentaPiezas);
-  const a = conCambios(it.plano, r); if (!a.n) throw new Error("La IA no ha encontrado qué cambiar. Dilo con otras palabras, nombrando la parte."); dice(it, "Esculpiendo"); await probarPlano(it, a.plano, null);
+  const a = conCambios(it.plano, sinCaraDoble(it, r)); if (!a.n) throw new Error("La IA no ha encontrado qué cambiar. Dilo con otras palabras, nombrando la parte."); dice(it, "Esculpiendo"); await probarPlano(it, a.plano, null);
 }
 
 /* ───── Desde palabras ───── */
@@ -334,18 +355,18 @@ async function cambiarCodigo(it, cambio) {
 /* ───── El proceso entero, paso a paso ───── */
 
 const PASOS = {
-  mirar: ["La IA mira las fotos", mirarFotos], crear: ["La IA construye el modelo", crearDeFotos], comparar1: ["La IA lo compara con la foto", comparar], comparar2: ["Segunda comparación con la foto", comparar], comparar3: ["Última comparación con la foto", comparar],
+  mirar: ["La IA mira las fotos", mirarFotos], crear: ["La IA construye el modelo", crearDeFotos], cara: ["La cara, de cerca", esculpirLaCara], comparar1: ["La IA lo compara con la foto", comparar], comparar2: ["Segunda comparación con la foto", comparar], comparar3: ["Última comparación con la foto", comparar],
   detalle1: ["Detalles pequeños, de cerca", (it, n) => detallar(it, 0, n)], detalle2: ["Más detalles, de cerca", (it, n) => detallar(it, 1, n)], oculto: ["Lo que la foto no enseña", completarOculto],
   escribir: ["La IA escribe el código", escribirCodigo], revisar1: ["La IA revisa y mejora", revisarCodigo], revisar2: ["Segunda revisión", revisarCodigo], revisar3: ["Tercera revisión", revisarCodigo]
 };
 const PLANES = {
-  imagen: { rapido: ["mirar", "crear", "comparar1"], normal: ["mirar", "crear", "comparar1", "comparar2", "detalle1", "oculto"], maximo: ["mirar", "crear", "comparar1", "comparar2", "detalle1", "detalle2", "oculto", "comparar3"] },
+  imagen: { rapido: ["mirar", "crear", "cara", "comparar1"], normal: ["mirar", "crear", "cara", "comparar1", "comparar2", "detalle1", "oculto"], maximo: ["mirar", "crear", "cara", "comparar1", "comparar2", "detalle1", "detalle2", "oculto", "comparar3"] },
   texto: { rapido: ["escribir", "revisar1"], normal: ["escribir", "revisar1", "revisar2"], maximo: ["escribir", "revisar1", "revisar2", "revisar3"] }
 };
 /** Hace lo que falte de un modelo. Cada paso queda apuntado: si algo se corta, se sigue desde ahí. */
 const DE_COLOR = /\b(colou?r|pint|roj|azul|verd|amarill|naranj|morad|lila|rosa|negr|blanc|gris|marr[oó]n|dorad|platead|turquesa|violeta|oscur|clar[oa]s?\b)/i;
 async function procesar(it, cambio) {
-  const texto = it.tipo === "texto", esfuerzo = $("esfuerzo").value, pasos = cambio ? ["cambio"] : PLANES[it.tipo][esfuerzo] || PLANES[it.tipo].normal; it.estado = "trabajando"; it.hecho ||= {}; marcha.de = pasos.length + 1; marcha.n = 0;
+  const texto = it.tipo === "texto", esfuerzo = $("esfuerzo").value, pasos = cambio ? ["cambio"] : (PLANES[it.tipo][esfuerzo] || PLANES[it.tipo].normal).filter(p => p !== "cara" || !it.hecho?.mirar || caraReal(it)); it.estado = "trabajando"; it.hecho ||= {}; marcha.de = pasos.length + 1; marcha.n = 0;
   await conexion;
   if (!texto && !it.modelo && !it.plano) { dice(it, "Sacando el volumen de la silueta"); await rehacer(it, { rapido: true }); }
   if (!sample || (!texto && !puedeVer)) { if (texto) throw new Error("La IA solo responde al abrir esta página en claude.ai."); await rehacer(it); it.estado = "listo"; dice(it, "Solo silueta, sin IA"); return; }
@@ -353,9 +374,9 @@ async function procesar(it, cambio) {
   if (cambio && it.aspecto && DE_COLOR.test(cambio)) { it.aspecto = null; pintarColores(); }      // va de colores: se hace sobre los suyos, o no se vería
   if (it.modelo?.original) { Object.assign(it.modelo, it.modelo.original, { original: null }); if (visor.malla?.g === it.modelo) { visor.repintar(it.modelo); pintar(); } }
   if (it.modelo?.estilo) { dice(it, "Preparando el modelo"); if (texto && !it.plano) await prepararPlano(it); await rehacer(it, { rapido: true }); }      // la IA mira el modelo normal, no el de cubos
-  if (cambio) { marcha.n = 1; marcha.piezas = 0; dice(it, "La IA hace el cambio"); await (texto ? cambiarCodigo : cambiarDeFotos)(it, cambio); guardarCola(); }
+  if (cambio) { marcha.n = 1; marcha.piezas = 0; dice(it, "La IA hace el cambio"); await (texto ? cambiarCodigo : cambio === ARREGLA_CARA ? arreglarCara : cambiarDeFotos)(it, cambio); guardarCola(); }
   else for (const [i, p] of pasos.entries()) {
-    const igual = pasos.filter(q => q.slice(0, 5) === p.slice(0, 5)); marcha.turno = [igual.indexOf(p) + 1, igual.length]; marcha.n = i + 1; marcha.piezas = 0; if (it.hecho[p]) continue; if (/^(comparar2|revisar[23])$/.test(p) && (it.hecho.sinMas || (texto && !puedeVer))) { it.hecho[p] = true; continue; }
+    const igual = pasos.filter(q => q.slice(0, 5) === p.slice(0, 5)); marcha.turno = [igual.indexOf(p) + 1, igual.length]; marcha.n = i + 1; marcha.piezas = 0; if (it.hecho[p]) continue; if (p === "cara" && !caraReal(it)) { it.hecho[p] = true; continue; } if (/^(comparar2|revisar[23])$/.test(p) && (it.hecho.sinMas || (texto && !puedeVer))) { it.hecho[p] = true; continue; }
     if (!it.modelo && it.plano) { dice(it, "Preparando lo que ya estaba hecho"); await rehacer(it, { rapido: true }); } if (texto && !it.modelo && it.codigo) { await prepararPlano(it); await rehacer(it, { rapido: true }); }
     dice(it, PASOS[p][0]); await graficaLista(); const espera = ["crear", "escribir", "mirar"].includes(p);
     try { const r = await PASOS[p][1](it, esfuerzo === "maximo" ? 4 : 2); if (/^(comparar|revisar)/.test(p)) it.hecho.sinMas = r === false; }

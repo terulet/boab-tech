@@ -13,7 +13,7 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
-const F3D = crearFormas(), esqueleto = crearEsqueleto(), motor = crearMotor(F3D, crearAcabado(F3D), esqueleto), archivos = crearArchivos();
+const F3D = crearFormas(), esqueleto = crearEsqueleto(), motor = crearMotor(F3D, crearAcabado(F3D), esqueleto), archivos = crearArchivos(), rostro = crearCara(F3D);
 const MODELO_IA = "claude-opus-5-6", NOMBRES_IA = { "claude-opus-5-6": "Claude Opus 5.6" };   // el que pidió la persona; si no está, responde el nivel más alto
 const MAX_COLA = 30, MAX_TOMAS = 8, MAX_FOTO = 2560;
 let modo = "imagen", cola = [], actual = null, enMarcha = null, corte3d = null, sample = null, descargas = null, puedeVer = false, maxImagenes = 1, conexion = null, elegida = null, viendo = null;
@@ -308,7 +308,7 @@ async function verJuntos(c) {
 }
 /** Enseña solo lo que sirve para el modelo que hay en pantalla. */
 function pintarPanel() {
-  const it = actual, suelto = libre(it), texto = it?.tipo === "texto", ejemplo = it?.estado === "ejemplo", junto = it?.tipo === "juntos"; $("cajaCambiar").hidden = !it || junto; $("corregir").disabled = !suelto || !sample || !(texto ? it.codigo : puedeVer && it.plano); $("anterior3d").disabled = !suelto || !it.versiones?.length; $("crear3d").hidden = ejemplo; $("crear3d").disabled = !suelto || !sample || (texto ? !it.pedido : !puedeVer);
+  const it = actual, suelto = libre(it), texto = it?.tipo === "texto", ejemplo = it?.estado === "ejemplo", junto = it?.tipo === "juntos"; $("cajaCambiar").hidden = !it || junto; $("corregir").disabled = !suelto || !sample || !(texto ? it.codigo : puedeVer && it.plano); $("arreglaCara").hidden = !it?.fotos || ejemplo || !it.plano?.esqueleto; $("arreglaCara").disabled = $("corregir").disabled; $("anterior3d").disabled = !suelto || !it.versiones?.length; $("crear3d").hidden = ejemplo; $("crear3d").disabled = !suelto || !sample || (texto ? !it.pedido : !puedeVer);
   $("cajaMedidas").hidden = !texto || !it.medidas?.length; if (texto && it.medidas?.length) pintarMedidas($("medidas"), it.medidas, cambiarMedida); $("cajaCodigo").hidden = !texto; const p = $("programa"); if (texto && it.codigo && it !== enMarcha && document.activeElement !== p) p.value = it.codigo; p.disabled = $("ejecutarPrograma").disabled = !suelto; for (const i of $("medidas").querySelectorAll("input")) i.disabled = !suelto;
   for (const c of ["cajaLuces", "cajaTolerancia", "cajaGrosor"]) $(c).hidden = texto || junto; $("tolerancia").disabled = !suelto; if (it && !texto && !junto) $("tolerancia").value = it.tolerancia; if (it && document.activeElement !== $("altura")) $("altura").value = Math.round(it.alto * 10) / 10; if (elegida && !suelto) elegir(-1); if (modo !== "pieza") $("descargar").disabled = !it?.modelo || !(suelto || junto); $("video").disabled = !!enMarcha || !visor.malla; pintarTomas(suelto); pintarEstilo(); pintarColores();
 }
@@ -383,6 +383,7 @@ $("tolerancia").addEventListener("change", () => { if (!libre(actual) || !actual
 $("altura").onchange = () => { const v = +$("altura").value; if (actual && v > 0) { actual.alto = v; actual.altoFijo = true; pintarDatos(); guardarCola(); } };
 $("crear3d").onclick = () => desdeCero(actual);
 $("corregir").onclick = () => { const t = $("correccion").value.trim(); if (!t) { decir("Escribe qué quieres cambiar.", true); $("correccion").focus(); return; } encolar(actual, t); };
+$("arreglaCara").onclick = () => encolar(actual, ARREGLA_CARA);
 $("parar3d").onclick = () => { corte3d?.abort(); enMarcha?.anular?.(); };
 $("continuar").onclick = () => { for (const x of cola) if (x.estado === "pausa" || x.estado === "error") { x.estado = "espera"; x.detalle = "En cola"; } decir(""); pintarCola(); trabajar(); };
 $("anterior3d").onclick = async () => { const it = actual, v = it.versiones?.pop(); if (!v) return; elegir(-1); if (it.aspecto) it.aspecto = { ...it.aspecto, familias: null }; Object.assign(it, { nombre: v.nombre || it.nombre }, it.tipo === "texto" ? { codigo: v.codigo, valores: v.valores || {}, retoques: v.retoques || {}, plano: null } : { plano: v.plano }); $("medidas").dataset.firma = ""; pintarCola(); await rehacerAviso(); guardarCola(); };
@@ -483,7 +484,7 @@ function alDia(c) {
   }
   return sale + c.slice(i);
 }
-const paraGuardar = it => ({ ...Object.fromEntries(SE_GUARDA.map(k => [k, it[k]])), ...(it.fotos ? { plano: it.plano, tomas: it.tomas.map(({ url, vista, contorno, tolerancia }) => ({ url, vista, contorno, tolerancia })), fotos: { frente: it.fotos.frente.url }, principal: { vista: it.fotos.frente.vista, contorno: it.fotos.frente.contorno } } : {}) });
+const paraGuardar = it => ({ ...Object.fromEntries(SE_GUARDA.map(k => [k, it[k]])), ...(it.fotos ? { plano: it.plano, tomas: it.tomas.map(({ url, vista, contorno, tolerancia, cara }) => ({ url, vista, contorno, tolerancia, cara })), fotos: { frente: it.fotos.frente.url }, principal: { vista: it.fotos.frente.vista, contorno: it.fotos.frente.contorno, cara: it.fotos.frente.cara } } : {}) });
 function guardarCola() { const datos = cola.filter(x => x.estado !== "ejemplo").map(paraGuardar); try { almacen("readwrite", s => s.put(datos, "cola")).catch(() => {}); } catch {} nube.anota(); }
 async function recuperarCola() { let datos; try { datos = await almacen("readonly", s => s.get("cola")); } catch {} for (const d of datos || []) try { const it = await revivir(d); if (it) cola.push(it); } catch {} }
 /** De lo guardado a un modelo de la cola. Devuelve null si no hay con qué. */
