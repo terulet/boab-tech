@@ -1,0 +1,19 @@
+{
+	"appId": "com.boabtech.balonbomba",
+	"appName": "Balón Bomba",
+	"webDir": "www",
+	"backgroundColor": "#101114",
+	"ios": {
+		"contentInset": "never",
+		"scrollEnabled": false,
+		"backgroundColor": "#101114",
+		"allowsLinkPreview": false
+	},
+	"plugins": {
+		"SystemBars": {
+			"hidden": true,
+			"animation": "NONE"
+		}
+	},
+	"packageClassList": []
+}
