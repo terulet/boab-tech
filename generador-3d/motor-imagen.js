@@ -11,7 +11,7 @@
  *
  * Va todo dentro de una función para poder convertirla en texto y arrancarla en un Worker.
  */
-function crearMotor(F, A, E, S, X) {
+function crearMotor(F, A, E, S, X, PELO) {
   "use strict";
   const INF = 1e20;
   const lim = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -759,6 +759,23 @@ function crearMotor(F, A, E, S, X) {
     };
     return { f, R, s, k, q, C, cu, cv };
   }
+  /**
+   * Una foto de lado o de espaldas de lo mismo que la de frente, puesta a su escala: las dos tienen el mismo alto. b, v: la de frente y esta, de prepararVista.
+   * giro: π/2, de lado y mirando a la derecha de la foto; -π/2, mirando a la izquierda; π, de espaldas. Devuelve la cámara en píxeles de la foto
+   * (q, sin dividir aún) y lo que marca cada uno: u (la z si es de lado, la x si es de espaldas) y v (la y), como [valor en 0, cuánto suma cada píxel].
+   */
+  function encajar(b, v, giro) {
+    const S = v.H / v.esc / b.H, atras = Math.abs(giro) > 2, sx = atras || giro < 0 ? -1 : 1, tx = (v.x0 + v.W / v.esc / 2) / S + (atras ? b.W / 2 : 0), ty = -v.y0 / S;
+    return { q: [giro, 0, 0, S, tx, ty, 0], sx, u: [-sx * tx, sx / S], v: [ty, 1 / S] };
+  }
+  /** Cuánto hay que correr a lo ancho el modelo para que su silueta caiga en la de la foto, en unidades del objeto. 0 si no se parecen. */
+  function cuantoCorre(v, partes, lista) {
+    A.mirarDesde(v, partes, lista); const W = v.zw, H = v.zh, P = 3, N = Math.round(90 * v.ex), cuenta = new Int32Array(2 * N + 1), suma = new Int32Array(W + 1); let mio = 0, suyo = 0;
+    for (let y = 0; y < H; y += P) { const o = y * W; for (let x = 0; x < W; x++) { suma[x + 1] = suma[x] + (v.sdw[o + x] < 0 ? 1 : 0); if (v.id[o + x]) mio++; } suyo += suma[W];
+      for (let x = 0; x < W;) { if (!v.id[o + x]) { x++; continue; } let f = x; while (f < W && v.id[o + f]) f++; for (let d = -N; d <= N; d++) { const a = Math.max(0, Math.min(W, x + d)), b = Math.max(0, Math.min(W, f + d)); cuenta[d + N] += suma[b] - suma[a]; } x = f; } }
+    let m = N; for (let i = 0; i < cuenta.length; i++) if (cuenta[i] > cuenta[m] || (cuenta[i] === cuenta[m] && Math.abs(i - N) < Math.abs(m - N))) m = i;
+    return cuenta[m] / Math.max(1, mio + suyo - cuenta[m]) < .45 ? 0 : Math.round((m - N) / v.ex / v.cam.s * 10) / 10;
+  }
   /** Mide las orejas en la foto: la piel que asoma por los lados de la cara, entre los ojos y la barbilla. Si no se ven claras, las deja como estén. */
   function conOrejas(plano, v) {
     const i = (plano.partes || []).findIndex(p => p && p.tipo === "cabeza" && !p.en), p = plano.partes[i]; if (i < 0 || ![p.ojoI, p.ojoD, p.menton].every(Array.isArray)) return plano; const m = F.medirCara(p), color = F.leerColor(p.color); if (!m || !color) return plano;
@@ -853,6 +870,12 @@ function crearMotor(F, A, E, S, X) {
     if (T.nor) for (let i = 0; i < P.length / 3; i++) { const j = i * 3, x = P[j], y = P[j + 1], z = P[j + 2], a = D(x + 2, y, z), b = D(x - 2, y, z), c = D(x, y + 2, z), d = D(x, y - 2, z), xx = 1 + (a[0] - b[0]) / 4, yx = (a[1] - b[1]) / 4, xy = (c[0] - d[0]) / 4, yy = 1 + (c[1] - d[1]) / 4, det = Math.max(.3, xx * yy - xy * yx), n = [(yy * T.nor[j] - yx * T.nor[j + 1]) / det, (-xy * T.nor[j] + xx * T.nor[j + 1]) / det, T.nor[j + 2]], h = Math.hypot(...n) || 1; for (let e = 0; e < 3; e++) T.nor[j + e] = n[e] / h; if (T.tan) { const u = T.tan, k = i * 4, t = [xx * u[k] + xy * u[k + 1], yx * u[k] + yy * u[k + 1], u[k + 2]], p = t[0] * T.nor[j] + t[1] * T.nor[j + 1] + t[2] * T.nor[j + 2], r = t.map((x, e) => x - p * T.nor[j + e]), g = Math.hypot(...r) || 1; for (let e = 0; e < 3; e++) u[k + e] = r[e] / g; } }
     for (let i = 0; i < P.length / 3; i++) { P[i * 3] += M[i * 2]; P[i * 3 + 1] += M[i * 2 + 1]; }
     for (const k of CON) m[k] = m[k].constructor.from(T[k]); if (I && I !== m.idx) m.idx = m.idx.constructor.from(I); if (G) m.grupos = G;
+  }
+  /** Lo mismo con una foto de lado: lo que mueve es la z. Cada punto se corre lo que pide el borde de esa foto a su altura. */
+  function moverDeLado(m, f, cam, cine) {
+    const q = [0, 0, 0, 0, 0], D = (x, y, z) => { f(x, -y, z, q); return cam.sx * cine(q[0], q[1])[0] / cam.s; }, P = m.pos, N = m.nor, n = P.length / 3, d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = D(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+    if (N) for (let i = 0; i < n; i++) { const j = i * 3, x = P[j], y = P[j + 1], z = P[j + 2], zy = (D(x, y + 2, z) - D(x, y - 2, z)) / 4, zz = Math.max(.4, 1 + (D(x, y, z + 2) - D(x, y, z - 2)) / 4), c = N[j + 2] / zz, b = N[j + 1] - zy * c, l = Math.hypot(N[j], b, c) || 1; N[j] /= l; N[j + 1] = b / l; N[j + 2] = c / l; }
+    for (let i = 0; i < n; i++) P[i * 3 + 2] += d[i];
   }
   function resolver(A, b) {      // Gauss con pivote
     const n = b.length;
@@ -1110,7 +1133,7 @@ function crearMotor(F, A, E, S, X) {
     const normal = (f, p) => { const h = .8, a = f(p[0] + h, p[1], p[2]) - f(p[0] - h, p[1], p[2]), b = f(p[0], p[1] + h, p[2]) - f(p[0], p[1] - h, p[2]), c = f(p[0], p[1], p[2] + h) - f(p[0], p[1], p[2] - h); return F.unit([a, b, c]); };
     const enSitio = (N, der, P) => { const k = der[0] * N[0] + der[1] * N[1] + der[2] * N[2]; let X = der.map((v, e) => v - N[e] * k); if (Math.hypot(...X) < .1) { X = Math.abs(N[0]) < .9 ? [1, 0, 0] : [0, 0, 1]; const q = X[0] * N[0] + X[1] * N[1] + X[2] * N[2]; X = X.map((v, e) => v - N[e] * q); } X = F.unit(X); const Y = F.cruz(N, X); return { A: [X[0], Y[0], N[0], X[1], Y[1], N[1], X[2], Y[2], N[2]].map(v => Math.round(v * 1e5) / 1e5), t: P.map(g) }; };
     /** Recta que sale de la cámara por un punto de la foto, según la profundidad w. */
-    const rayo = (v, a, b) => { const { R, s, k, C, cu, cv, q } = v.cam, U = recto ? (a + q[4]) * s : a, V = recto ? (b - q[5]) * s : b; return w => { const e = s / Math.max(.15, 1 - k * w), p = (U - cu) / e - q[4], r = (cv - V) / e - q[5]; return [C[0] + R[0] * p + R[3] * r + R[6] * w, C[1] - R[1] * p - R[4] * r - R[7] * w, C[2] + R[2] * p + R[5] * r + R[8] * w]; }; };
+    const rayo = (v, a, b) => { const { R, s, k, C, cu, cv, q } = v.cam, U = recto ? (v.cam.sx * a + q[4]) * s : a, V = recto ? (b - q[5]) * s : b; return w => { const e = s / Math.max(.15, 1 - k * w), p = (U - cu) / e - q[4], r = (cv - V) / e - q[5]; return [C[0] + R[0] * p + R[3] * r + R[6] * w, C[1] - R[1] * p - R[4] * r - R[7] * w, C[2] + R[2] * p + R[5] * r + R[8] * w]; }; };
     const hondura = v => { const t = [0, 0, 0, 0, 0]; let a = INF, b = -INF; for (const p of base) for (let i = 0; i < 8; i++) { v.cam.f(p.caja[i & 1 ? 3 : 0], p.caja[i & 2 ? 4 : 1], p.caja[i & 4 ? 5 : 2], t); a = Math.min(a, t[2]); b = Math.max(b, t[2]); } return [b + 2, a - 2]; }, honduras = vistas.map(hondura);
     const ok = p => Array.isArray(p) && p.length > 1 && p.slice(0, 2).every(Number.isFinite);
     const pieles = new Map(), pielDe = h => { let m = pieles.get(h); if (!m) { const g = F.mallaDe(h, 2.5); m = g && g.tri.length ? g : A.contornear([h], [0], lim(Math.min(...[0, 1, 2].map(e => h.caja[e + 3] - h.caja[e])) / 8, 1.5, 9)); pieles.set(h, m); } return m; };
@@ -1353,14 +1376,19 @@ function crearMotor(F, A, E, S, X) {
   }
   function construirEspacio(o) {
     let plano = { ...o.plano }; const recto = !!o.frente && !(Array.isArray(plano.fotos) && plano.puntos), hecho = plano.ajustado === true; const eje = recto ? -1 : plano.simetria === "z" ? 2 : plano.simetria === "x" ? 0 : -1, plano0 = eje === 2 ? num(plano.ejeZ, 0) : num(plano.ejeX, 500);
-    const imagenes = !o.frente ? [] : recto ? [o.frente] : [o.frente, ...(o.otras || [])], fotos = recto ? [{}] : (plano.fotos || []).slice(0, imagenes.length);
+    const imagenes = !o.frente ? [] : recto ? [o.frente, ...(o.otras || []).filter(f => Number.isFinite(f.giro))] : [o.frente, ...(o.otras || [])], fotos = recto ? imagenes.map(() => ({})) : (plano.fotos || []).slice(0, imagenes.length);
     const sit = !imagenes.length || recto ? { cam: [], nombres: [], P: [], D: [] } : situar(plano.puntos || {}, fotos, imagenes.map(i => { const L = Math.max(i.w, i.h) / 1000; return [i.w / L, i.h / L]; }));
     const vistas = [], errores = sit.cam.map(c => c ? Math.round(c.error * 10) / 10 : null);
     if (recto) {      // vista de frente: el plano está dibujado sobre la propia imagen y la cámara mira recta
       const im = o.frente, L = Math.max(im.w, im.h) / 1000, b = prepararVista(im, o.tolerancia), px = p => (Array.isArray(p) ? p : []).filter(Array.isArray).map(k => [num(k[0], -1) / b.esc + b.x0, num(k[1], -1) / b.esc + b.y0]), v = (plano.huecos || []).length || (plano.contorno || []).length ? prepararVista(im, o.tolerancia, px(plano.huecos), px(plano.contorno)) : b;
-      const cam = proyector([0, 0, 0, 1 / (b.esc * L), b.x0 * b.esc, -b.y0 * b.esc, 0], [0, 0, 0], 0, 0); cam.error = 0; sit.cam = [cam]; errores.push(0);
+      const cam = proyector([0, 0, 0, 1 / (b.esc * L), b.x0 * b.esc, -b.y0 * b.esc, 0], [0, 0, 0], 0, 0); cam.error = 0; cam.sx = 1; sit.cam = [cam]; errores.push(0);
       vistas.push(A.fotoDeTrabajo({ ...v, L, cam, fondo: colorFondo(im.px, im.w, im.h).paleta[0] || [-999, 0, 0], foto: 0 }, bilineal, o.calidad < 1 ? .9 : 1.15));
       const V = vistas[0], c = [0, 0, 0]; let calada = false; for (let i = 3; i < im.px.length && !calada; i += 400) calada = im.px[i] < 200; if (!calada) V.original = (x, y) => { const i = ((Math.min(im.h - 1, (y + .5) * im.h / V.zh | 0)) * im.w + Math.min(im.w - 1, (x + .5) * im.w / V.zw | 0)) * 4; c[0] = im.px[i]; c[1] = im.px[i + 1]; c[2] = im.px[i + 2]; return c; };
+      // las de lado y de espaldas: a la misma altura y mirando justo desde ahí
+      imagenes.slice(1).forEach((im, n) => {
+        const L = Math.max(im.w, im.h) / 1000, v = prepararVista(im, im.tolerancia, [], (im.contorno || []).map(k => [k[0] * L, k[1] * L])), e = encajar(b, v, im.giro), q = e.q.slice(); q[3] /= L; const cam = proyector(q, [0, 0, 0], 0, 0); cam.error = 0; cam.sx = e.sx; sit.cam.push(cam); errores.push(0);
+        vistas.push(A.fotoDeTrabajo({ ...v, L, cam, fondo: colorFondo(im.px, im.w, im.h).paleta[0] || [-999, 0, 0], foto: n + 1 }, bilineal, o.calidad < 1 ? .9 : 1.15));
+      });
     } else imagenes.forEach((im, i) => {
       const c = sit.cam[i]; if (!c || c.error > 45) return;
       const L = Math.max(im.w, im.h) / 1000, px = p => (Array.isArray(p) ? p : []).filter(Array.isArray).map(k => [k[0] * L, k[1] * L]), f = fotos[i];
@@ -1370,10 +1398,15 @@ function crearMotor(F, A, E, S, X) {
     if (!vistas.length && imagenes.length) throw new Error("No he podido situar la foto respecto al modelo.");
     // los números del plano se corrigen con las fotos: así la IA sigue trabajando sobre lo que de verdad se ve
     if (imagenes.length && !recto && !hecho) { plano = moverPlano(plano, corrimiento(sit, eje, plano0), eje, plano0); plano.puntos = Object.fromEntries(sit.nombres.map((n, i) => [n, sit.P[i].map((x, e) => Math.round((x + sit.D[i][e]) * 100) / 100)])); }
+    // dónde cae lo hondo en las fotos de lado (y el centro en la de espaldas) depende de lo que asoma en cada una: se corren hasta que casan con las piezas
+    if (recto && vistas.length > 1) {
+      if (!(hecho && Array.isArray(plano.corre))) { const partes = F.leerPartes(plano), C = A.crearConchas(partes, gruposDe(partes)); A.mallar(C, 1.5, .3); plano.corre = vistas.map((v, i) => i ? cuantoCorre(v, partes, C.lista) : 0); }
+      vistas.forEach((v, i) => { const d = num(plano.corre[i], 0); if (!d) return; const { q, sx } = v.cam, c = proyector(q.map((x, e) => e === 4 ? x + d : x), [0, 0, 0], 0, 0); c.error = 0; c.sx = sx; sit.cam[i] = v.cam = c; });
+    }
     const conPegadas = !hecho && (plano.partes || []).some(pegada) ? plano.partes : null; if (conPegadas) plano = { ...plano, partes: plano.partes.map(p => pegada(p) ? null : p) };
     let partes = F.leerPartes(plano); if (!partes.some(p => !p.resta)) throw new Error("El modelo ha salido vacío.");
     const movidas = new Map(), apunta = m => { for (const [i, d] of m) { const n = plano.partes[i]?.nombre, a = n && movidas.get(n) || [0, 0, 0]; if (n) movidas.set(n, a.map((x, e) => x + d[e])); } };
-    if (vistas.length === 1 && !hecho) {      // con varias fotos ya mandan los puntos de todas; moverla por una sola la sacaría de las demás
+    if ((recto || vistas.length === 1) && !hecho) {      // con varias fotos ya mandan los puntos de todas; moverla por una sola la sacaría de las demás
       const C = A.crearConchas(partes, gruposDe(partes)); A.mallar(C, 1.5, .3); A.mirarDesde(vistas[0], partes, C.lista);
       const m = new Map([...alinear(partes, vistas[0])].map(([de, d]) => [partes[de].orden, d])); if (m.size) { apunta(m); plano = moverPlano(plano, (x, y, z, i) => m.get(i) || [0, 0, 0], eje, plano0); partes = F.leerPartes(plano); }
       if (recto) {      // de frente, lo que la foto enseña tiene que estar delante: se saca lo que falte, si con eso casa mejor
@@ -1397,13 +1430,17 @@ function crearMotor(F, A, E, S, X) {
       partes = partes.map(p => { const C = p.def && p.def.capas; return !Array.isArray(C) ? p : { ...p, capas: undefined, def: { ...p.def, capas: C.filter(c => c && c.tipo !== "suciedad" && c.tipo !== "desgaste") } }; });
       if (estilo === "lowpoly") { partes = S.preparar(partes, talla); o.tope = lim(1400 / Math.sqrt(talla), 12, 34); }
     }
-    if (recto && vistas.length === 1) { const con = conOrejas(plano, vistas[0]); if (con !== plano) { plano = con; partes = F.leerPartes(plano); } }
-    const C0 = recto && !estilo && vistas.length === 1 ? A.crearConchas(partes, gruposDe(partes)) : undefined; if (C0) { C0.holgura = plano.esqueleto ? 40 : 0; A.mallar(C0, .5, o.calidad || 1); }      // la misma malla sirve después para acabarlo
+    if (recto) { const con = conOrejas(plano, vistas[0]); if (con !== plano) { plano = con; partes = F.leerPartes(plano); } }
+    const C0 = recto && !estilo ? A.crearConchas(partes, gruposDe(partes)) : undefined; if (C0) { C0.holgura = plano.esqueleto ? 40 : 0; A.mallar(C0, .5, o.calidad || 1); }      // la misma malla sirve después para acabarlo
     const cine = C0 ? cenir(vistas[0], partes, C0) : null, suya = cine && vistas[0].cam.f; if (cine) vistas[0].cam.f = (x, y, z, sal) => { suya(x, y, z, sal); const [a, b] = cine(sal[0], sal[1]); sal[0] += a; sal[1] += b; return sal; };
+    // las demás fotos también se ciñen: la de lado pone el borde en su sitio a lo hondo, y la de espaldas solo coloca su dibujo
+    const ladeadas = !C0 ? [] : vistas.slice(1).map(v => { const cine = cenir(v, partes, C0); if (!cine) return null; const suya = v.cam.f; v.cam.f = (x, y, z, sal) => { suya(x, y, z, sal); const [a, b] = cine(sal[0], sal[1]); sal[0] += a; sal[1] += b; return sal; }; return { v, suya, cine }; }).filter(Boolean);
     if (cine) o = { ...o, triangulos: o.triangulos > 0 ? o.triangulos * .82 : o.triangulos, niveles: o.niveles && o.niveles.map(([q, ...r]) => [q > 0 ? q * .82 : q, ...r]) };      // se deja sitio para los vértices que pida el contorno
-    const grupos = gruposDe(partes), s = A.acabar({ partes, C: C0, estilo, grupos, vistas, bilineal, eje, plano0, triangulos: o.avance ? Math.max(o.triangulos, Math.min(60000, partes.length * 55)) : o.triangulos, tope: o.tope, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, fiel: recto, holgura: plano.esqueleto ? 40 : 0, calidad: o.calidad || 1, niveles: o.niveles });
+    const grupos = gruposDe(partes), s = A.acabar({ partes, C: C0, estilo, grupos, vistas, bilineal, eje, plano0, triangulos: o.avance ? Math.max(o.triangulos, Math.min(60000, partes.length * 55)) : o.triangulos, tope: o.tope, textura: o.textura || 1024, relieve: o.relieve, luces: o.luces, fiel: recto, espejoLado: recto && vistas.some(v => v.cam.q[0] > 0 && v.cam.q[0] < 2) !== vistas.some(v => v.cam.q[0] < 0) ? num(plano.ejeX, 500) : undefined, holgura: plano.esqueleto ? 40 : 0, calidad: o.calidad || 1, niveles: o.niveles });
     if (recto && !estilo) s.fiel = true;
-    const { C, manchas, ...listo } = s, entera = o.niveles && (!estilo || estilo === "lowpoly") ? unirTodo(partes, C.lista.map(c => c.ids), estilo, num(o.impresion, 100)) : null, salen = [listo, ...s.niveles], todo = [...salen, ...(entera ? [entera] : [])], grueso = num(o.grosor, 1); if (cine) { vistas[0].cam.f = suya; for (const m of todo) mover(m, suya, vistas[0].cam.s, cine); }
+    const pelos = o.hebras > 0 && !estilo && PELO ? PELO.hebras(s, partes, o.hebras) : null;
+    const { C, manchas, ...listo } = s, entera = o.niveles && (!estilo || estilo === "lowpoly") ? unirTodo(partes, C.lista.map(c => c.ids), estilo, num(o.impresion, 100)) : null, salen = [listo, ...s.niveles], todo = [...salen, ...(entera ? [entera] : []), ...(pelos ? [pelos] : [])], grueso = num(o.grosor, 1); if (cine) { vistas[0].cam.f = suya; for (const m of todo) mover(m, suya, vistas[0].cam.s, cine); }
+    for (const { v, suya, cine } of ladeadas) { v.cam.f = suya; if (Math.abs(v.cam.q[0]) < 2) for (const m of todo) moverDeLado(m, suya, v.cam, cine); }
     const M = recto ? enderezar(plano) : null; if (M) for (const m of todo) for (const [a, n] of [[m.pos, 3], [m.nor, 3], [m.tan, 4]]) if (a) for (let i = 0; i < a.length; i += n) { const v = F.lleva(M, a[i], a[i + 1], a[i + 2]); a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2]; }
     const { origen, mete } = asentar(todo, s.pos.slice(), grueso, M ? [] : ejeDe(plano, eje, plano0, !o.frente)), lleva = (x, y, z) => [...mete(M ? F.lleva(M, x, -y, z) : [x, -y, z])], T = M && [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
     const alPlano = (x, y, z) => { x += origen[0]; y += origen[1]; z = z / grueso + origen[2]; if (!T) return [x, -y, z]; const v = F.lleva(T, x, y, z); v[1] *= -1; return v; };
@@ -1434,10 +1471,10 @@ function crearMotor(F, A, E, S, X) {
       const v = vistas[i], P = [0, 1, 2].map(e => { let a = 0; for (let j = e; j < listo.pos.length; j += 3) a += listo.pos[j]; return a / (listo.pos.length / 3); }), Q0 = alPlano(...P), a = v.cam.f(...Q0, [0, 0, 0, 0, 0]).slice();
       c.escala = [0, 1, 2].map(e => { const Q = Q0.slice(); Q[e] += 10; const b = v.cam.f(...Q, [0, 0, 0, 0, 0]); return [Math.round(b[0] - a[0]), Math.round(b[1] - a[1])]; });      // cuánto se mueve en la foto lo que se mueve 10 en cada eje
       c.desvio = desvio[i].reduce((a, b) => a + b, 0) / (desvio[i].length || 1); c.huecos = cuentas[i].huecos; });
-    const enPlano = recto ? (q => (u, v) => [u / q[3] - q[4], v / q[3] + q[5]])(vistas[0].cam.q) : (u, v) => [u, v]; if (recto) for (const c of camaras) c.huecos = c.huecos.map(h => [...enPlano(h[0], h[1]), ...enPlano(h[2], h[3])].map(Math.round));
-    const tapa = vistas.flatMap((v, i) => tapadas(v, partes).filter(t => t.falta >= 4).slice(0, 8).map(t => `«${partes[t.a].nombre}» se ve en la foto${vistas.length > 1 ? " " + (v.foto + 1) : ""} alrededor de [${enPlano(t.x, t.y).map(Math.round)}], pero la tapa «${partes[t.b].nombre}» por ${Math.max(1, Math.round(t.falta))} unidades`));
+    const planoDe = vistas.map(({ cam: { q, sx } }) => recto ? (u, v) => [sx * (u / q[3] - q[4]), v / q[3] + q[5]] : (u, v) => [u, v]); if (recto) camaras.forEach((c, i) => { c.huecos = c.huecos.map(h => { const a = planoDe[i](h[0], h[1]), b = planoDe[i](h[2], h[3]); return [Math.min(a[0], b[0]), a[1], Math.max(a[0], b[0]), b[1]].map(Math.round); }); });
+    const tapa = vistas.flatMap((v, i) => tapadas(v, partes).filter(t => t.falta >= 4).slice(0, 8).map(t => `«${partes[t.a].nombre}» se ve en la foto${vistas.length > 1 ? " " + (v.foto + 1) : ""} alrededor de [${planoDe[i](t.x, t.y).map(Math.round)}], pero la tapa «${partes[t.b].nombre}» por ${Math.max(1, Math.round(t.falta))} unidades`));
     const avisos = cuentas.flatMap(c => c.avisos).sort((a, b) => b[0] - a[0]).map(a => a[1]);
-    return { ...listo, plano: { ...plano, ajustado: true }, mapas, tapadas: tapa, sueltas: junta.sueltas, movidas: [...movidas].map(([n, d]) => [n, d.map(Math.round), Math.hypot(...d)]).filter(k => k[2] > 4).sort((a, b) => b[2] - a[2]).slice(0, 20).map(([n, d]) => `${n} [${d.join(",")}]`), sinSitio, miradas: (o.miradas || []).map(([a, b, palido]) => mirada(partes, C.lista, a, b, palido && vistas)), arrimadas: junta.mueve.size, fallos: fallos.sort((a, b) => b[0] - a[0]).slice(0, 14).map(f => f[1]), triAlta: listo.idx.length / 3, vertices: listo.pos.length / 3, partes: partes.length, uso: { piezas: conTodas, copias: partes.length, tope: 1600 }, camaras, origen, errores, avisos: [...new Map(avisos.map(a => [a.split(":")[0], a])).values()].slice(0, 25), corregidos: sit.nombres.map((n, i) => [n, Math.round(Math.hypot(...sit.D[i]))]).filter(k => k[1] > 25), cobertura: vistas.length ? camaras.reduce((a, c) => a + c.parecido, 0) / camaras.length : 1, tomas: vistas.map(v => v.foto), liso: vistas.length ? vistas[0].liso : true, cubre: vistas.length ? vistas[0].cubre : 0 };
+    return { ...(pelos ? PELO.juntar(listo, pelos) : listo), plano: { ...plano, ajustado: true }, mapas, tapadas: tapa, sueltas: junta.sueltas, movidas: [...movidas].map(([n, d]) => [n, d.map(Math.round), Math.hypot(...d)]).filter(k => k[2] > 4).sort((a, b) => b[2] - a[2]).slice(0, 20).map(([n, d]) => `${n} [${d.join(",")}]`), sinSitio, miradas: (o.miradas || []).map(([a, b, palido]) => mirada(partes, C.lista, a, b, palido && vistas)), arrimadas: junta.mueve.size, fallos: fallos.sort((a, b) => b[0] - a[0]).slice(0, 14).map(f => f[1]), triAlta: listo.idx.length / 3, vertices: listo.pos.length / 3, partes: partes.length, uso: { piezas: conTodas, copias: partes.length, tope: 1600 }, camaras, origen, errores, avisos: [...new Map(avisos.map(a => [a.split(":")[0], a])).values()].slice(0, 25), corregidos: sit.nombres.map((n, i) => [n, Math.round(Math.hypot(...sit.D[i]))]).filter(k => k[1] > 25), cobertura: vistas.length ? camaras.reduce((a, c) => a + c.parecido, 0) / camaras.length : 1, tomas: vistas.map(v => v.foto), liso: vistas.length ? vistas[0].liso : true, cubre: vistas.length ? vistas[0].cubre : 0 };
   }
 
   /* ───── Entrada ───── */
@@ -1485,6 +1522,6 @@ function crearMotor(F, A, E, S, X) {
     return { ...s, triAlta: cuantos, cerrado: cerrada(m.tri), vertices: m.pos.length / 3, partes: partes.length, cobertura: vol.cobertura, liso: vista.liso, cubre: vista.cubre };
   }
 
-  return { proyector, construir, prepararVista, recortar, autoTolerancia, situar, moverPlano, corrimiento };
+  return { proyector, encajar, construir, prepararVista, recortar, autoTolerancia, situar, moverPlano, corrimiento };
 }
 if (typeof module !== "undefined") module.exports = crearMotor;

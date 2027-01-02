@@ -13,7 +13,7 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
-const F3D = crearFormas(), esqueleto = crearEsqueleto(), motor = crearMotor(F3D, crearAcabado(F3D), esqueleto), archivos = crearArchivos(), rostro = crearCara(F3D);
+const F3D = crearFormas(crearCabeza(CABEZA_DATOS)), esqueleto = crearEsqueleto(), motor = crearMotor(F3D, crearAcabado(F3D), esqueleto), archivos = crearArchivos(), rostro = crearCara(F3D);
 const MODELO_IA = "claude-opus-5-6", NOMBRES_IA = { "claude-opus-5-6": "Claude Opus 5.6" };   // el que pidió la persona; si no está, responde el nivel más alto
 const MAX_COLA = 30, MAX_TOMAS = 8, MAX_FOTO = 2560;
 let modo = "imagen", cola = [], actual = null, enMarcha = null, corte3d = null, sample = null, descargas = null, puedeVer = false, maxImagenes = 1, conexion = null, elegida = null, viendo = null;
@@ -98,12 +98,14 @@ const retratar = m => { try { return visor.ok ? fotografiar(m, [[.6, .22]], {}, 
 /* ───── Motor y taller, cada uno en su Worker ───── */
 
 let urlMotor = null;
-const FUENTE_MOTOR = () => `const F = (${crearFormas})(), A = (${crearAcabado})(F), E = (${crearEsqueleto})(), motor = (${crearMotor})(F, A, E, (${crearEstilos})(F, A), (${crearAspectos})());
+const FUENTE_MOTOR = () => `const F = (${crearFormas})((${crearCabeza})(${JSON.stringify(CABEZA_DATOS)})), A = (${crearAcabado})(F), E = (${crearEsqueleto})(), motor = (${crearMotor})(F, A, E, (${crearEstilos})(F, A), (${crearAspectos})(), (${crearPelo})(F));
 onmessage = e => { try {
   const r = motor.construir(e.data), B = new Set(), mete = (o, L) => { for (const k of L) if (o && o[k] && o[k].buffer) B.add(o[k].buffer); };
   for (const m of [r, ...(r.niveles || [])]) mete(m, ["pos", "nor", "uv", "tan", "idx", "tex", "nrm", "mr", "pz", "hj", "hw"]); for (const m of [...(r.mapas || []), ...(r.miradas || [])]) mete(m, ["px", "de"]); mete(r.entera, ["pos", "tri"]); mete(r.original, ["tex", "mr"]);
   postMessage(r, [...B]);
 } catch (x) { postMessage({ fallo: String(x && x.message || x) }); } };`;
+/** Desde dónde se ve cada foto cuando son de frente, de lado y de espaldas (en radianes, alrededor del objeto). */
+const GIRO_DE = { derecha: Math.PI / 2, izquierda: -Math.PI / 2, espalda: Math.PI };
 const ANULADO = { anulado: true }, altoDe = p => { let a = 0; for (let i = 1; i < p.length; i += 3) a = Math.max(a, p[i]); return a; };
 /**
  * Lanza el motor en segundo plano. rapido: 1 para los pasos que solo mira la IA, 2 para los adelantos. archivos: prepara además la versión
@@ -114,8 +116,9 @@ async function esculpir(it, plano, { rapido = 0, miradas, archivos, aparte, sinF
   const tope = foto && Math.max(1280, Math.round(MAX_FOTO / Math.sqrt(Math.max(1, (it.tomas.length + 1) / 2))));      // con muchas fotos, más pequeñas: el móvil tiene poca memoria
   const entrada = async f => { const p = { ...pixeles(f.lienzo), tolerancia: f.tolerancia }; if (tx > 1024 && f.url) try { const g = reducir(await lienzoDe(f.url), tope); if (g.width > p.w * 1.1) p.hd = pixeles(g); } catch {} return p; };      // si no se puede, vale la normal
   const datos = { plano, miradas, tolerancia: it.tolerancia, calidad: rapido > 1 ? .32 : rapido ? .45 : junto ? Math.min(.6, +$("detalle").value) : +$("detalle").value, triangulos: rapido > 1 ? 14000 : rapido ? 24000 : junto ? 20000 : +$("triangulos").value, avance: rapido === 1, textura: plano ? tx : tx / 2, detalle: rapido ? 110 : 160, tope: rapido ? 5 - rapido : 0, luces: $("luces").value, grosor: foto ? +$("grosor").value : 1, niveles: archivos ? [[5000, 1024]] : null, impresion: +$("impresion").value || 100, ...(!rapido && plano && it.estilo && { estilo: it.estilo, talla: it.tallas?.[it.estilo] }) };      // la IA siempre mira el modelo normal
+  if (!rapido && !junto && plano?.partes?.some(p => p?.tipo === "cabeza")) { const t = datos.triangulos, n = t > 0 ? Math.round(t * .3 / 36) : 2600; if (n >= 150) { datos.hebras = Math.min(n, 3600); if (t > 0) datos.triangulos = Math.round(t * .7); } }      // pelo y barba de verdad, hebra a hebra, sin pasarse de los triángulos pedidos
   if (rapido !== 1 && plano && it.aspecto) datos.aspecto = it.aspecto;
-  if (foto) { datos.frente = await entrada(it.fotos.frente); datos.otras = []; for (const t of it.tomas) datos.otras.push(await entrada(t)); } if (orden.no) throw ANULADO;
+  if (foto) { datos.frente = await entrada(it.fotos.frente); datos.otras = []; for (const t of it.tomas) datos.otras.push({ ...await entrada(t), contorno: t.contorno, ...(it.metodo === "recto" && { giro: GIRO_DE[t.mira] }) }); } if (orden.no) throw ANULADO;
   urlMotor ||= URL.createObjectURL(new Blob([FUENTE_MOTOR()], { type: "text/javascript" }));
   return new Promise((bien, mal) => {
     const w = new Worker(urlMotor), fin = () => { clearTimeout(reloj); w.terminate(); if (!aparte) it.anular = null; }, reloj = setTimeout(() => { fin(); mal(new Error("Este modelo pesa demasiado para este aparato. Baja el acabado o los triángulos.")); }, 300000); if (!aparte) it.anular = () => { fin(); mal(ANULADO); };
@@ -484,7 +487,7 @@ function alDia(c) {
   }
   return sale + c.slice(i);
 }
-const paraGuardar = it => ({ ...Object.fromEntries(SE_GUARDA.map(k => [k, it[k]])), ...(it.fotos ? { plano: it.plano, tomas: it.tomas.map(({ url, vista, contorno, tolerancia, cara }) => ({ url, vista, contorno, tolerancia, cara })), fotos: { frente: it.fotos.frente.url }, principal: { vista: it.fotos.frente.vista, contorno: it.fotos.frente.contorno, cara: it.fotos.frente.cara } } : {}) });
+const paraGuardar = it => ({ ...Object.fromEntries(SE_GUARDA.map(k => [k, it[k]])), ...(it.fotos ? { plano: it.plano, tomas: it.tomas.map(({ url, vista, contorno, tolerancia, cara, lado, mira }) => ({ url, vista, contorno, tolerancia, cara, lado, mira })), fotos: { frente: it.fotos.frente.url }, principal: { vista: it.fotos.frente.vista, contorno: it.fotos.frente.contorno, cara: it.fotos.frente.cara } } : {}) });
 function guardarCola() { const datos = cola.filter(x => x.estado !== "ejemplo").map(paraGuardar); try { almacen("readwrite", s => s.put(datos, "cola")).catch(() => {}); } catch {} nube.anota(); }
 async function recuperarCola() { let datos; try { datos = await almacen("readonly", s => s.get("cola")); } catch {} for (const d of datos || []) try { const it = await revivir(d); if (it) cola.push(it); } catch {} }
 /** De lo guardado a un modelo de la cola. Devuelve null si no hay con qué. */

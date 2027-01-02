@@ -5,7 +5,7 @@
  *
  * Ejes del plano: x a la derecha, y hacia ABAJO, z hacia quien mira. El lado mayor del objeto mide 1000.
  */
-function crearFormas() {
+function crearFormas(CABEZA) {
   "use strict";
   /** Raíz de la suma de cuadrados: como Math.hypot, pero diez veces más rápida. */
   const hip = (a, b, c) => c === undefined ? Math.sqrt(a * a + b * b) : Math.sqrt(a * a + b * b + c * c);
@@ -277,10 +277,20 @@ function crearFormas() {
     const my = gira(M[0], M[1])[1]; if (!(sep > 1) || !(my > sep)) return null; const e = my / ROSTRO.menton, alto = (k, d) => { const q = Number.isFinite(k) ? [ox, k] : par(k); return q ? gira(...q)[1] : d * e; };
     const N = lim(alto(p.nariz, ROSTRO.nariz), my * .25, my * .6), B = lim(alto(p.boca, ROSTRO.boca), N + my * .06, my * .85), C = Math.min(alto(p.cejas, ROSTRO.cejas), -my * .05), T = Math.min(alto(p.coronilla, ROSTRO.coronilla), C - my * .3), lado = lim(num(p.ancho, sep * 2 * ROSTRO.lado / ROSTRO.ojo) / 2, sep * 1.5, sep * 3.2);
     const Y = regla([[T, ROSTRO.coronilla], [C, ROSTRO.cejas], [0, 0], [N, ROSTRO.nariz], [B, ROSTRO.boca], [my, ROSTRO.menton]]), X = regla([[-lado, -ROSTRO.lado], [-sep, -ROSTRO.ojo], [0, 0], [sep, ROSTRO.ojo], [lado, ROSTRO.lado]]), k = (e + lado / ROSTRO.lado) / 2, z0 = num(p.z, 0), F = num(p.fondo, 0) > 0 ? p.fondo / 195 : k;
-    const ancho = (v, d) => Number.isFinite(v) ? X(v / 2) : d; return { a: (x, y, z) => { const q = gira(x, y); return [X(q[0]), Y(q[1]), (z - z0) / F]; }, k: Math.min(k, F), e: k, F, ox, oy, z0, c, s, sep, lado, T, my, aleta: lim(ancho(p.anchoNariz, ROSTRO.aleta), 12, 28), comisura: lim(ancho(p.anchoBoca, ROSTRO.comisura), 16, 36), quijada: lim(Number.isFinite(p.mandibula) ? (X(p.mandibula / 2) - num(p.barba, 0) / k * .8) / 56 : 1, .7, 1.35), abre: lim(num(p.abiertos, 1), 0, 1.6), barba: lim(num(p.barba, 0) / k, 0, 40), oreja: orejaDe(p, X, Y), hueso: lim(num(p.hueso, .5), 0, 1), carne: lim(num(p.carne, .5), 0, 1) };
+    const ancho = (v, d) => Number.isFinite(v) ? X(v / 2) : d, gordo = num(p.barba, 0) * .8, O = Array.isArray(p.orejas) && p.orejas.length > 2 && p.orejas.every(Number.isFinite) ? p.orejas : null;
+    const bruto = { sep, cejas: C, nariz: N, boca: B, menton: my - gordo, coronilla: T, lado, aleta: Number.isFinite(p.anchoNariz) ? p.anchoNariz / 2 : undefined, comisura: Number.isFinite(p.anchoBoca) ? p.anchoBoca / 2 : undefined, quijada: Number.isFinite(p.mandibula) ? p.mandibula / 2 - gordo : undefined, orejas: O ? [alto([ox, O[0]]), alto([ox, O[1]]), O[2] / 2] : undefined };
+    return { bruto, X, Y, fondo: num(p.fondo, 0) > 0, suave: lim(num(p.suave, gordo ? 0 : .35), 0, 1), mayor: lim(num(p.mayor, 0), 0, 1), nino: lim(num(p.nino, 0), 0, 1), a: (x, y, z) => { const q = gira(x, y); return [X(q[0]), Y(q[1]), (z - z0) / F]; }, k: Math.min(k, F), e: k, F, ox, oy, z0, c, s, sep, lado, T, my, aleta: lim(ancho(p.anchoNariz, ROSTRO.aleta), 12, 28), comisura: lim(ancho(p.anchoBoca, ROSTRO.comisura), 16, 36), quijada: lim(Number.isFinite(p.mandibula) ? (X(p.mandibula / 2) - num(p.barba, 0) / k * .8) / 56 : 1, .7, 1.35), abre: lim(num(p.abiertos, 1), 0, 1.6), barba: lim(num(p.barba, 0) / k, 0, 40), oreja: orejaDe(p, X, Y), hueso: lim(num(p.hueso, .5), 0, 1), carne: lim(num(p.carne, .5), 0, 1) };
   }
   /** Distancia a la cabeza, en milímetros de anatomía. Es un solo volumen: la cara de la foto se proyecta encima sin cortes. */
   function esculpirCara(m) {
+    if (CABEZA) {
+      const K = CABEZA.esculpir(m), co = m.comisura, barba = m.barba, pelusa = regla([[0, 52], [14, 52], [30, 58], [45, 46], [58, 24], [68, -4]]), o = [(K.oreja[0] + K.oreja[1]) / 2, lim((K.oreja[1] - K.oreja[0]) / 58, .6, 1.4)]; m.oreja = { ...m.oreja, y: o[0], k: o[1], alta: o[0] - 29 * o[1] };
+      const vello = (x, y, z) => { const X = Math.abs(x); return escalon(-12, 28, y - pelusa(X)) * (.6 + .4 * escalon(82, 112, y)) * escalon(.8, 2.4, hip(X / (co + 2), (y - 72) / 7)) * escalon(-30, 5, z) * escalon(150, 128, y); }; m.vello = barba ? vello : null;      // dónde crece la barba
+      return (x, y, z) => {
+        const d = K.d(x, y, z), baja = (y - .36 * z - 130) * .94; if (d > 40) return Math.max(d - barba, baja);
+        return -une(-(barba ? d - barba * vello(x, y, z) : d), -baja, 4);      // por abajo acaba en el cuello, que lo pone el plano
+      };
+    }
     const q = m.quijada, q2 = Math.pow(q, 1.5), q3 = Math.pow(q, 2.5), S = formaLisa({ tipo: "cuerpo", eje: "y", material: "piel", cuadrado: .12, puntas: .6, secciones: [[-46, 0, 14, 66, 78], [-18, 0, 20, 68, 69], [4, 0, 26, 68, 59], [26, 0, 28, 67, 57], [48, 0, 32, 62 * q, 54], [70, 0, 40, 56 * q2, 47], [92, 0, 53, 45 * q3, 37], [108, 0, 63, 31 * q2, 27], [119, 0, 69, 18 * q, 18]] }).d;
     const g = m.hueso, f = m.carne, al = m.aleta, co = m.comisura, up = 4.6 * m.abre, lo = 3.6 * m.abre, barba = m.barba, pelusa = regla([[0, 52], [14, 52], [30, 58], [45, 46], [58, 24], [68, -4]]);
     return (x0, y, z) => {
@@ -316,6 +326,7 @@ function crearFormas() {
   }
   /** Pelo de una cabeza realista: un casco con la línea de nacimiento que se ve en la foto, a ras de piel en el borde. */
   function esculpirPelo(p, m) {
+    const sinBarba = { ...m, barba: 0 }, rostro = esculpirCara(sinBarba), casco = CABEZA && CABEZA.esculpir(sinBarba).casco; m = { ...m, oreja: sinBarba.oreja };
     const Y = y => m.a(m.ox + (y - m.oy) * -m.s, m.oy + (y - m.oy) * m.c, 0)[1], alto = (v, d) => Number.isFinite(v) ? Y(v) : d, fr = alto(p.frente, -78), en = alto(p.entradas, fr + 6), pa = lim(alto(p.patilla, 18), -10, 60), nu = alto(p.nuca, 62), M = num(p.grueso, 0) / m.k;
     const arriba = lim(Number.isFinite(p.alto) ? -112 - Y(p.alto) : M || 12, 2, 90), lados = lim(Number.isFinite(p.ancho) ? p.ancho / 2 / m.lado * 70 - 70 : M || 9, 1.5, 80), atras = lim(num(p.atras, 0) > 0 ? p.atras / m.F : M || (arriba + lados) / 2, 2, 90), rizo = lim(num(p.rizo, .3), 0, 1);
     // la línea de nacimiento, de la frente a la nuca: la patilla, recta; encima de la oreja, a ras de ella; por detrás la rodea
@@ -327,10 +338,10 @@ function crearFormas() {
       const r = hip(x, z + 22) || 1, a = x / r, c = (z + 22) / r, b = Math.atan2(r, -38 - y) * 82, w = ruido(a * 4 + 7, b / 17, c * 4), v = ruido(a * 5, b / 15 + 20, c * 5 + 3), q = ruido(a * R + k * w, b / (30 - 16 * rizo) + .8 * v * k, c * R + k * v);
       const s = ruido(a * R * 2.6 + 2 * k * w + q, b / (34 - 14 * rizo), c * R * 2.6 + 2 * k * v), t = ruido(a * R * 6 + 3 * k * w + 2 * q, b / 30 + s, c * R * 6 + 3 * k * v); return [q, 1 - Math.abs(s) * 3.2, t, escalon(12, 38, b)];      // en el remolino se juntan todas: ahí, lisas
     };
-    const rostro = esculpirCara({ ...m, barba: 0 }), d = (x0, y, z) => {
-      const yb = y - m.oreja.alta - 17, x = Math.abs(x0), d = une(huevo(x, y, z, 0, -38, -2, 73, 75, 97), cara(x, y, z), 16); if (d > 130) return d - 95; let nuca = d; if (z < 60) nuca = une(d, palo(x, y, z, [0, 20, -36, 50], [0, 110, -18, 43]), 20);
+    const d = (x0, y, z) => {
+      const yb = y - m.oreja.alta - 17, x = Math.abs(x0), d = casco ? casco(x0, y, z) : une(huevo(x, y, z, 0, -38, -2, 73, 75, 97), cara(x, y, z), 16); if (d > 130) return d - 95; let nuca = d; if (z < 60 && !casco) nuca = une(d, palo(x, y, z, [0, 20, -36, 50], [0, 110, -18, 43]), 20);
       const g = Math.atan2(x / 70, z / 90), l = hip(x / 73, (y + 38) / 75, z / 97) || 1, a = (x / 73 / l) ** 2, b = y < -38 ? ((y + 38) / 75 / l) ** 2 : 0, e = Math.max(0, 1 - a - b), oreja = escalon(1.36, 1.5, g) * escalon(2, 1.84, g), delante = escalon(1.5, 1.38, g), patilla = delante * escalon(gs - .23, gs - .11, g), baja = escalon(-5, Math.max(20, nu), y), [q, s1, s2, n] = hebras(x0, y, z); if (patilla > 0 && y > -60 && d < 30) nuca += (rostro(x0, y, z) - nuca) * patilla * escalon(-60, -40, y);      // la patilla va pegada a la cara de verdad
-      const T = Math.max(3 + .3 * patilla, (arriba * b + lados * a + (arriba * .75 * escalon(-20, 20, z) + atras * escalon(20, -20, z)) * e) * (1 - .8 * escalon(Math.min(-50, pa - 70) + 20, pa - 4, y) * patilla) * (1 - .6 * escalon(-58, -6, yb) * (1 - patilla) * escalon(1, 1.2, g) * escalon(2.15, 1.85, g)) * (1 - .72 * baja * (1 - delante))), h = linea(g) + (2 * ruido(x0 / 6, 3, z / 6) + 3.5 * q) * (1 - .75 * oreja) * (1 - .6 * patilla), cae = (linea(g + .05) - linea(g - .05)) / 7.6, al = (h - y) / (1 + (Math.sqrt(1 + cae * cae) - 1) * escalon(75, 15, h - y) * (1 - oreja)), s = escalon(-5, 6 - 2 * patilla + T * ((1.5 - patilla + 1.5 * escalon(0, -40, z)) * (1 - oreja) + .35 * oreja), al);
+      const T = Math.max(3 + .3 * patilla, (arriba * b + lados * a + (arriba * .75 * escalon(-20, 20, z) + atras * escalon(20, -20, z)) * e) * (1 - .8 * escalon(Math.min(-50, pa - 70) + 20, pa - 4, y) * patilla) * (1 - .6 * escalon(-58, -6, yb) * (1 - patilla) * escalon(1, 1.2, g) * escalon(2.15, 1.85, g)) * (1 - .72 * baja * (1 - delante))), h = linea(g) + (2 * ruido(x0 / 6, 3, z / 6) + 3.5 * q) * (1 - .75 * oreja) * (1 - .6 * patilla), cae = (linea(g + .05) - linea(g - .05)) / 7.6, al = (h - y) / (1 + (Math.sqrt(1 + cae * cae) - 1) * escalon(75, 15, h - y) * (1 - oreja)), s = escalon(-5, 6 - 2 * patilla + (casco ? 9 * escalon(35, 70, z) * escalon(-45, -65, y) : 0) + T * ((1.5 - patilla + 1.5 * escalon(0, -40, z)) * (1 - oreja) + .35 * oreja), al);
       return Math.max(nuca + 4 - (T + 4) * s - s * n * Math.min(1, T / 9) * (1 - .6 * patilla * escalon(pa - 50, pa - 15, y)) * ((1.7 + 3.4 * rizo) * q + (.9 + 1.1 * rizo) * s1 + .6 * s2), (-3 - al) * .8);
     };
     return { d, tono: (x, y, z) => { const [q, s, t, n] = hebras(x, y, z); return lim((.55 * q + .4 * s + .5 * t) * n, -1, 1); } };
@@ -618,7 +629,7 @@ function crearFormas() {
         return { salto: 2, ...va3((x, y, z) => [x, y, z], (u, a, b) => [u, a, b]), guia: va, d, malla: m, caja: [a0, y[0], z[0], a1, y[1], z[1]], fino };
       }
       case "cabeza": {      // una cabeza humana realista, ajustada a los puntos de la cara que se leen en la foto
-        const m = medirCara(p); if (!m) return null; const f = esculpirCara(m), k = m.k, R = Math.max(m.lado * 1.55, m.sep * 3), b = m.barba * m.e, P = [m.ox - R - b, m.oy + m.T * 1.12 - 4, m.z0 - 110 * m.F, m.ox + R + b, m.oy + m.my * 1.12 + b + 6, m.z0 + 126 * m.F + b];
+        const m = medirCara(p); if (!m) return null; const f = esculpirCara(m), k = m.k, R = Math.max(m.lado * 1.55, m.sep * 3), b = m.barba * m.e, P = [m.ox - R - b, m.oy + m.T * 1.12 - 4, m.z0 - 110 * m.F, m.ox + R + b, m.oy + m.my * 1.12 + b + 6, m.z0 + (CABEZA ? 134 : 126) * m.F + b];
         const C = [m.ox, m.oy + (m.T + m.my) / 2, m.z0]; return { ...centrada(p, C, [0, 1, 2].map(i => Math.max(P[i + 3] - C[i], C[i] - P[i])), (x, y, z) => { const q = m.a(x + C[0], y + C[1], z + C[2]); return f(q[0], q[1], q[2]) * k; }, null, 5 * k), detalle: lim(600 / (m.my - m.T), 1.5, 6), rostro: m };
       }
       case "peinado": {      // el pelo corto o medio de esa cabeza

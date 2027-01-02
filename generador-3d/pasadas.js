@@ -50,6 +50,9 @@ const tomasDe = it => [it.fotos.frente, ...it.tomas];
 /** Los números de una foto: los del plano si el dibujo va de frente; si no, los de la propia foto (su lado mayor, 1000). */
 function marcoDe(it, i = 0) {
   const o = tomasDe(it)[i].lienzo; if (it.metodo !== "recto") { const e = 1000 / Math.max(o.width, o.height); return { w: o.width, h: o.height, u: [0, e], v: [0, e] }; }
+  if (i) {      // de lado o de espaldas: sus números son los mismos del objeto, ya a la escala de la de frente
+    const f = tomasDe(it)[i], L = Math.max(o.width, o.height) / 1000, v = motor.prepararVista(pixeles(o), f.tolerancia, [], (f.contorno || []).map(k => [k[0] * L, k[1] * L])), b = marcoDe(it), e = motor.encajar(b, v, GIRO_DE[f.mira]), m = 14 / v.esc; e.u[0] -= e.sx * (it.plano?.corre?.[i] || 0); return { w: o.width, h: o.height, u: e.u, v: e.v, caja: [v.x0 - m, v.y0 - m, v.x0 + v.W / v.esc + m, v.y0 + v.H / v.esc + m], W: Math.abs(e.u[1]) * v.W / v.esc, H: b.H };
+  }
   const v = motor.prepararVista(pixeles(o), it.tolerancia), m = 14 / v.esc; return { w: o.width, h: o.height, u: [-v.x0 * v.esc, v.esc], v: [-v.y0 * v.esc, v.esc], caja: [v.x0 - m, v.y0 - m, v.x0 + v.W / v.esc + m, v.y0 + v.H / v.esc + m], W: v.W, H: v.H, liso: v.liso };
 }
 /** Los bordes de las piezas, en azul claro, para ponerlos encima de la foto. */
@@ -124,7 +127,7 @@ const esPieza = p => p && typeof p === "object" && !Array.isArray(p) && (typeof 
 const comoSeEscribio = partes => partes.filter(p => p && !p.deEsparce).map(p => p.siembra ? p.siembra.de : p);
 /** El plano tal como lo ve la IA: sin lo que calcula el programa y con números cortos. */
 function paraIA(plano) {
-  const corto = v => typeof v === "number" ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(corto) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, corto(x)])) : v, { ajustado, fotos, alto_cm, contorno, ...p } = plano;
+  const corto = v => typeof v === "number" ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(corto) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, corto(x)])) : v, { ajustado, corre, fotos, alto_cm, contorno, ...p } = plano;
   p.partes = comoSeEscribio(p.partes).map(({ en, marcos, ...q }) => { if (Array.isArray(q.traza) || Array.isArray(q.calco)) { const { puntos, ...r } = q; return r; } return Array.isArray(q.foto) || Array.isArray(q.desde) ? q : en ? { ...q, en } : q; });
   if (fotos) p.fotos = fotos.map(f => ({ puntos: f.puntos })); return JSON.stringify(corto(p));
 }
@@ -150,15 +153,15 @@ function conCambios(plano, r, sin) {
 /** Primera mirada: método, foto principal y contornos cuando el fondo no es liso. */
 async function mirarFotos(it) {
   const todas = tomasDe(it), irregular = todas.map((f, i) => { const p = pixeles(reducir(f.lienzo, 384)); return motor.recortar(p.px, p.w, p.h, f.tolerancia).liso ? 0 : i + 1; }).filter(Boolean), escala = o => { const e = 1000 / Math.max(o.width, o.height); return { w: o.width, h: o.height, u: [0, e], v: [0, e] }; };
-  const r = await pedirJSON(it, [GUIA_MIRAR, `${todas.length > 1 ? `Son ${todas.length} fotos` : "Es 1 foto"}. ${irregular.length ? "Con fondo irregular (dales contorno): " + irregular.join(", ") + "." : "Fondo liso en todas."}`], caber(todas.map(f => conRegla([f.lienzo], escala(f.lienzo))), maxImagenes)).catch(e => { if (e.code !== "invalid_json") throw e; }) || {};
+  const r = await pedirJSON(it, [GUIA_MIRAR, `${todas.length > 1 ? `Son ${todas.length} fotos` : "Es 1 foto"}. ${irregular.length ? "Con fondo irregular (dales contorno): " + irregular.join(", ") + "." : "Fondo liso en todas."}${todas.some(f => f.lado) ? " La persona dice que son: " + todas.map((f, i) => `${i + 1}, ${{ lado: "de lado", espalda: "de espaldas" }[f.lado] || "de frente"}`).join("; ") + "." : ""}`], caber(todas.map(f => conRegla([f.lienzo], escala(f.lienzo))), maxImagenes)).catch(e => { if (e.code !== "invalid_json") throw e; }) || {};
   if (!Array.isArray(r.fotos)) r.fotos = []; const giros = [];      // sin respuesta clara se sigue igual, con la primera foto como principal
   todas.forEach((f, i) => {
-    const d = r.fotos[i] || {}, L = Math.max(f.lienzo.width, f.lienzo.height) / 1000, w = f.lienzo.width / L, h = f.lienzo.height / L, g = [90, 180, 270].includes(d.rotar) ? d.rotar : 0; f.vista = typeof d.vista === "string" ? d.vista.slice(0, 40) : ""; f.fuera = d.mismo === false;
+    const d = r.fotos[i] || {}, L = Math.max(f.lienzo.width, f.lienzo.height) / 1000, w = f.lienzo.width / L, h = f.lienzo.height / L, g = [90, 180, 270].includes(d.rotar) ? d.rotar : 0; f.vista = typeof d.vista === "string" ? d.vista.slice(0, 40) : ""; f.fuera = d.mismo === false; f.mira = ["derecha", "izquierda", "espalda"].includes(d.lado) ? d.lado : f.lado === "espalda" ? "espalda" : null; f.defrente = d.lado === "frente" || d.lado === undefined && i === 0;
     const c = (Array.isArray(d.contorno) ? d.contorno : []).filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)).slice(0, 200); f.contorno = c.length < 6 ? [] : c.map(([x, y]) => g === 90 ? [h - y, x] : g === 180 ? [w - x, h - y] : g === 270 ? [y, w - x] : [x, y]); f.cara = !g && Array.isArray(d.cara) && d.cara.length === 4 && d.cara.every(Number.isFinite) && d.cara[2] - d.cara[0] > 8 && d.cara[3] - d.cara[1] > 8 ? d.cara : null; if (g) giros.push([f, g]);
   });
   for (const [f, g] of giros) { f.lienzo = girado(f.lienzo, g); f.url = comoURL(girado(await lienzoDe(f.url), g)); f.mini = null; }
-  const f = todas[Math.round(r.principal) - 1], p = f && !f.fuera ? f : todas[0]; if (p !== it.fotos.frente) { it.tolerancia = p.tolerancia; it.mini = null; }
-  it.fotos.frente = p; it.tomas = todas.filter(x => x !== p && !x.fuera); it.metodo = r.metodo === "recto" && !it.tomas.length ? "recto" : "espacio"; const quitadas = todas.length - 1 - it.tomas.length;
+  const rectas = r.metodo === "recto" && todas.filter(f => !f.fuera && !f.mira).length === 1 && todas.every(f => f.fuera || f.mira || f.defrente), f = rectas ? todas.find(f => !f.fuera && !f.mira) : todas[Math.round(r.principal) - 1], p = f && !f.fuera ? f : todas[0]; if (p !== it.fotos.frente) { it.tolerancia = p.tolerancia; it.mini = null; }
+  it.fotos.frente = p; it.tomas = todas.filter(x => x !== p && !x.fuera); it.metodo = r.metodo === "recto" && (!it.tomas.length || rectas) ? "recto" : "espacio"; const quitadas = todas.length - 1 - it.tomas.length;
   if (quitadas) decir(`${it.nombre}: ${quitadas === 1 ? "una foto no es" : quitadas + " fotos no son"} del mismo objeto y no se ${quitadas === 1 ? "usa" : "usan"}.`);
 }
 /** ¿Sale en la foto principal la cara de una persona de verdad? Y ¿está ya esculpida? */
@@ -166,12 +169,12 @@ const caraReal = it => !!it.fotos?.frente.cara, caraHecha = it => !!it.plano?.pa
 /** Lo que la IA necesita saber de las fotos, igual en todas las pasadas. */
 async function material(it) {
   const espacio = it.metodo === "espacio", F = tomasDe(it), marcos = F.map((_, i) => marcoDe(it, i)), fotos = F.map((f, i) => conRegla([f.lienzo], marcos[i], marcos[i].caja)), guia = espacio ? GUIA_ESPACIO : GUIA_IMAGEN;
-  const notas = espacio ? (F.length > 1 ? `Son ${F.length} fotos del mismo objeto. La 1 es la principal. ` + F.map((f, i) => `${i + 1}: ${f.vista || "sin descripción"}`).join("; ") + "." : `Es 1 foto: ${F[0].vista || "sin descripción"}.`) : `El objeto ocupa x de 0 a ${Math.round(marcos[0].W)} e y de 0 a ${Math.round(marcos[0].H)}. ${marcos[0].liso ? "El fondo es liso." : "El fondo NO es liso: da el contorno."}`, cara = caraHecha(it) ? "\n\n" + CARA_HECHA : "";
+  const notas = espacio ? (F.length > 1 ? `Son ${F.length} fotos del mismo objeto. La 1 es la principal. ` + F.map((f, i) => `${i + 1}: ${f.vista || "sin descripción"}`).join("; ") + "." : `Es 1 foto: ${F[0].vista || "sin descripción"}.`) : `El objeto ocupa x de 0 a ${Math.round(marcos[0].W)} e y de 0 a ${Math.round(marcos[0].H)}. ${marcos[0].liso ? "El fondo es liso." : "El fondo NO es liso: da el contorno."}${F.length > 1 ? ` Hay ${F.length} fotos del mismo objeto, ya puestas a la misma escala; la 1 es la de frente, y las demás llevan en su cuadrícula los números del propio objeto: ` + F.slice(1).map((f, i) => f.mira === "espalda" ? `la ${i + 2}, de espaldas: en horizontal, x (crece hacia la izquierda); en vertical, y` : `la ${i + 2}, de lado, mirando a la ${f.mira} de la imagen: en horizontal, z (crece hacia la ${f.mira}); en vertical, y; se ve el lado de x ${f.mira === "derecha" ? "menor" : "mayor"}`).join("; ") + ". MIDE en ellas la z de cada pieza, su fondo y lo que hay detrás: no lo supongas. Cada pieza tiene que casar en todas a la vez. giro e inclinacion van a 0. Con foto, traza o calco, añade n: el número de la foto en la que has leído [u,v]." : ""}`, cara = caraHecha(it) ? "\n\n" + CARA_HECHA : "";
   return { espacio, F, marcos, fotos, guia, repaso: "La guía con la que se hizo, para que sigas sus ejes, sus unidades y sus formas (no hay que hacerlo entero otra vez):\n" + guia.split("\nResponde SOLO con JSON")[0], notas: notas + cara };
 }
 /** Comprueba el plano de la IA y le añade los contornos que ya se conocen. */
 function validar(it, p) {
-  if (!p || !Array.isArray(p.partes)) throw { code: "invalid_json" }; p.partes = nombrar(p.partes.filter(esPieza)); if (!p.partes.length) throw { code: "invalid_json" }; delete p.ajustado; if (it.metodo !== "espacio") return p;
+  if (!p || !Array.isArray(p.partes)) throw { code: "invalid_json" }; p.partes = nombrar(p.partes.filter(esPieza)); if (!p.partes.length) throw { code: "invalid_json" }; delete p.ajustado; if (it.metodo !== "espacio") { if (it.tomas.length) p.giro = p.inclinacion = 0; return p; }      // con foto de lado y de espaldas, los ejes ya son los del objeto
   if (!p.puntos || !Array.isArray(p.fotos)) throw { code: "invalid_json" }; return { ...p, fotos: tomasDe(it).map((f, i) => ({ puntos: p.fotos[i]?.puntos || {}, huecos: p.fotos[i]?.huecos || [], contorno: f.contorno || [] })) };
 }
 /** Cómo se pasa de la foto al objeto y dónde se ve cada pieza, en toda la foto o en un trozo: así la IA no tiene que echar las cuentas de la cámara. */
