@@ -287,8 +287,8 @@ function crearFormas(CABEZA) {
       const K = CABEZA.esculpir(m), co = m.comisura, barba = m.barba, pelusa = regla([[0, 52], [14, 52], [30, 58], [45, 46], [58, 24], [68, -4]]), o = [(K.oreja[0] + K.oreja[1]) / 2, lim((K.oreja[1] - K.oreja[0]) / 58, .6, 1.4)]; m.oreja = { ...m.oreja, y: o[0], k: o[1], alta: o[0] - 29 * o[1] };
       const vello = (x, y, z) => { const X = Math.abs(x); return escalon(-12, 28, y - pelusa(X)) * (.6 + .4 * escalon(82, 112, y)) * escalon(.8, 2.4, hip(Math.max(0, X - co + 5) / 7, (y - 72) / 7)) * escalon(-30, 5, z) * escalon(150, 128, y); }; m.vello = barba ? vello : null;      // dónde crece la barba
       return (x, y, z) => {
-        const baja = (y - .12 * z - 146) * .99, mete = Math.max(0, baja + 34), d = K.d(x, y, z) + .011 * mete * mete; if (d > 40) return Math.max(d - barba, baja);
-        return -une(-(barba ? d - barba * vello(x, y, z) : d), -baja, 4);      // por abajo acaba en el cuello, que lo pone el plano
+        const baja = (y - .2 * z - 134) * .98, mete = Math.max(0, baja + 30), d = K.d(x, y, z) + .005 * mete * mete; if (d > 40) return Math.max(d - barba, baja);
+        return -une(-(barba ? d - barba * vello(x, y, z) : d), -baja, 20);      // por abajo acaba en el cuello, que lo pone el plano
       };
     }
     const q = m.quijada, q2 = Math.pow(q, 1.5), q3 = Math.pow(q, 2.5), S = formaLisa({ tipo: "cuerpo", eje: "y", material: "piel", cuadrado: .12, puntas: .6, secciones: [[-46, 0, 14, 66, 78], [-18, 0, 20, 68, 69], [4, 0, 26, 68, 59], [26, 0, 28, 67, 57], [48, 0, 32, 62 * q, 54], [70, 0, 40, 56 * q2, 47], [92, 0, 53, 45 * q3, 37], [108, 0, 63, 31 * q2, 27], [119, 0, 69, 18 * q, 18]] }).d;
@@ -328,7 +328,7 @@ function crearFormas(CABEZA) {
   function esculpirPelo(p, m) {
     const sinBarba = { ...m, barba: 0 }, rostro = esculpirCara(sinBarba), casco = CABEZA && CABEZA.esculpir(sinBarba).casco; m = { ...m, oreja: sinBarba.oreja };
     const Y = y => m.a(m.ox + (y - m.oy) * -m.s, m.oy + (y - m.oy) * m.c, 0)[1], alto = (v, d) => Number.isFinite(v) ? Y(v) : d, fr = alto(p.frente, -78), en = alto(p.entradas, fr + 6), pa = lim(alto(p.patilla, 18), -10, CABEZA ? 46 : 60), nu = alto(p.nuca, 62), M = num(p.grueso, 0) / m.k;
-    const arriba = lim(Number.isFinite(p.alto) ? -112 - Y(p.alto) : M || 12, 2, 90), lados = lim(Number.isFinite(p.ancho) ? p.ancho / 2 / m.lado * 70 - 70 : M || 9, 1.5, 80), atras = lim(num(p.atras, 0) > 0 ? p.atras / m.F : M || (arriba + lados) / (CABEZA ? 3 : 2), 2, 90), rizo = lim(num(p.rizo, .3), 0, 1);
+    const arriba = lim(Number.isFinite(p.alto) ? -112 - Y(p.alto) : M || 12, 2, 90), lados = lim(Number.isFinite(p.ancho) ? p.ancho / 2 / m.lado * 70 - 70 : M || 9, 1.5, 80), atras = lim(num(p.atras, 0) > 0 ? p.atras / m.F : M || (arriba + lados) / (CABEZA && nu < 90 ? 3 : 2), 2, 90), rizo = lim(num(p.rizo, .3), 0, 1);
     // la línea de nacimiento, de la frente a la nuca: la patilla, recta; encima de la oreja, a ras de ella; por detrás la rodea
     const xs = Number.isFinite(p.sienes) ? Math.min(66, Math.abs(m.a(m.ox + p.sienes / 2 * m.c, m.oy + p.sienes / 2 * m.s, 0)[0])) : 0, gs = xs ? lim(Math.atan2(xs / 70, 60 * Math.cbrt(1 - (xs / 68) ** 3) / 90), .85, CABEZA ? 1.3 : 1.21) : CABEZA ? 1.3 : 1.21;      // hasta dónde entra el pelo por la sien
     const linea = regla([[0, fr], [.3, fr + .3 * (en - fr)], [Math.min(.72, gs - .24), en], [gs - .13, Math.min(-26, (en + pa) / 2)], [gs, pa - 8], ...(CABEZA ? [[1.37, pa], [1.5, pa - 3], [1.57, m.oreja.alta + 8]] : [[1.34, pa], [1.42, pa - 2], [1.5, m.oreja.alta + 8]]), [1.78, m.oreja.alta + 8], [1.95, m.oreja.y + 10], [2.3, nu - 10], [2.7, nu], [3.2, nu]]);
