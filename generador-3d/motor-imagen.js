@@ -1349,6 +1349,12 @@ function crearMotor(F, A, E, S, X, PELO) {
    * mm: lo que medirá de alto. Lo muy fino (hojas, cables, placas) se engorda hasta lo que una impresora puede sacar, lo que casi se toca
    * se une, y se quitan las migas y las burbujas de dentro.
    */
+  /** Cierra los agujeros que queden: cada borde suelto, con un abanico hasta su centro. */
+  function taparBordes({ pos, tri }) {
+    const nv = pos.length / 3, E = new Set(); for (let i = 0; i < tri.length; i += 3) for (let k = 0; k < 3; k++) E.add(tri[i + k] * nv + tri[i + (k + 1) % 3]); const sig = new Map(); for (const e of E) { const a = e / nv | 0, b = e % nv; if (!E.has(b * nv + a)) { if (!sig.has(b)) sig.set(b, []); sig.get(b).push(a); } }
+    const P = Array.from(pos), T = Array.from(tri); for (const a0 of [...sig.keys()]) while (sig.get(a0)?.length) { const L = [a0]; for (let a = sig.get(a0).pop(); a !== a0 && a !== undefined && L.length < 1e5; a = sig.get(a)?.pop()) L.push(a); if (L.length < 3) continue; const c = P.length / 3; for (let e = 0; e < 3; e++) P.push(L.reduce((s, i) => s + pos[i * 3 + e], 0) / L.length); L.forEach((a, i) => T.push(a, L[(i + 1) % L.length], c)); }
+    return { pos: Float32Array.from(P), tri: Uint32Array.from(T) };
+  }
   function unirTodo(partes, conchas, tosca, mm = 100) {
     const K = [INF, -INF]; for (const p of partes) if (!p.resta) { K[0] = Math.min(K[0], p.caja[1]); K[1] = Math.max(K[1], p.caja[4]); } const medio = lim(.42 * (K[1] - K[0]) / mm, 1, 7);
     const gorda = partes.map(p => { if (p.resta) return p; const g = Math.max(.9, medio - (p.una.fino || 4)), d = p.d, K = p.caja.map((v, i) => i < 3 ? v - g : v + g); return { ...p, d: (x, y, z) => Math.max(d(x, y, z) - g, K[0] - x, x - K[3], K[1] - y, y - K[4], K[2] - z, z - K[5]), caja: K, una: { ...p.una, fino: Math.max(p.una.fino || 4, medio), salto_: A.saltoDe(p) } }; });
@@ -1359,7 +1365,7 @@ function crearMotor(F, A, E, S, X, PELO) {
     let m = A.contornear(P, P.map((_, i) => i), h, pasos), s; const deja = (m, T) => ({ pos: m.pos, tri: Uint32Array.from(T.flatMap(({ t }) => t.flatMap(i => [m.tri[i], m.tri[i + 1], m.tri[i + 2]]))) }), poco = 12 * medio ** 3, sirven = m => { const T = trozos(m); return T.filter((t, i) => !i || t.vol > poco); };
     m = deja(m, sirven(m));
     // al simplificar, dos partes pueden acabar tocándose por una arista: entonces se simplifica un poco menos
-    for (const e of tosca ? [5, 4, 3, 2, 1, .3] : [.3, .2, .1]) { s = A.separar(A.simplificar({ pos: m.pos.slice(), tri: m.tri.slice() }, e)); s = deja(s, sirven(s)); if (limpia(s)) break; } const { pos, tri } = s;
+    for (const e of tosca ? [5, 4, 3, 2, 1, .3] : [.3, .2, .1]) { s = A.separar(A.simplificar({ pos: m.pos.slice(), tri: m.tri.slice() }, e)); s = deja(s, sirven(s)); if (limpia(s)) break; } const { pos, tri } = cerrada(s.tri) ? s : taparBordes(s);
     for (let i = 1; i < pos.length; i += 3) pos[i] *= -1; for (let i = 0; i < tri.length; i += 3) { const a = tri[i]; tri[i] = tri[i + 1]; tri[i + 1] = a; }
     return { pos, tri, cerrado: cerrada(tri) };
   }

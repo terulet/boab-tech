@@ -9,3 +9,5 @@ Prototipo suelto; el generador no lo usa. Ajusta la malla de MakeHuman a una fot
 
 No incluye los datos de MakeHuman ni la foto. Los puntos de la foto y varios ajustes del pelo son de una sola cara.
 Las formas salieron de MakeHuman 1.3.2 (CC0) y la malla base de un paquete antiguo (1.1.1) marcado como AGPL: para el generador hay que usar la malla de la versión nueva.
+
+`datos.py` y `saca.py` fabrican `../cabeza-datos.js`, lo que lleva el generador: `MAKEHUMAN=carpeta python saca.py`.

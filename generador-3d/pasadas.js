@@ -262,7 +262,7 @@ async function detallar(it, vuelta, cuantos) {
 const MIRADAS = [[Math.PI, 0, "Desde z menor"], [Math.PI / 2, 0, "Desde x menor"], [-Math.PI / 2, 0, "Desde x mayor"], [0, Math.PI / 2, "Desde arriba"], [0, -Math.PI / 2, "Desde abajo"]];
 async function completarOculto(it) {
   const M = await material(it), miradas = MIRADAS.map(([a, b]) => [a, b, true]); if (!it.modelo.miradas?.length) await rehacer(it, { rapido: true, miradas });
-  const m = it.modelo, im = [fotografiar(m, SEIS.fotos), ...m.miradas.map((v, i) => conEjes(v, it.plano.partes, MIRADAS[i][2])), ...M.fotos.slice(0, 1)];
+  const m = it.modelo, im = [fotografiar(m, SEIS.fotos), ...m.miradas.map((v, i) => conEjes(v, it.plano.partes, MIRADAS[i][2])), ...(M.espacio ? M.fotos.slice(0, 1) : M.fotos)];
   const r = await pedirJSON(it, [M.repaso, M.notas, GUIA_OCULTO, deDonde(it), PEGADAS, CAMBIOS_PLANO, "JSON actual:\n" + paraIA(it.plano)], caber(im, maxImagenes), cuentaPiezas); return aplicarCambios(it, r);
 }
 const ARREGLA_CARA = "Arregla la cara";

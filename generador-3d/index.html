@@ -63,6 +63,15 @@ input[type=checkbox]{accent-color:var(--acento);width:18px;height:18px;margin:0}
 [role=tab][aria-selected=true]{color:var(--tinta);background:var(--panel);font-weight:600;box-shadow:0 1px 3px rgb(0 0 0/.14)}
 .modo{display:flex;flex-direction:column;gap:20px}
 #zona{border:1.5px dashed var(--linea);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+#huecos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hueco{position:relative;min-width:0;display:flex}
+.hueco .archivo{flex:1;min-width:0;min-height:124px;padding:8px 4px;flex-direction:column;gap:2px;background:var(--fondo)}
+.hueco .archivo b{font-weight:600}
+.hueco .archivo span{font-size:13px;font-weight:400;color:var(--suave)}
+.hueco img{width:100%;height:84px;object-fit:contain}
+.hueco.encima .archivo{border-color:var(--acento);background:var(--tenue)}
+.hueco>button{position:absolute;top:0;right:0;border:0;width:44px;min-height:44px;padding:0;color:var(--suave)}
+#tomas .archivo{flex:1;min-height:104px;padding:4px;border:0;font-size:14px}
 #zona.encima{border-color:var(--acento);background:var(--tenue)}
 .fichas{display:flex;flex-wrap:wrap;gap:6px}
 .fichas button{min-height:36px;padding:0 12px;border-radius:18px;font-size:14px}
@@ -155,8 +164,10 @@ body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
 
     <div id="modoImagen" class="modo" role="tabpanel" aria-labelledby="tabImagen">
       <div id="zona">
-        <label class="archivo principal">Subir fotos de un objeto<input type="file" id="fotoFrente" accept="image/*" multiple></label>
-        <p class="nota">Una foto basta. Con varias tomas del mismo objeto, desde donde quieras, sale igual por todos los lados.</p>
+        <div id="huecos" role="group" aria-label="Fotos del objeto"></div>
+        <button id="crearFotos" class="principal" disabled>Crear en 3D</button>
+        <p class="nota">Con la de frente basta. Si añades la de lado y la de espaldas, la IA no tiene que inventar lo que no se ve. Mejor enteras y en la misma postura.</p>
+        <label class="archivo">Otras tomas, todas de golpe<input type="file" id="fotoFrente" accept="image/*" multiple></label>
         <label class="archivo">Varios objetos, una foto de cada uno<input type="file" id="fotoVarios" accept="image/*" multiple></label>
       </div>
     </div>
