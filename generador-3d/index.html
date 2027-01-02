@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de objetos 3D</title>
+<meta name="claude:search" content="Generador de modelos 3D hechos con código: subes fotos de un objeto o personaje, o lo describes con palabras, y sale un modelo con malla, textura, materiales, piezas móviles y esqueleto con animaciones. Se gira, se edita tocando cada pieza y se descarga en GLB, FBX para Unity y Unreal, USDZ para iPhone, OBJ y STL. Los modelos se guardan en la cuenta de cada persona y salen en todos sus aparatos; se puede instalar como app de ordenador. Convierte imagen o texto a 3D, parecido a Meshy o Tripo.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Disposición: la mesa 3D es la protagonista; el panel va a la izquierda y, en el móvil, debajo de una mesa que no se va. */
+:root{
+  --fondo:#eef1f2; --panel:#ffffff; --tinta:#16242b; --suave:#5a6b73; --linea:#d3dbdf; --tenue:#e3f0f1;
+  --acento:#0d6e78; --sobre-acento:#ffffff; --mal:#a8321f; --mesa:#e2e8ea; --rejilla:#b4c0c6; --pieza:#e8772e;
+  --texto:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --fondo:#10181c; --panel:#172329; --tinta:#e6eef1; --suave:#98abb3; --linea:#2b3c44; --tenue:#17333a;
+    --acento:#4fc0c9; --sobre-acento:#062326; --mal:#ff9380; --mesa:#0c1316; --rejilla:#2f434c; --pieza:#f08a42;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --fondo:#10181c; --panel:#172329; --tinta:#e6eef1; --suave:#98abb3; --linea:#2b3c44; --tenue:#17333a;
+  --acento:#4fc0c9; --sobre-acento:#062326; --mal:#ff9380; --mesa:#0c1316; --rejilla:#2f434c; --pieza:#f08a42;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--fondo);color:var(--tinta);font:16px/1.45 var(--texto);-webkit-text-size-adjust:100%}
+main{display:grid;grid-template-columns:minmax(340px,410px) minmax(0,1fr);height:100%}
+#panel{background:var(--panel);border-right:1px solid var(--linea);overflow:auto;padding:20px;display:flex;flex-direction:column;gap:20px;min-width:0}
+h1{font-size:22px;margin:0;font-weight:700;letter-spacing:-.01em}
+h2{font-size:15px;margin:0;font-weight:600}
+p{margin:0}
+summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:8px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:8px;height:8px;border:solid var(--suave);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-3px);margin-left:auto;margin-right:6px}
+details[open]>summary::after{transform:rotate(-135deg) translateY(-3px)}
+details{border-top:1px solid var(--linea);padding-top:12px}
+.nota{color:var(--suave);font-size:14px}
+.grupo{display:flex;flex-direction:column;gap:10px;min-width:0}
+.fila{display:flex;flex-wrap:wrap;gap:8px}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+.dos label,.uno{font-size:14px;display:flex;flex-direction:column;gap:4px;justify-content:flex-end}
+textarea,select,input[type=number]{font:inherit;color:inherit;background:var(--fondo);border:1px solid var(--linea);border-radius:8px;padding:9px 11px;width:100%;min-width:0}
+textarea{resize:vertical}
+select{appearance:none;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--suave) 50%),linear-gradient(135deg,var(--suave) 50%,transparent 50%);background-size:6px 6px;background-position:calc(100% - 16px) 50%,calc(100% - 10px) 50%;background-repeat:no-repeat}
+button,.archivo{font:500 15px var(--texto);color:var(--tinta);background:transparent;border:1px solid var(--linea);border-radius:8px;padding:0 14px;min-height:42px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+button.principal,.archivo.principal{background:var(--acento);border-color:var(--acento);color:var(--sobre-acento);font-weight:600}
+button:disabled,.archivo:has(input:disabled){opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.archivo{position:relative}
+.archivo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.archivo:focus-within{outline:2px solid var(--acento);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--acento);height:28px;margin:0}
+input[type=checkbox]{accent-color:var(--acento);width:18px;height:18px;margin:0}
+
+[role=tablist]{display:grid;grid-template-columns:repeat(3,auto);background:var(--fondo);border-radius:10px;padding:3px;gap:2px}
+[role=tab]{border:0;border-radius:8px;min-height:38px;padding:0 6px;font-size:14px;color:var(--suave)}
+[role=tab][aria-selected=true]{color:var(--tinta);background:var(--panel);font-weight:600;box-shadow:0 1px 3px rgb(0 0 0/.14)}
+.modo{display:flex;flex-direction:column;gap:20px}
+#zona{border:1.5px dashed var(--linea);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+#huecos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hueco{position:relative;min-width:0;display:flex}
+.hueco .archivo{flex:1;min-width:0;min-height:124px;padding:8px 4px;flex-direction:column;gap:2px;background:var(--fondo)}
+.hueco .archivo b{font-weight:600}
+.hueco .archivo span{font-size:13px;font-weight:400;color:var(--suave)}
+.hueco img{width:100%;height:84px;object-fit:contain}
+.hueco.encima .archivo{border-color:var(--acento);background:var(--tenue)}
+.hueco>button{position:absolute;top:0;right:0;border:0;width:44px;min-height:44px;padding:0;color:var(--suave)}
+#tomas .archivo{flex:1;min-height:104px;padding:4px;border:0;font-size:14px}
+#zona.encima{border-color:var(--acento);background:var(--tenue)}
+.fichas{display:flex;flex-wrap:wrap;gap:6px}
+.fichas button{min-height:36px;padding:0 12px;border-radius:18px;font-size:14px}
+.fichas button[aria-pressed=true]{background:var(--acento);border-color:var(--acento);color:var(--sobre-acento)}
+.fichas button i{width:16px;height:16px;border-radius:50%;margin:0 7px 0 -3px;flex:none;box-shadow:0 0 0 1px rgb(128 128 128/.45)}
+.fila:not(:has(>:not([hidden]))){display:none}
+#estado{font-size:14px;overflow-wrap:anywhere} #estado:empty{display:none}
+#estado.error{color:var(--mal);white-space:pre-wrap}
+
+#cola{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:330px;overflow:auto}
+#cola li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border:1px solid var(--linea);border-radius:10px}
+#cola li.actual{border-color:var(--acento);background:var(--tenue)}
+#cola .ver{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 12px;align-items:center;justify-content:stretch;text-align:left;border:0;padding:6px 8px;min-width:0}
+#cola img{width:52px;height:52px;object-fit:contain;grid-row:1/3;border-radius:6px}
+#cola .nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;align-self:end}
+#cola .est{font-size:13px;font-weight:400;color:var(--suave);align-self:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cola .est.error{color:var(--mal)}
+#cola .quitar{border:0;width:44px;min-height:44px;padding:0;color:var(--suave)}
+#cola li.grupo-juego{display:flex;flex-wrap:wrap;gap:8px;border:0;border-radius:0;padding:4px 2px 0}
+#cola li.grupo-juego b{flex:1 1 140px;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cola li.grupo-juego button{min-height:36px;padding:0 12px;font-size:14px}
+#tomas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+#tomas li{position:relative;border:1px solid var(--linea);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0}
+#tomas img{width:100%;height:72px;object-fit:contain}
+#tomas span{font-size:13px;color:var(--suave)}
+#tomas button{position:absolute;top:0;right:0;border:0;min-height:36px;width:36px;padding:0;color:var(--suave)}
+.medida{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:0 12px;align-items:center}
+.medida label{grid-column:1/-1;font-size:14px}
+.medida input[type=number]{font:14px var(--mono);padding:6px 8px}
+#programa,#codigo{font:13px/1.55 var(--mono);min-height:280px;white-space:pre;tab-size:2}
+
+#mesa{position:relative;background:var(--mesa);min-height:0;min-width:0;overflow:hidden}
+#lienzo{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#vistas{position:absolute;top:12px;left:0;right:0;padding:0 12px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#vistas::-webkit-scrollbar{display:none}
+#vistas>*{flex:none;background-color:var(--panel);font-size:14px;min-height:36px;padding:0 12px;border:1px solid var(--linea);border-radius:18px;width:auto}
+#vistas select{padding-right:28px}
+#vistas label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+#ficha{position:absolute;left:12px;bottom:12px;right:12px;display:flex;gap:10px;align-items:end;justify-content:space-between;pointer-events:none}
+#datos{font-size:13px;line-height:1.4;color:var(--suave);font-variant-numeric:tabular-nums;min-width:0}
+#ficha .fila{flex-wrap:nowrap;flex:none}
+#ficha button{pointer-events:auto}
+#ampliar,#video{background:var(--panel);width:42px;padding:0}
+#video.graba{color:var(--panel);background:var(--acento);border-color:var(--acento)}
+#referencia{position:absolute;top:60px;left:12px;width:92px;height:92px;padding:4px;background:var(--panel);border-radius:10px}
+#referencia img{width:100%;height:100%;object-fit:contain}
+#progreso{position:absolute;left:12px;right:12px;bottom:66px;max-width:460px;background:var(--panel);border:1px solid var(--linea);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+#progreso b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#progreso span{font-size:13px;color:var(--suave);font-variant-numeric:tabular-nums}
+#progreso button{grid-row:1/3;grid-column:2}
+#progreso i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--linea);margin-top:6px;overflow:hidden}
+#progreso i::before{content:"";display:block;height:100%;width:var(--va,0%);background:var(--acento);transition:width .6s}
+#tarjeta{position:absolute;right:12px;top:60px;width:min(272px,calc(100% - 24px));background:var(--panel);border:1px solid var(--linea);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;box-shadow:0 6px 24px rgb(0 0 0/.16)}
+#tarjeta b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tarjeta .ancho{grid-column:1/-1}
+#tarjeta input[type=color]{width:52px;height:42px;padding:3px;border:1px solid var(--linea);border-radius:8px;background:var(--fondo)}
+#cerrarTarjeta{border:0;width:36px;min-height:36px;padding:0;color:var(--suave)}
+body.grande #mesa{position:fixed;inset:0;z-index:5;height:auto}
+@media (pointer:coarse){
+  button,select,.archivo,[role=tab],.fichas button,#cola li.grupo-juego button,#vistas>*,#tomas button,#cerrarTarjeta,summary,input[type=range]{min-height:44px}
+  #ampliar,#video{width:44px}
+  #vistas>*,.fichas button{border-radius:22px} #tomas button,#cerrarTarjeta{width:44px}
+}
+@media (max-width:760px){
+  html,body{height:auto}
+  main{display:flex;flex-direction:column;height:auto}
+  #mesa{order:-1;height:52vh;height:52svh;min-height:300px;position:sticky;top:0;z-index:3;border-bottom:1px solid var(--linea)}
+  #panel{border-right:0;overflow:visible;padding:18px 16px 40px}
+  #tarjeta{top:auto;bottom:62px;left:12px;right:12px;width:auto;gap:8px}
+  #referencia{width:70px;height:70px;top:64px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section id="panel">
+    <header class="grupo">
+      <h1>Generador de objetos 3D</h1>
+      <div role="tablist" aria-label="Cómo crear">
+        <button role="tab" id="tabImagen" aria-controls="modoImagen" aria-selected="true">Con fotos</button>
+        <button role="tab" id="tabTexto" aria-controls="modoTexto" aria-selected="false">Con palabras</button>
+        <button role="tab" id="tabPieza" aria-controls="modoPieza" aria-selected="false">Pieza exacta</button>
+      </div>
+      <button id="instalarApp" hidden>Instalar como app</button>
+    </header>
+
+    <p id="sinIA" class="nota" hidden>La IA solo responde al abrir esta página en claude.ai. Aquí puedes ver los ejemplos, editarlos y descargarlos.</p>
+    <p id="estado" role="status"></p>
+
+    <div id="modoImagen" class="modo" role="tabpanel" aria-labelledby="tabImagen">
+      <div id="zona">
+        <div id="huecos" role="group" aria-label="Fotos del objeto"></div>
+        <button id="crearFotos" class="principal" disabled>Crear en 3D</button>
+        <p class="nota">Con la de frente basta. Si añades la de lado y la de espaldas, la IA no tiene que inventar lo que no se ve. Mejor enteras y en la misma postura.</p>
+        <label class="archivo">Otras tomas, todas de golpe<input type="file" id="fotoFrente" accept="image/*" multiple></label>
+        <label class="archivo">Varios objetos, una foto de cada uno<input type="file" id="fotoVarios" accept="image/*" multiple></label>
+      </div>
+    </div>
+
+    <div id="modoTexto" class="modo" role="tabpanel" aria-labelledby="tabTexto" hidden>
+      <div class="grupo">
+        <label for="idea"><h2>Qué quieres crear</h2></label>
+        <textarea id="idea" rows="3"></textarea>
+        <div class="fichas" id="cuantos" role="group" aria-label="Cuántos"><button data-n="1" aria-pressed="true">Un objeto</button><button data-n="3" aria-pressed="false">3 a juego</button><button data-n="5" aria-pressed="false">5 a juego</button><button data-n="8" aria-pressed="false">8 a juego</button></div>
+        <p class="nota" id="notaConjunto" hidden></p>
+        <div class="fila"><button id="crearIdea" class="principal" disabled>Crear en 3D</button></div>
+      </div>
+      <div class="grupo">
+        <h2>Prueba uno ya hecho</h2>
+        <div class="fichas" id="ejemplos"></div>
+      </div>
+    </div>
+
+    <div id="taller" class="modo">
+      <div class="grupo" id="cajaCola" hidden>
+        <h2>Tus modelos</h2>
+        <ul id="cola"></ul>
+        <div class="fila">
+          <button id="continuar" hidden>Continuar</button>
+          <button id="descargarTodo" hidden>Descargar todos</button>
+        </div>
+      </div>
+      <p id="nube" class="nota" hidden></p>
+      <div class="grupo" id="cajaEstilo" hidden>
+        <h2 id="tituloEstilo">Estilo</h2>
+        <div class="fichas" id="estilos" role="group" aria-labelledby="tituloEstilo"><button data-e="" aria-pressed="true">Normal</button><button data-e="lowpoly" aria-pressed="false">Low poly</button><button data-e="voxel" aria-pressed="false">Cubos</button><button data-e="ladrillos" aria-pressed="false">Ladrillos</button></div>
+        <label class="uno" id="cajaTalla" hidden>Detalle<input type="range" id="talla"></label>
+        <div class="fila"><button id="estiloTodos" hidden>Poner este estilo en todos</button></div>
+      </div>
+      <div class="grupo" id="cajaColores" hidden>
+        <h2 id="tituloColores">Colores</h2>
+        <div class="fichas" id="colores" role="group" aria-labelledby="tituloColores"></div>
+        <p class="nota">Cambian al momento y sin gastar IA. «Al azar» inventa una combinación nueva cada vez que lo tocas.</p>
+        <div class="fila"><button id="coloresTodos" hidden>Poner estos colores en todos</button></div>
+      </div>
+      <div class="grupo" id="cajaCambiar" hidden>
+        <label for="correccion"><h2>Cambia lo que quieras</h2></label>
+        <textarea id="correccion" rows="2" placeholder="Ej.: ponle un casco azul y haz las ruedas más grandes"></textarea>
+        <div class="fila"><button id="corregir" class="principal" disabled>Cambiar con la IA</button><button id="anterior3d" disabled>Deshacer</button><button id="crear3d" disabled>Hacer de nuevo</button><button id="arreglaCara" hidden title="Para personas de aspecto real: esculpe otra vez la cara con las medidas de la foto">Arreglar la cara</button></div>
+        <p class="nota">También puedes tocar una pieza del modelo para cambiar su color o su material, o quitarla.</p>
+      </div>
+      <div class="grupo" id="cajaMedidas" hidden>
+        <h2>Medidas</h2>
+        <div id="medidas" class="grupo"></div>
+        <div class="fila"><button id="formaAzar">Al azar</button><button id="formaNormal" hidden>Como al principio</button></div>
+      </div>
+      <div class="grupo" id="cajaMas" hidden>
+        <h2>Más como este</h2>
+        <div class="fila"><button id="otrasFormas">5 formas distintas</button><button id="otrosColores">5 colores distintos</button><button id="duplicar">Una copia</button></div>
+        <p class="nota">Se añaden a «Tus modelos», cada uno con su descarga. Tampoco gastan IA.</p>
+      </div>
+      <div class="grupo" id="cajaTomas" hidden>
+        <h2>Fotos de este objeto</h2>
+        <ul id="tomas"></ul>
+        <label class="archivo"><span>Añadir tomas</span><input type="file" id="fotoMas" accept="image/*" multiple></label>
+        <p class="nota" id="notaTomas"></p>
+      </div>
+      <details id="cajaAjustes">
+        <summary><h2>Calidad y ajustes</h2></summary>
+        <div class="grupo" style="margin-top:10px">
+          <div class="dos">
+            <label>Esfuerzo de la IA<select id="esfuerzo"><option value="rapido">Rápido</option><option value="normal" selected>Completo</option><option value="maximo">Máximo (tarda más)</option></select></label>
+            <label>Acabado<select id="detalle"><option value="0.6">Rápido</option><option value="1" selected>Alto</option><option value="1.6">Máximo (lento)</option></select></label>
+            <label>Triángulos<select id="triangulos"><option value="-1" selected>Automáticos</option><option value="5000">5.000 (móvil)</option><option value="10000">10.000</option><option value="20000">20.000 (juego)</option><option value="40000">40.000 (detalle)</option><option value="100000">100.000 (primer plano)</option><option value="0">Todos</option></select></label>
+            <label>Textura<select id="textura"><option value="1024">1024 (móvil)</option><option value="2048" selected>2048 (nítida)</option><option value="4096">4096 (máxima)</option></select></label>
+            <label>Altura real (cm)<input type="number" id="altura" min="0.5" max="5000" step="any" value="20"></label>
+            <label>Altura al imprimir (mm)<input type="number" id="impresion" min="5" max="2000" value="100"></label>
+          </div>
+          <label class="uno" id="cajaLuces">Luces y sombras de la foto<select id="luces"><option value="quitar" selected>Quitarlas (como los juegos)</option><option value="suavizar">Suavizarlas</option><option value="dejar">Dejarlas como están</option></select></label>
+          <label class="uno" id="cajaGrosor">Grosor<input type="range" id="grosor" min="0.4" max="1.8" step="0.05" value="1"></label>
+          <label class="uno" id="cajaTolerancia">Recorte del fondo: súbelo si queda fondo, bájalo si se come el objeto<input type="range" id="tolerancia" min="6" max="120" value="36"></label>
+        </div>
+      </details>
+      <details id="cajaCodigo" hidden>
+        <summary><h2>Código del modelo</h2></summary>
+        <div class="grupo" style="margin-top:10px">
+          <label for="programa" class="nota">Es JavaScript. Puedes editarlo a mano.</label>
+          <textarea id="programa" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+          <div class="fila"><button id="ejecutarPrograma">Aplicar cambios</button><button id="copiarPrograma">Copiar código</button></div>
+        </div>
+      </details>
+    </div>
+
+    <div id="modoPieza" class="modo" role="tabpanel" aria-labelledby="tabPieza" hidden>
+      <p class="nota">Para imprimir en 3D: piezas de un color con medidas exactas en milímetros. La IA escribe su código y aquí se construye.</p>
+      <div class="grupo">
+        <label for="pedido"><h2>Qué quieres crear o cambiar</h2></label>
+        <textarea id="pedido" rows="3" placeholder="Ej.: un portalápices hexagonal con 7 huecos"></textarea>
+        <div class="fila">
+          <button id="crear" class="principal" disabled>Crear pieza nueva</button>
+          <button id="modificar" disabled>Cambiar la actual</button>
+          <button id="deshacer" disabled>Deshacer</button>
+          <button id="parar" hidden>Parar</button>
+        </div>
+      </div>
+      <div class="grupo">
+        <h2>Medidas</h2>
+        <div id="medidasPieza" class="grupo"></div>
+      </div>
+      <label class="uno" for="ejemplo"><h2>Ejemplos</h2>
+        <select id="ejemplo">
+          <option value="">Elige un ejemplo…</option>
+          <option value="engranaje">Engranaje</option>
+          <option value="soporte">Soporte de móvil</option>
+          <option value="maceta">Maceta con desagüe</option>
+        </select>
+      </label>
+      <details>
+        <summary><h2>Código de la pieza</h2></summary>
+        <div class="grupo" style="margin-top:10px">
+          <label for="codigo" class="nota">JavaScript con la librería JSCAD. Puedes editarlo a mano.</label>
+          <textarea id="codigo" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+          <div class="fila"><button id="ejecutar">Aplicar cambios</button><button id="copiar">Copiar código</button></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="mesa" aria-label="Vista 3D">
+    <canvas id="lienzo" tabindex="0" aria-label="Modelo 3D. Arrastra o usa las flechas para girar; rueda, pellizco o + y − para acercar; toca una pieza para editarla."></canvas>
+    <div id="vistas">
+      <select id="animacion" aria-label="Animación" hidden></select>
+      <label id="cajaMover" hidden><input type="checkbox" id="moverPiezas"> Mover piezas</label>
+      <select id="verComo" aria-label="Cómo verlo"><option value="final">Acabado</option><option value="color">Solo color</option><option value="volumen">Sin textura</option><option value="alambre">Malla</option></select>
+      <button data-v="0,0.08">Frente</button><button data-v="0.7,0.25">Tres cuartos</button><button data-v="1.5708,0.05">Lado</button><button data-v="3.1416,0.08">Detrás</button><button data-v="0,1.35">Arriba</button>
+    </div>
+    <button id="referencia" aria-label="Ver el modelo como en la foto" hidden><img alt=""></button>
+    <div id="tarjeta" hidden>
+      <b id="nombrePieza"></b><button id="cerrarTarjeta" aria-label="Cerrar">✕</button>
+      <select id="materialPieza" aria-label="Material"></select><input type="color" id="colorPieza" aria-label="Color">
+      <div class="fila ancho"><button id="pedirPieza">Pedir un cambio</button><button id="quitarPieza">Quitar</button></div>
+    </div>
+    <div id="progreso" hidden><b id="paso"></b><span id="pasoDatos"></span><button id="parar3d">Parar</button><i id="pasoBarra"></i></div>
+    <div id="ficha">
+      <span id="datos">Construyendo…</span>
+      <span class="fila"><button id="ampliar" aria-label="Pantalla completa"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 7V2h5M11 2h5v5M16 11v5h-5M7 16H2v-5"/></svg></button><button id="video" aria-label="Grabar un vídeo del modelo girando" title="Vídeo girando" hidden disabled><svg width="20" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="3.5" width="11" height="11" rx="2"/><path d="M12.5 8l6-3.5v9l-6-3.5z"/></svg></button><button id="descargar" class="principal" disabled>Descargar</button></span>
+    </div>
+  </section>
+</main>
+
+<script src="cabeza-datos.js"></script>
+<script src="cabeza.js"></script>
+<script src="motor-formas.js"></script>
+<script src="motor-acabado.js"></script>
+<script src="esqueleto.js"></script>
+<script src="estilos.js"></script>
+<script src="aspectos.js"></script>
+<script src="motor-pelo.js"></script>
+<script src="motor-imagen.js"></script>
+<script src="taller.js"></script>
+<script src="visor.js"></script>
+<script src="archivos.js"></script>
+<script src="instrucciones-imagen.js"></script>
+<script src="cara.js"></script>
+<script src="instrucciones-texto.js"></script>
+<script src="ejemplo-imagen.js"></script>
+<script src="ejemplos-texto.js"></script>
+<script src="conjunto.js"></script>
+<script src="pasadas.js"></script>
+<script src="app.js"></script>
+<script src="pieza-exacta.js"></script>
+<script src="nube.js"></script>
+<script src="escritorio.js"></script>
+<script>
+window.claude?.hot?.snapshot?.(instantanea);
+if (window.claude?.hot?.ready) window.claude.hot.ready(arrancar); else arrancar(window.claude?.hot?.data);
+</script>
+</body>
+</html>
